@@ -1,0 +1,98 @@
+from datetime import datetime
+from enum import Enum as PyEnum
+
+from sqlalchemy import BigInteger, DateTime, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class SubscriptionPlan(str, PyEnum):
+    FREE = "free"
+    BASIC = "basic"
+    PRO = "pro"
+    PREMIUM = "premium"
+
+
+class CefrLevel(str, PyEnum):
+    A1 = "A1"
+    A2 = "A2"
+    B1 = "B1"
+    B2 = "B2"
+    C1 = "C1"
+    C2 = "C2"
+    UNKNOWN = "unknown"
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)  # telegram_id
+    username: Mapped[str | None] = mapped_column(String(64))
+    first_name: Mapped[str] = mapped_column(String(128))
+
+    level: Mapped[str] = mapped_column(String(8), default=CefrLevel.UNKNOWN)
+    xp: Mapped[int] = mapped_column(Integer, default=0)
+
+    subscription: Mapped[str] = mapped_column(String(16), default=SubscriptionPlan.FREE)
+    tokens: Mapped[int] = mapped_column(Integer, default=0)
+
+    messages_today: Mapped[int] = mapped_column(Integer, default=0)
+    voices_today: Mapped[int] = mapped_column(Integer, default=0)
+    limits_reset_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    streak: Mapped[int] = mapped_column(Integer, default=0)
+    last_active: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    words: Mapped[list["Word"]] = relationship(back_populates="user", lazy="noload")
+    subscriptions: Mapped[list["Subscription"]] = relationship(back_populates="user", lazy="noload")
+
+
+class Subscription(Base):
+    __tablename__ = "subscriptions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
+    plan: Mapped[str] = mapped_column(String(16))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    is_active: Mapped[bool] = mapped_column(default=True)
+
+    user: Mapped["User"] = relationship(back_populates="subscriptions")
+
+
+class TokenTransaction(Base):
+    __tablename__ = "token_transactions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
+    amount: Mapped[int] = mapped_column(Integer)  # positive = purchase, negative = spend
+    description: Mapped[str] = mapped_column(String(256))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Word(Base):
+    __tablename__ = "words"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
+    word: Mapped[str] = mapped_column(String(128))
+    translation: Mapped[str] = mapped_column(String(256))
+    transcription: Mapped[str | None] = mapped_column(String(128))
+    examples: Mapped[list] = mapped_column(JSONB, default=list)
+    topic: Mapped[str | None] = mapped_column(String(64))
+
+    # SM-2 spaced repetition fields
+    next_review: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    interval: Mapped[int] = mapped_column(Integer, default=1)  # days
+    ease_factor: Mapped[float] = mapped_column(Float, default=2.5)
+    repetitions: Mapped[int] = mapped_column(Integer, default=0)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    user: Mapped["User"] = relationship(back_populates="words")

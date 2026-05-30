@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(echo \"20maybest\" | ssh -o StrictHostKeyChecking=no -o PasswordAuthentication=yes root@144.31.165.104 \"uname -a && cat /etc/os-release | head -3\")",
+      "PowerShell(ssh-keygen *)",
+      "PowerShell(Get-Command *)",
+      "Bash(python3 *)",
+      "PowerShell(Rename-Item *)",
+      "Bash(gh auth *)",
+      "Bash(git init *)",
+      "Bash(git add *)",
+      "Bash(git rm *)",
+      "Bash(git commit *)"
+    ]
+  }
+}

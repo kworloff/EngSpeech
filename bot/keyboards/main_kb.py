@@ -1,0 +1,62 @@
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton
+
+MENU_BUTTONS = {"💬 Чат", "📚 Словарь", "📊 Прогресс", "💎 Тарифы"}
+
+
+def main_menu() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text="💬 Чат"), KeyboardButton(text="📚 Словарь")],
+            [KeyboardButton(text="📊 Прогресс"), KeyboardButton(text="💎 Тарифы")],
+        ],
+        resize_keyboard=True,
+        input_field_placeholder="Напиши что-нибудь по-английски...",
+    )
+
+
+def onboarding_start() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="✅  Знаю свой уровень", callback_data="onboard:know_level", style="success")],
+        [InlineKeyboardButton(text="🎯  Определить уровень тестом", callback_data="onboard:take_test", style="primary")],
+    ])
+
+
+def level_picker() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="A1 · Начинающий", callback_data="set_level:A1"),
+            InlineKeyboardButton(text="A2 · Базовый", callback_data="set_level:A2"),
+        ],
+        [
+            InlineKeyboardButton(text="B1 · Средний", callback_data="set_level:B1"),
+            InlineKeyboardButton(text="B2 · Выше среднего", callback_data="set_level:B2"),
+        ],
+        [
+            InlineKeyboardButton(text="C1 · Продвинутый", callback_data="set_level:C1"),
+            InlineKeyboardButton(text="C2 · Мастер", callback_data="set_level:C2"),
+        ],
+    ])
+
+
+def chat_actions() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="📚 Слова", callback_data="chat:vocab", style="primary"),
+            InlineKeyboardButton(text="💡 Подробнее", callback_data="chat:explain"),
+            InlineKeyboardButton(text="🔄 Иначе", callback_data="chat:rephrase"),
+        ],
+        [
+            InlineKeyboardButton(text="📊 Оценить сессию", callback_data="chat:assess"),
+            InlineKeyboardButton(text="🆕 Новый диалог", callback_data="chat:newchat", style="danger"),
+        ],
+    ])
+
+
+def upgrade_inline() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="⭐  Basic — 299 ₽ / мес", callback_data="sub:basic")],
+            [InlineKeyboardButton(text="🚀  Pro — 499 ₽ / мес", callback_data="sub:pro", style="primary")],
+            [InlineKeyboardButton(text="💎  Premium — 999 ₽ / мес", callback_data="sub:premium", style="success")],
+        ]
+    )

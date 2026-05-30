@@ -1,0 +1,30 @@
+from datetime import datetime, timezone
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from db.models import User
+
+
+async def get_or_create_user(session: AsyncSession, telegram_id: int, username: str | None, first_name: str) -> User:
+    result = await session.execute(select(User).where(User.id == telegram_id))
+    user = result.scalar_one_or_none()
+
+    if user is None:
+        user = User(id=telegram_id, username=username, first_name=first_name)
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+
+    return user
+
+
+async def reset_daily_limits_if_needed(session: AsyncSession, user: User) -> None:
+    now = datetime.now(timezone.utc)
+    reset_date = user.limits_reset_at.date() if user.limits_reset_at.tzinfo else user.limits_reset_at.replace(tzinfo=timezone.utc).date()
+
+    if now.date() > reset_date:
+        user.messages_today = 0
+        user.voices_today = 0
+        user.limits_reset_at = now
+        await session.commit()
