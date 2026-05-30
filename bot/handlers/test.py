@@ -10,6 +10,7 @@ from bot.data.questions import LEVELS, get_question_by_id, get_questions_by_leve
 from bot.keyboards.main_kb import main_menu
 from bot.states.onboarding import LevelTest
 from db.models import CefrLevel, User
+from services.ai_service import analyze_test
 
 router = Router()
 
@@ -140,6 +141,31 @@ async def _finish_test(
 
     msg = target.message if isinstance(target, CallbackQuery) else target
     await msg.answer(text, reply_markup=main_menu())
+
+    mistakes_for_ai = []
+    for r in results:
+        if not r["correct"]:
+            q = get_question_by_id(r["q_id"])
+            if q:
+                mistakes_for_ai.append({
+                    "question": q["question"],
+                    "user_answer": q["options"][r["user_answer"]] if r["user_answer"] < len(q["options"]) else "—",
+                    "correct_answer": q["options"][q["correct"]],
+                    "type": q["type"],
+                    "level": q["level"],
+                })
+
+    if mistakes_for_ai:
+        try:
+            await msg.bot.send_chat_action(msg.chat.id, "typing")
+            analysis_text, topics = await analyze_test(final_level, mistakes_for_ai)
+            if analysis_text:
+                await msg.answer(analysis_text)
+            if topics and user and session:
+                user.weak_topics = topics
+                await session.commit()
+        except Exception:
+            pass
 
 
 # ── Handlers ──────────────────────────────────────────────────────────────────

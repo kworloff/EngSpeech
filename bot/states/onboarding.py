@@ -11,3 +11,4 @@ class LevelTest(StatesGroup):
 
 class Chat(StatesGroup):
     active = State()
+    waiting_clarification = State()

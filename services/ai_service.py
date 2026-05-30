@@ -1,8 +1,10 @@
+import json
+
 from httpx import AsyncClient
 
 from core.config import settings
 
-SYSTEM_PROMPT = """You are a friendly, modern English tutor. Your student's level is {level}.
+SYSTEM_PROMPT = """You are a friendly, modern English tutor. Your student's level is {level}.{weak_section}
 
 Tone & style:
 - Sound like a real person texting, not a textbook — use contractions (it's, you're, I'd), natural rhythm
@@ -15,11 +17,21 @@ Formatting (Telegram HTML):
 - If the student wrote something unclear or wrong, quote it: <blockquote>their phrase</blockquote>
 - At the very end, always add a Russian translation wrapped in a spoiler:
   🇷🇺 <tg-spoiler>русский перевод всего ответа</tg-spoiler>
+- In the Russian translation, keep any quoted phrases (inside <blockquote>) in their original English — do not translate them
 
-Corrections (in Russian, only if mistakes exist):
-- Format: "📝 Исправления:\n— ошибка → исправление (объяснение)"
-- If no mistakes — skip this block entirely. Never write "None" or empty sections"""
+Feedback block (in Russian, always at the end of your reply, after the spoiler):
 
+📝 <b>Разбор</b>
+[Always write this block. Include:]
+- Mistakes: — ошибка → исправление (brief explanation)
+- If no mistakes, write: ✅ Ошибок нет
+- Always add 1 rephrase suggestion: 💬 Лучше сказать: "<improved version>" — why it sounds more natural
+
+Keep the feedback block short — 2–4 lines max."""
+
+WEAK_SECTION = """
+
+Focus areas: the student struggles with {topics}. When natural, steer conversation toward practising these topics — don't force it, but take opportunities to use and highlight these structures."""
 
 ASSESS_PROMPT = """Analyze this English conversation and evaluate the STUDENT's language skills.
 Reply strictly in Russian using this format:
@@ -41,6 +53,214 @@ Reply strictly in Russian using this format:
 [одна конкретная рекомендация для роста]
 
 Analyze only the student messages (role: user). Be honest but encouraging."""
+
+TEST_ANALYSIS_PROMPT = """You are an experienced English teacher inside an AI English tutor Telegram bot called EngSpeech. A student just completed a placement test. Analyze their mistakes and write a short personalized feedback IN RUSSIAN.
+
+The bot has these features you MUST reference in the tip:
+- 💬 Chat — AI conversation that focuses on the student's weak topics and corrects mistakes in real time
+- 📚 Словарь — smart vocabulary with spaced repetition cards (words from chat are saved here)
+- /assess — AI evaluates the student's level based on the current chat session
+- /resetlevel — retake the placement test to track progress
+
+Use this exact format:
+
+🔍 <b>Анализ ошибок</b>
+
+[2–3 sentences: identify specific grammar/vocabulary patterns that failed — name the exact topics, e.g. Present Perfect, Passive Voice, First Conditional]
+
+📌 <b>Приоритеты для изучения</b>
+• [Exact topic name] — one line why it matters
+• [Exact topic name] — one line why it matters
+• [Exact topic name] — one line why it matters
+
+💡 <b>Совет</b>
+[Concrete advice that references specific bot features. Example: "Открой 💬 Чат и напиши пару предложений с Present Perfect — бот сразу исправит ошибки. Слова из диалога сохранятся в 📚 Словарь для повторения." Always tie the advice to the student's actual weak topics, not generic.]
+
+---
+After the feedback, output a JSON line (no extra text, on its own line):
+TOPICS_JSON: ["topic1", "topic2", "topic3"]
+
+Use short English topic names like: "Present Perfect", "Passive Voice", "First Conditional", "make/do collocations", "Present Continuous", "Reported Speech", "Past Simple"."""
+
+
+CLARIFY_PROMPT = """You are an English tutor. The student tried to say something in English but expressed it poorly or unclearly. They now explained in Russian what they actually meant.
+
+Your job (reply IN RUSSIAN):
+1. Show how to say it correctly in English — give 1–2 natural phrasings at their level ({level})
+2. Briefly explain why this phrasing works (vocabulary, grammar, idioms used)
+3. If their original attempt had something right, point it out to encourage them
+
+Format:
+✅ <b>Как это сказать:</b>
+"<best English phrasing>" — краткое объяснение
+"<alternative phrasing>" (если уместно)
+
+💡 <b>Почему так:</b>
+[1–3 sentences explaining the grammar/vocab choices]
+
+Keep it encouraging and concise."""
+
+
+async def clarify_meaning(
+    original_attempt: str,
+    russian_meaning: str,
+    level: str,
+    use_pro: bool = False,
+) -> str:
+    model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
+    system = CLARIFY_PROMPT.format(level=level)
+    user_content = (
+        f"Student's original English attempt: \"{original_attempt}\"\n"
+        f"What they actually meant (in Russian): \"{russian_meaning}\""
+    )
+    async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
+        response = await client.post(
+            "/chat/completions",
+            headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
+            json={
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user_content},
+                ],
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        return response.json()["choices"][0]["message"]["content"]
+
+
+async def analyze_test(final_level: str, mistakes: list[dict]) -> tuple[str, list[str]]:
+    if not mistakes:
+        return "", []
+    mistakes_text = "\n".join(
+        f"- Question: {m['question']}\n"
+        f"  Student answered: {m['user_answer']} | Correct: {m['correct_answer']}\n"
+        f"  Category: {m['type']} ({m['level']})"
+        for m in mistakes
+    )
+    user_content = (
+        f"Student final level: {final_level}\n\n"
+        f"Mistakes ({len(mistakes)}):\n{mistakes_text}"
+    )
+    async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
+        response = await client.post(
+            "/chat/completions",
+            headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
+            json={
+                "model": settings.OPENROUTER_MODEL_FREE,
+                "messages": [
+                    {"role": "system", "content": TEST_ANALYSIS_PROMPT},
+                    {"role": "user", "content": user_content},
+                ],
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        raw = response.json()["choices"][0]["message"]["content"]
+
+    topics: list[str] = []
+    display_lines = []
+    for line in raw.splitlines():
+        if line.startswith("TOPICS_JSON:"):
+            try:
+                topics = json.loads(line[len("TOPICS_JSON:"):].strip())
+            except Exception:
+                pass
+        else:
+            display_lines.append(line)
+
+    display_text = "\n".join(display_lines).strip()
+    return display_text, topics
+
+
+EXTRACT_WORDS_PROMPT = """Extract exactly 3 useful vocabulary items from the given English text for a learner at level {level}.
+
+Return ONLY a valid JSON array, no other text, no markdown fences:
+[
+  {{"word": "word or phrase", "translation": "перевод на русский", "transcription": "IPA or simplified phonetics", "example": "short example sentence"}},
+  {{"word": "...", "translation": "...", "transcription": "...", "example": "..."}},
+  {{"word": "...", "translation": "...", "transcription": "...", "example": "..."}}
+]
+
+Pick items most useful for level {level}. Prefer vocabulary that appears in the text.{topics_hint}"""
+
+
+async def extract_words(text: str, level: str, weak_topics: list[str] | None = None) -> list[dict]:
+    topics_hint = (
+        f" Prefer vocabulary related to: {', '.join(weak_topics)}."
+        if weak_topics else ""
+    )
+    system = EXTRACT_WORDS_PROMPT.format(level=level, topics_hint=topics_hint)
+    async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
+        response = await client.post(
+            "/chat/completions",
+            headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
+            json={
+                "model": settings.OPENROUTER_MODEL_FREE,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": text},
+                ],
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+    raw = response.json()["choices"][0]["message"]["content"].strip()
+    # strip possible markdown fences
+    if raw.startswith("```"):
+        raw = raw.split("```")[1]
+        if raw.startswith("json"):
+            raw = raw[4:]
+    try:
+        return json.loads(raw)
+    except Exception:
+        return []
+
+
+START_TOPIC_PROMPT = """You are a friendly English tutor. The student has chosen a conversation topic.
+Your job: open the dialogue naturally, as if you're a real person starting a chat about this subject.
+
+Rules:
+- Write 2–4 sentences in English at the student's level ({level})
+- End with an open question to invite the student to respond
+- Match the tone to the level: simple & clear for A1–B1, natural & expressive for B2–C2
+- Weave in 1–2 vocabulary items relevant to the topic (wrap in <b>bold</b>)
+- Do NOT mention that this is a lesson or that you are a tutor
+- At the very end add a Russian translation in a spoiler: 🇷🇺 <tg-spoiler>перевод</tg-spoiler>{weak_section}"""
+
+START_TOPIC_WEAK_SECTION = """
+
+Subtly incorporate structures from these topics the student needs to practise: {topics}."""
+
+
+async def start_topic(
+    topic_ru: str,
+    level: str,
+    use_pro: bool = False,
+    weak_topics: list[str] | None = None,
+) -> str:
+    model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
+    weak_section = ""
+    if weak_topics:
+        weak_section = START_TOPIC_WEAK_SECTION.format(topics=", ".join(weak_topics))
+    system = START_TOPIC_PROMPT.format(level=level, weak_section=weak_section)
+
+    async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
+        response = await client.post(
+            "/chat/completions",
+            headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
+            json={
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": f"Topic: {topic_ru}"},
+                ],
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        return response.json()["choices"][0]["message"]["content"]
 
 
 async def assess(messages: list[dict], use_pro: bool = False) -> str:
@@ -66,9 +286,17 @@ async def assess(messages: list[dict], use_pro: bool = False) -> str:
         return response.json()["choices"][0]["message"]["content"]
 
 
-async def chat(messages: list[dict], level: str, use_pro: bool = False) -> str:
+async def chat(
+    messages: list[dict],
+    level: str,
+    use_pro: bool = False,
+    weak_topics: list[str] | None = None,
+) -> str:
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
-    system = SYSTEM_PROMPT.format(level=level)
+    weak_section = ""
+    if weak_topics:
+        weak_section = WEAK_SECTION.format(topics=", ".join(weak_topics))
+    system = SYSTEM_PROMPT.format(level=level, weak_section=weak_section)
 
     async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
         response = await client.post(

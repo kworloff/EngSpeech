@@ -8,7 +8,7 @@ from aiogram.types import BotCommand, BotCommandScopeDefault
 from loguru import logger
 
 from core.config import settings
-from bot.handlers import start, chat, admin, test
+from bot.handlers import start, chat, admin, test, vocabulary
 from bot.middlewares.user_middleware import UserMiddleware
 from bot.middlewares.limits_middleware import LimitsMiddleware
 
@@ -35,6 +35,7 @@ async def main() -> None:
     dp.include_router(admin.router)
     dp.include_router(test.router)
     dp.include_router(start.router)
+    dp.include_router(vocabulary.router)
     dp.include_router(chat.router)
 
     await bot.set_my_commands(COMMANDS, scope=BotCommandScopeDefault())

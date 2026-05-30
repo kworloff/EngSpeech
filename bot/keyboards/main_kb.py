@@ -46,6 +46,9 @@ def chat_actions() -> InlineKeyboardMarkup:
             InlineKeyboardButton(text="🔄 Иначе", callback_data="chat:rephrase"),
         ],
         [
+            InlineKeyboardButton(text="💭 Я имел в виду...", callback_data="chat:clarify"),
+        ],
+        [
             InlineKeyboardButton(text="📊 Оценить сессию", callback_data="chat:assess"),
             InlineKeyboardButton(text="🆕 Новый диалог", callback_data="chat:newchat", style="danger"),
         ],
