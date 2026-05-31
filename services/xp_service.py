@@ -32,6 +32,9 @@ XP_REWARDS = {
     "lesson_exercise_correct": 5,
     "lesson_complete": 25,
     "lesson_mastered": 50,  # ≥80% — тема убирается из weak_topics
+    "daily_word": 3,
+    "daily_phrase": 2,
+    "daily_quiz_complete": 15,
 }
 
 # Штрафы
@@ -57,25 +60,33 @@ def get_level_for_xp(xp: int) -> str:
 
 
 def get_progress(user: User) -> dict:
-    current = user.level if user.level in LEVELS_ORDER else "A1"
-    idx = LEVELS_ORDER.index(current)
-    current_threshold = LEVEL_XP[current]
+    stated = user.level if user.level in LEVELS_ORDER else "A1"
+    idx = LEVELS_ORDER.index(stated)
+    current_threshold = LEVEL_XP[stated]
 
     if idx + 1 < len(LEVELS_ORDER):
         next_level = LEVELS_ORDER[idx + 1]
         next_threshold = LEVEL_XP[next_level]
-        in_level = max(0, user.xp - current_threshold)
-        needed = next_threshold - current_threshold
+
+        if user.xp >= current_threshold:
+            # Normal: XP within current level tier
+            in_level = user.xp - current_threshold
+            needed = next_threshold - current_threshold
+        else:
+            # Decayed below threshold: show total XP towards next level so bar stays non-zero
+            in_level = user.xp
+            needed = next_threshold
+
         percent = min(100, int(in_level / needed * 100)) if needed else 100
         return {
-            "current": current,
+            "current": stated,
             "next": next_level,
             "in_level": in_level,
             "needed": needed,
             "percent": percent,
             "is_max": False,
         }
-    return {"current": current, "next": None, "in_level": 0, "needed": 0, "percent": 100, "is_max": True}
+    return {"current": stated, "next": None, "in_level": 0, "needed": 0, "percent": 100, "is_max": True}
 
 
 def progress_bar(percent: int, width: int = 10) -> str:

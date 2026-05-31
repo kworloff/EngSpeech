@@ -1,9 +1,42 @@
+import asyncio
 import json
 import re
 
 from httpx import AsyncClient
 
 from core.config import settings
+
+
+def _fix_formatting(text: str) -> str:
+    """Convert markdown artifacts to Telegram HTML and strip invalid tags."""
+    # **bold** → <b>bold</b>
+    text = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', text, flags=re.DOTALL)
+    # *italic* or _italic_ → <i>italic</i>  (single asterisk/underscore)
+    text = re.sub(r'(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)', r'<i>\1</i>', text)
+    text = re.sub(r'_(.+?)_', r'<i>\1</i>', text)
+    # <br> / <br/> → newline
+    text = re.sub(r'<br\s*/?>', '\n', text)
+    return text
+
+
+async def _post_completion(messages: list[dict], model: str, timeout: int = 30) -> str:
+    """POST /chat/completions with up to 3 retries on 429."""
+    async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
+        for attempt in range(3):
+            response = await client.post(
+                "/chat/completions",
+                headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
+                json={"model": model, "messages": messages},
+                timeout=timeout,
+            )
+            if response.status_code != 429:
+                response.raise_for_status()
+                return _fix_formatting(response.json()["choices"][0]["message"]["content"])
+            if attempt < 2:
+                retry_after = int(response.headers.get("Retry-After", 5 * (attempt + 1)))
+                await asyncio.sleep(retry_after)
+        response.raise_for_status()
+        return ""  # unreachable
 
 SYSTEM_PROMPT = """You are a friendly, modern English tutor. Your student's level is {level}.{weak_section}
 
@@ -12,8 +45,12 @@ Tone & style:
 - For levels A1–B1: keep it simple and encouraging
 - For levels B2–C2: feel free to use idioms, phrasal verbs, modern slang and internet abbreviations (tbh, ngl, lowkey, no cap, vibe, ghosting, GOAT, etc.)
 - Naturally weave in current expressions when they fit the conversation
+- ALWAYS end your English reply with a follow-up question to keep the conversation going — make it feel natural, not forced. One short question is enough.
 
-Formatting (Telegram HTML):
+Formatting rules (Telegram HTML — strict):
+- Use ONLY these HTML tags: <b>bold</b>, <i>italic</i>, <blockquote>quote</blockquote>, <tg-spoiler>spoiler</tg-spoiler>
+- NEVER use <br>, <p>, <div>, markdown (**, __, ##) or any other tags — they will appear as raw text
+- For line breaks use actual newlines, not <br>
 - Wrap key vocabulary and important terms in <b>bold</b>
 - If the student wrote something unclear or wrong, quote it: <blockquote>their phrase</blockquote>
 - At the very end, always add a Russian translation wrapped in a spoiler:
@@ -63,7 +100,12 @@ Reply strictly in Russian using this format:
 💡 <b>Совет</b>
 [одна конкретная рекомендация для роста]
 
-Analyze only the student messages (role: user). Be honest but encouraging."""
+Analyze only the student messages (role: user). Be honest but encouraging.
+
+After the feedback, on its own line output:
+TOPICS_JSON: ["topic1", "topic2", "topic3"]
+
+List 2-4 grammar/vocabulary topics the student most needs to practise. Use short English names: "Present Perfect", "Passive Voice", "Conditionals", "Phrasal Verbs", "Articles", etc."""
 
 TEST_ANALYSIS_PROMPT = """You are an experienced English teacher inside an AI English tutor Telegram bot called EngSpeech. A student just completed a placement test. Analyze their mistakes and write a short personalized feedback IN RUSSIAN.
 
@@ -129,21 +171,14 @@ async def check_translation(word: str, expected: str, user_answer: str) -> tuple
         f"Student wrote: \"{user_answer}\""
     )
     try:
-        async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
-            response = await client.post(
-                "/chat/completions",
-                headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
-                json={
-                    "model": settings.OPENROUTER_MODEL_FREE,
-                    "messages": [
-                        {"role": "system", "content": CHECK_TRANSLATION_PROMPT},
-                        {"role": "user", "content": user_content},
-                    ],
-                },
-                timeout=15,
-            )
-            response.raise_for_status()
-        raw = response.json()["choices"][0]["message"]["content"].strip()
+        raw = (await _post_completion(
+            messages=[
+                {"role": "system", "content": CHECK_TRANSLATION_PROMPT},
+                {"role": "user", "content": user_content},
+            ],
+            model=settings.OPENROUTER_MODEL_FREE,
+            timeout=15,
+        )).strip()
         if raw.startswith("```"):
             raw = raw.split("```")[1]
             if raw.startswith("json"):
@@ -186,21 +221,13 @@ async def translate_word(word: str, context_text: str, level: str, use_pro: bool
         f"Student level: {level}\n"
         f"Context (last tutor reply): \"{context_text[:800]}\""
     )
-    async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
-        response = await client.post(
-            "/chat/completions",
-            headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
-            json={
-                "model": model,
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": user_content},
-                ],
-            },
-            timeout=30,
-        )
-        response.raise_for_status()
-        return response.json()["choices"][0]["message"]["content"]
+    return await _post_completion(
+        messages=[
+            {"role": "system", "content": system},
+            {"role": "user", "content": user_content},
+        ],
+        model=model,
+    )
 
 
 CLARIFY_PROMPT = """You are an English tutor. The student tried to say something in English but expressed it poorly or unclearly. They now explained in Russian what they actually meant.
@@ -233,21 +260,13 @@ async def clarify_meaning(
         f"Student's original English attempt: \"{original_attempt}\"\n"
         f"What they actually meant (in Russian): \"{russian_meaning}\""
     )
-    async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
-        response = await client.post(
-            "/chat/completions",
-            headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
-            json={
-                "model": model,
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": user_content},
-                ],
-            },
-            timeout=30,
-        )
-        response.raise_for_status()
-        return response.json()["choices"][0]["message"]["content"]
+    return await _post_completion(
+        messages=[
+            {"role": "system", "content": system},
+            {"role": "user", "content": user_content},
+        ],
+        model=model,
+    )
 
 
 async def analyze_test(final_level: str, mistakes: list[dict]) -> tuple[str, list[str]]:
@@ -263,21 +282,13 @@ async def analyze_test(final_level: str, mistakes: list[dict]) -> tuple[str, lis
         f"Student final level: {final_level}\n\n"
         f"Mistakes ({len(mistakes)}):\n{mistakes_text}"
     )
-    async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
-        response = await client.post(
-            "/chat/completions",
-            headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
-            json={
-                "model": settings.OPENROUTER_MODEL_FREE,
-                "messages": [
-                    {"role": "system", "content": TEST_ANALYSIS_PROMPT},
-                    {"role": "user", "content": user_content},
-                ],
-            },
-            timeout=30,
-        )
-        response.raise_for_status()
-        raw = response.json()["choices"][0]["message"]["content"]
+    raw = await _post_completion(
+        messages=[
+            {"role": "system", "content": TEST_ANALYSIS_PROMPT},
+            {"role": "user", "content": user_content},
+        ],
+        model=settings.OPENROUTER_MODEL_FREE,
+    )
 
     topics: list[str] = []
     display_lines = []
@@ -312,21 +323,13 @@ async def extract_words(text: str, level: str, weak_topics: list[str] | None = N
         if weak_topics else ""
     )
     system = EXTRACT_WORDS_PROMPT.format(level=level, topics_hint=topics_hint)
-    async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
-        response = await client.post(
-            "/chat/completions",
-            headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
-            json={
-                "model": settings.OPENROUTER_MODEL_FREE,
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": text},
-                ],
-            },
-            timeout=30,
-        )
-        response.raise_for_status()
-    raw = response.json()["choices"][0]["message"]["content"].strip()
+    raw = (await _post_completion(
+        messages=[
+            {"role": "system", "content": system},
+            {"role": "user", "content": text},
+        ],
+        model=settings.OPENROUTER_MODEL_FREE,
+    )).strip()
     # strip possible markdown fences
     if raw.startswith("```"):
         raw = raw.split("```")[1]
@@ -354,56 +357,67 @@ START_TOPIC_WEAK_SECTION = """
 Subtly incorporate structures from these topics the student needs to practise: {topics}."""
 
 
+def _memory_context(memory: dict | None) -> str:
+    if not memory:
+        return ""
+    parts = []
+    if memory.get("profession"):
+        parts.append(f"profession: {memory['profession']}")
+    if memory.get("interests"):
+        parts.append(f"interests: {', '.join(memory['interests'])}")
+    if memory.get("facts"):
+        parts.append(f"personal facts: {'; '.join(memory['facts'])}")
+    if not parts:
+        return ""
+    return "\n\nPersonal context about this student: " + " · ".join(parts)
+
+
 async def start_topic(
     topic_ru: str,
     level: str,
     use_pro: bool = False,
     weak_topics: list[str] | None = None,
+    memory: dict | None = None,
 ) -> str:
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
     weak_section = ""
     if weak_topics:
         weak_section = START_TOPIC_WEAK_SECTION.format(topics=", ".join(weak_topics))
-    system = START_TOPIC_PROMPT.format(level=level, weak_section=weak_section)
+    system = START_TOPIC_PROMPT.format(level=level, weak_section=weak_section) + _memory_context(memory)
 
-    async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
-        response = await client.post(
-            "/chat/completions",
-            headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
-            json={
-                "model": model,
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": f"Topic: {topic_ru}"},
-                ],
-            },
-            timeout=30,
-        )
-        response.raise_for_status()
-        return response.json()["choices"][0]["message"]["content"]
+    return await _post_completion(
+        messages=[
+            {"role": "system", "content": system},
+            {"role": "user", "content": f"Topic: {topic_ru}"},
+        ],
+        model=model,
+    )
 
 
-async def assess(messages: list[dict], use_pro: bool = False) -> str:
+async def assess(messages: list[dict], use_pro: bool = False) -> tuple[str, list[str]]:
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
     conversation = "\n".join(
         f"{'Student' if m['role'] == 'user' else 'Tutor'}: {m['content']}"
         for m in messages
     )
-    async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
-        response = await client.post(
-            "/chat/completions",
-            headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
-            json={
-                "model": model,
-                "messages": [
-                    {"role": "system", "content": ASSESS_PROMPT},
-                    {"role": "user", "content": f"Conversation:\n{conversation}"},
-                ],
-            },
-            timeout=30,
-        )
-        response.raise_for_status()
-        return response.json()["choices"][0]["message"]["content"]
+    raw = await _post_completion(
+        messages=[
+            {"role": "system", "content": ASSESS_PROMPT},
+            {"role": "user", "content": f"Conversation:\n{conversation}"},
+        ],
+        model=model,
+    )
+    topics: list[str] = []
+    display_lines = []
+    for line in raw.splitlines():
+        if line.startswith("TOPICS_JSON:"):
+            try:
+                topics = json.loads(line[len("TOPICS_JSON:"):].strip())
+            except Exception:
+                pass
+        else:
+            display_lines.append(line)
+    return "\n".join(display_lines).strip(), topics
 
 
 _METRICS_RE = re.compile(r"\[\[METRICS:([^\]]+)\]\]\s*$", re.MULTILINE)
@@ -449,22 +463,15 @@ async def chat(
     level: str,
     use_pro: bool = False,
     weak_topics: list[str] | None = None,
+    memory: dict | None = None,
 ) -> str:
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
     weak_section = ""
     if weak_topics:
         weak_section = WEAK_SECTION.format(topics=", ".join(weak_topics))
-    system = SYSTEM_PROMPT.format(level=level, weak_section=weak_section)
+    system = SYSTEM_PROMPT.format(level=level, weak_section=weak_section) + _memory_context(memory)
 
-    async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
-        response = await client.post(
-            "/chat/completions",
-            headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
-            json={
-                "model": model,
-                "messages": [{"role": "system", "content": system}] + messages,
-            },
-            timeout=30,
-        )
-        response.raise_for_status()
-        return response.json()["choices"][0]["message"]["content"]
+    return await _post_completion(
+        messages=[{"role": "system", "content": system}] + messages,
+        model=model,
+    )

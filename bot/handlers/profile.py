@@ -26,7 +26,7 @@ PLAN_LABELS = {
 }
 
 
-def _profile_kb(ref_link: str, is_admin: bool = False) -> InlineKeyboardMarkup:
+def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False) -> InlineKeyboardMarkup:
     rows = [
         [InlineKeyboardButton(
             text="🔗 Поделиться ссылкой",
@@ -38,13 +38,19 @@ def _profile_kb(ref_link: str, is_admin: bool = False) -> InlineKeyboardMarkup:
             switch_inline_query_current_chat=ref_link,
         )],
     ]
+    if is_admin or is_premium:
+        rows.append([InlineKeyboardButton(
+            text="📈 Аналитика",
+            callback_data="analytics:show",
+            style="primary",
+        )])
     if is_admin:
         rows.append([InlineKeyboardButton(
             text="🛡 Админ-панель",
             callback_data="profile:admin",
             style="danger",
         )])
-    else:
+    elif not is_premium:
         rows.append([InlineKeyboardButton(
             text="💎 Оформить подписку",
             callback_data="profile:plans",
@@ -132,9 +138,10 @@ async def _profile_text(user: User, session: AsyncSession) -> tuple[str, str]:
 @router.message(F.text == "👤 Профиль")
 async def menu_profile(message: Message, user: User, session: AsyncSession) -> None:
     text, ref_link = await _profile_text(user, session)
+    is_premium = user.subscription == SubscriptionPlan.PREMIUM
     await message.answer(
         text,
-        reply_markup=_profile_kb(ref_link, is_admin=user.id == ADMIN_ID),
+        reply_markup=_profile_kb(ref_link, is_admin=user.id == ADMIN_ID, is_premium=is_premium),
         disable_web_page_preview=True,
     )
 
@@ -157,11 +164,12 @@ async def cb_plans(call: CallbackQuery) -> None:
     from bot.keyboards.main_kb import upgrade_inline
     await call.message.answer(
         "💎 <b>Тарифы EngSpeech</b>\n\n"
-        "⭐ <b>Basic · 299 ₽/мес</b>\n"
+        "⭐ <b>Basic · 299 ₽ / мес</b>\n"
         "   200 сообщений + 50 голосовых в день\n\n"
-        "🚀 <b>Pro · 499 ₽/мес</b>\n"
-        "   Безлимит · GPT-4o · Персональная программа\n\n"
-        "💎 <b>Premium · 999 ₽/мес</b>\n"
-        "   Всё из Pro + Аналитика + Приоритетный ответ",
+        "🚀 <b>Pro · 499 ₽ / мес</b>\n"
+        "   Безлимит · GPT-5.4-nano · Персональная память\n\n"
+        "💎 <b>Premium · 999 ₽ / мес</b>\n"
+        "   Всё из Pro + Аналитика + Приоритетный ответ\n\n"
+        "<i>Принимаем Telegram Stars и криптовалюту</i>",
         reply_markup=upgrade_inline(),
     )

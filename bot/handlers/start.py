@@ -182,7 +182,8 @@ async def menu_progress(message: Message, user: User) -> None:
         reply_markup=ReplyKeyboardMarkup(
             keyboard=[
                 [KeyboardButton(text="📸 Карточка прогресса")],
-                [KeyboardButton(text="💬 Чат"), KeyboardButton(text="📚 Словарь")],
+                [KeyboardButton(text="💬 Чат"), KeyboardButton(text="🎯 Уроки")],
+                [KeyboardButton(text="📚 Словарь"), KeyboardButton(text="📅 Задания")],
                 [KeyboardButton(text="📊 Прогресс"), KeyboardButton(text="💎 Тарифы")],
                 [KeyboardButton(text="👤 Профиль")],
             ],
@@ -204,12 +205,12 @@ async def menu_premium(message: Message, user: User) -> None:
         "💎 <b>Тарифы EngSpeech</b>\n"
         "\n"
         f"Твой план: <b>{current_label}</b>\n\n"
-        "⭐  <b>Basic · 299 ₽/мес</b>\n"
+        "⭐  <b>Basic · 299 ₽ / мес</b>\n"
         "    200 сообщений + 50 голосовых в день\n\n"
-        "🚀  <b>Pro · 499 ₽/мес</b>\n"
-        "    Безлимит · GPT-4o · Персональная программа\n\n"
-        "💎  <b>Premium · 999 ₽/мес</b>\n"
+        "🚀  <b>Pro · 499 ₽ / мес</b>\n"
+        "    Безлимит · GPT-5.4-nano · Персональная память\n\n"
+        "💎  <b>Premium · 999 ₽ / мес</b>\n"
         "    Всё из Pro + Аналитика + Приоритетный ответ\n\n"
-        "",
+        "<i>Принимаем Telegram Stars и криптовалюту</i>\n",
         reply_markup=upgrade_inline(),
     )

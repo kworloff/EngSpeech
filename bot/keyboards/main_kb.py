@@ -1,14 +1,15 @@
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton
 
-MENU_BUTTONS = {"💬 Чат", "📚 Словарь", "📊 Прогресс", "💎 Тарифы", "📸 Карточка прогресса", "👤 Профиль", "🎯 Уроки"}
+MENU_BUTTONS = {"💬 Чат", "📚 Словарь", "📊 Прогресс", "💎 Тарифы", "📸 Карточка прогресса", "👤 Профиль", "🎯 Уроки", "📅 Задания"}
 
 
 def main_menu() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
             [KeyboardButton(text="💬 Чат"), KeyboardButton(text="🎯 Уроки")],
-            [KeyboardButton(text="📚 Словарь"), KeyboardButton(text="📊 Прогресс")],
-            [KeyboardButton(text="💎 Тарифы"), KeyboardButton(text="👤 Профиль")],
+            [KeyboardButton(text="📚 Словарь"), KeyboardButton(text="📅 Задания")],
+            [KeyboardButton(text="📊 Прогресс"), KeyboardButton(text="💎 Тарифы")],
+            [KeyboardButton(text="👤 Профиль")],
         ],
         resize_keyboard=True,
         input_field_placeholder="Напиши что-нибудь по-английски...",
@@ -60,8 +61,7 @@ def chat_actions() -> InlineKeyboardMarkup:
 def upgrade_inline() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="⭐  Basic — 299 ₽ / мес", callback_data="sub:basic")],
-            [InlineKeyboardButton(text="🚀  Pro — 499 ₽ / мес", callback_data="sub:pro", style="primary")],
-            [InlineKeyboardButton(text="💎  Premium — 999 ₽ / мес", callback_data="sub:premium", style="success")],
+            [InlineKeyboardButton(text="⭐ Оплатить звёздами", callback_data="sub:stars_menu", style="primary")],
+            [InlineKeyboardButton(text="💳 Оплатить криптовалютой", callback_data="sub:crypto_menu", style="success")],
         ]
     )

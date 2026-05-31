@@ -9,7 +9,7 @@ from loguru import logger
 
 from core.config import settings
 from bot.filters.admin import ADMIN_ID
-from bot.handlers import start, chat, admin, test, vocabulary, promo, share, profile, lessons
+from bot.handlers import start, chat, admin, test, vocabulary, promo, share, profile, lessons, payment, analytics, daily
 from bot.middlewares.user_middleware import UserMiddleware
 from bot.middlewares.limits_middleware import LimitsMiddleware
 from services.ai_service import get_openrouter_balance
@@ -54,11 +54,14 @@ async def main() -> None:
     dp.message.middleware(LimitsMiddleware())
     dp.callback_query.middleware(UserMiddleware())
 
+    dp.include_router(payment.router)
     dp.include_router(admin.router)
     dp.include_router(test.router)
     dp.include_router(promo.router)
     dp.include_router(share.router)
     dp.include_router(profile.router)
+    dp.include_router(analytics.router)
+    dp.include_router(daily.router)
     dp.include_router(lessons.router)
     dp.include_router(start.router)
     dp.include_router(vocabulary.router)

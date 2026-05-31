@@ -1,4 +1,6 @@
+import asyncio
 import time
+from datetime import datetime, timezone
 
 from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
@@ -47,6 +49,11 @@ CHAT_LIMITS = {
 }
 
 
+def _log_today_activity(user) -> None:
+    today = datetime.now(timezone.utc).date().isoformat()
+    user.activity_log = {**dict(user.activity_log or {}), today: user.messages_today}
+
+
 def _is_cyrillic(text: str) -> bool:
     letters = [c for c in text if c.isalpha()]
     if not letters:
@@ -70,6 +77,20 @@ async def _clear_last_keyboard(bot, chat_id: int, user_id: int) -> None:
         pass
 
 
+async def _update_memory_bg(user_id: int, context: list[dict]) -> None:
+    try:
+        from db.session import async_session_maker
+        from services.memory_service import extract_memory
+        async with async_session_maker() as session:
+            u = await session.get(User, user_id)
+            if u is None:
+                return
+            u.memory = await extract_memory(context, u.memory or {})
+            await session.commit()
+    except Exception:
+        pass
+
+
 async def _send_assessment(message: Message, user: User, session: AsyncSession | None = None) -> None:
     context = _contexts.get(user.id, [])
     user_msgs = [m for m in context if m["role"] == "user"]
@@ -78,9 +99,12 @@ async def _send_assessment(message: Message, user: User, session: AsyncSession |
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
     await message.bot.send_chat_action(message.chat.id, "typing")
     try:
-        result = await assess(context, use_pro=use_pro)
+        result, topics = await assess(context, use_pro=use_pro)
         await message.answer(f"📊 <b>Оценка сессии</b>\n\n{result}")
         if session is not None:
+            if topics:
+                merged = list(dict.fromkeys(topics + list(user.weak_topics or [])))[:8]
+                user.weak_topics = merged
             level_up = await award_xp(session, user, "assess_session")
             await session.commit()
             if level_up:
@@ -158,10 +182,12 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
             level=user.level,
             use_pro=use_pro,
             weak_topics=user.weak_topics or [],
+            memory=user.memory or {},
         )
         context = _contexts.setdefault(user_id, [])
         context.append({"role": "assistant", "content": reply})
         user.messages_today += 1
+        _log_today_activity(user)
         level_up = await award_xp(session, user, "topic_start")
         await session.commit()
         try:
@@ -183,15 +209,20 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
         context.pop(0)
 
     await message.bot.send_chat_action(message.chat.id, "typing")
-    raw_reply = await chat(context, level=user.level, use_pro=use_pro, weak_topics=user.weak_topics or [])
+    raw_reply = await chat(context, level=user.level, use_pro=use_pro, weak_topics=user.weak_topics or [], memory=user.memory or {})
 
     # Извлекаем скрытые метрики и чистим текст для пользователя
     clean_reply, metrics = parse_chat_metrics(raw_reply)
     context.append({"role": "assistant", "content": clean_reply})
 
     user.messages_today += 1
+    _log_today_activity(user)
     level_up, was_farm, xp_earned = await award_chat_xp_scored(session, user, message.text, metrics)
     await session.commit()
+
+    user_msg_count = len([m for m in context if m["role"] == "user"])
+    if user_msg_count % 5 == 0:
+        asyncio.create_task(_update_memory_bg(user.id, list(context)))
 
     try:
         sent = await message.answer(clean_reply, reply_markup=chat_actions())
@@ -202,12 +233,7 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
     notice = format_activity_notice(events)
     if notice:
         await message.answer(notice)
-    if was_farm:
-        await message.answer(
-            "💡 <i>Сообщение слишком короткое — XP не начислен. "
-            "Пиши минимум 3 слова, чтобы получать награду.</i>"
-        )
-    elif xp_earned >= 25:
+    if not was_farm and xp_earned >= 25:
         await message.answer(f"⭐ <b>+{xp_earned} XP</b> — отличное сообщение!")
     await _notify_level_up(message, level_up)
 
@@ -246,7 +272,7 @@ async def cb_explain(call: CallbackQuery, user: User, session: AsyncSession) -> 
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
 
     await call.message.bot.send_chat_action(call.message.chat.id, "typing")
-    reply, _ = parse_chat_metrics(await chat(context, level=user.level, use_pro=use_pro, weak_topics=user.weak_topics or []))
+    reply, _ = parse_chat_metrics(await chat(context, level=user.level, use_pro=use_pro, weak_topics=user.weak_topics or [], memory=user.memory or {}))
     context.append({"role": "assistant", "content": reply})
 
     level_up = await award_xp(session, user, "explain")
@@ -274,7 +300,7 @@ async def cb_rephrase(call: CallbackQuery, user: User, session: AsyncSession) ->
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
 
     await call.message.bot.send_chat_action(call.message.chat.id, "typing")
-    reply, _ = parse_chat_metrics(await chat(context, level=user.level, use_pro=use_pro, weak_topics=user.weak_topics or []))
+    reply, _ = parse_chat_metrics(await chat(context, level=user.level, use_pro=use_pro, weak_topics=user.weak_topics or [], memory=user.memory or {}))
     context.append({"role": "assistant", "content": reply})
 
     level_up = await award_xp(session, user, "rephrase")
@@ -348,8 +374,11 @@ async def cb_assess(call: CallbackQuery, user: User, session: AsyncSession) -> N
         pass
     await call.message.bot.send_chat_action(call.message.chat.id, "typing")
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
-    result = await assess(context, use_pro=use_pro)
+    result, topics = await assess(context, use_pro=use_pro)
     await call.message.answer(f"📊 <b>Оценка сессии</b>\n\n{result}")
+    if topics:
+        merged = list(dict.fromkeys(topics + list(user.weak_topics or [])))[:8]
+        user.weak_topics = merged
     level_up = await award_xp(session, user, "assess_session")
     await session.commit()
     if level_up:

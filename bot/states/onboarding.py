@@ -21,3 +21,7 @@ class Vocab(StatesGroup):
 
 class Lesson(StatesGroup):
     in_progress = State()
+
+
+class DailyQuiz(StatesGroup):
+    answering = State()

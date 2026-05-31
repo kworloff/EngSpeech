@@ -24,6 +24,16 @@ async def reset_daily_limits_if_needed(session: AsyncSession, user: User) -> Non
     reset_date = user.limits_reset_at.date() if user.limits_reset_at.tzinfo else user.limits_reset_at.replace(tzinfo=timezone.utc).date()
 
     if now.date() > reset_date:
+        # Save yesterday's message count to activity log
+        if user.messages_today > 0:
+            yesterday = reset_date.isoformat()
+            log = dict(user.activity_log or {})
+            log[yesterday] = user.messages_today
+            # Keep last 30 days only
+            if len(log) > 30:
+                for old_key in sorted(log.keys())[:-30]:
+                    del log[old_key]
+            user.activity_log = log
         user.messages_today = 0
         user.voices_today = 0
         user.limits_reset_at = now
