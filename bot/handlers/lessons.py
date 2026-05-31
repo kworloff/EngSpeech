@@ -1,0 +1,323 @@
+import random
+
+from aiogram import F, Router
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.fsm.context import FSMContext
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+)
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from bot.states.onboarding import Lesson
+from db.models import SubscriptionPlan, User
+from services.lesson_service import check_lesson_answer, generate_lesson
+from services.xp_service import award_xp
+
+router = Router()
+
+
+def _menu_kb(weak_topics: list[str]) -> InlineKeyboardMarkup:
+    buttons = []
+    for topic in weak_topics[:6]:
+        buttons.append([InlineKeyboardButton(
+            text=f"📌 {topic}",
+            callback_data=f"lesson:start:{weak_topics.index(topic)}",
+        )])
+    if not weak_topics:
+        buttons.append([InlineKeyboardButton(
+            text="🎲 Случайная тема",
+            callback_data="lesson:random",
+        )])
+    else:
+        buttons.append([InlineKeyboardButton(
+            text="🎲 Случайная из моих слабых",
+            callback_data="lesson:random",
+            style="primary",
+        )])
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def _choice_kb(options: list[str], correct: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(
+            text=f"{chr(65 + i)}  {opt}",
+            callback_data=f"lesson:choice:{i}:{correct}",
+        )]
+        for i, opt in enumerate(options)
+    ])
+
+
+def _skip_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="❌ Не знаю, пропустить", callback_data="lesson:skip", style="danger")]
+    ])
+
+
+@router.message(F.text == "🎯 Уроки")
+async def menu_lessons(message: Message, user: User) -> None:
+    weak = user.weak_topics or []
+    if not weak:
+        await message.answer(
+            "🎯 <b>Уроки</b>\n\n"
+            "У тебя пока нет определённых слабых мест.\n"
+            "Пройди тест уровня командой /resetlevel — после него подберём персональные уроки.",
+        )
+        return
+
+    text = (
+        "🎯 <b>Уроки по твоим слабым местам</b>\n\n"
+        "Выбери тему — короткое объяснение и 5 заданий с проверкой.\n"
+        "За каждое верное упражнение +5 XP, за прохождение +25 XP.\n"
+        "Закроешь тему на ≥80% — она уйдёт из списка слабых.\n\n"
+        "<b>Твои темы:</b>"
+    )
+    await message.answer(text, reply_markup=_menu_kb(weak))
+
+
+async def _start_lesson(target, user: User, session: AsyncSession, state: FSMContext, topic: str) -> None:
+    """target = Message or CallbackQuery.message"""
+    await target.bot.send_chat_action(target.chat.id, "typing")
+    lesson = await generate_lesson(topic, user.level)
+    if not lesson:
+        await target.answer("Не получилось сгенерировать урок. Попробуй ещё раз.")
+        return
+
+    await state.set_state(Lesson.in_progress)
+    await state.update_data(
+        topic=topic,
+        lesson=lesson,
+        idx=0,
+        correct=0,
+    )
+
+    # Теория
+    examples = "\n".join(
+        f"• <i>{ex['en']}</i>\n  ↳ {ex['ru']}"
+        for ex in lesson.get("examples", [])
+    )
+    theory_text = (
+        f"📖 <b>{topic}</b>\n\n"
+        f"{lesson.get('theory', '')}\n\n"
+        f"<b>Формула:</b> <code>{lesson.get('formula', '')}</code>\n\n"
+        f"<b>Примеры:</b>\n{examples}\n\n"
+        f"<i>Дальше — 5 упражнений. Поехали 👇</i>"
+    )
+    await target.answer(theory_text)
+    await _send_exercise(target, state)
+
+
+async def _send_exercise(target, state: FSMContext) -> None:
+    data = await state.get_data()
+    lesson = data["lesson"]
+    idx = data["idx"]
+    exercises = lesson.get("exercises", [])
+    total = len(exercises)
+
+    if idx >= total:
+        # Все упражнения пройдены — финал
+        return
+
+    ex = exercises[idx]
+    ex_type = ex.get("type", "fill")
+    prompt = ex.get("prompt", "")
+    hint = ex.get("hint", "")
+
+    header = f"✍️ <b>Задание {idx + 1} из {total}</b>"
+
+    if ex_type == "choice":
+        options = ex.get("options", [])
+        correct = ex.get("correct", 0)
+        text = f"{header}\n\n<b>{prompt}</b>"
+        if hint:
+            text += f"\n\n<i>💡 {hint}</i>"
+        await target.answer(text, reply_markup=_choice_kb(options, correct))
+    else:
+        # fill or translate — ждём текст
+        label = "Переведи на английский:" if ex_type == "translate" else "Заполни пропуск:"
+        text = (
+            f"{header}\n\n"
+            f"{label}\n<b>{prompt}</b>\n\n"
+            + (f"<i>💡 {hint}</i>\n\n" if hint else "")
+            + "<i>Напиши ответ 👇</i>"
+        )
+        await target.answer(text, reply_markup=_skip_kb())
+
+
+async def _process_result(
+    target,
+    state: FSMContext,
+    user: User,
+    session: AsyncSession,
+    correct: bool,
+    feedback: str,
+    expected: str,
+) -> None:
+    data = await state.get_data()
+    idx = data["idx"]
+    correct_count = data["correct"] + (1 if correct else 0)
+
+    if correct:
+        level_up = await award_xp(session, user, "lesson_exercise_correct")
+        await session.commit()
+        result_text = f"✅ <b>Правильно!</b>\n<i>{feedback}</i>" if feedback else "✅ <b>Правильно!</b>"
+        if level_up:
+            result_text += f"\n\n🎉 Новый уровень {level_up}!"
+    else:
+        result_text = f"❌ <b>Не угадал</b>\n\nПравильный ответ: <code>{expected}</code>"
+        if feedback:
+            result_text += f"\n<i>{feedback}</i>"
+
+    await target.answer(result_text)
+
+    await state.update_data(idx=idx + 1, correct=correct_count)
+
+    # Следующее упражнение или финал
+    new_data = await state.get_data()
+    total = len(new_data["lesson"].get("exercises", []))
+    if new_data["idx"] >= total:
+        await _finish_lesson(target, state, user, session)
+    else:
+        await _send_exercise(target, state)
+
+
+async def _finish_lesson(target, state: FSMContext, user: User, session: AsyncSession) -> None:
+    data = await state.get_data()
+    topic = data["topic"]
+    total = len(data["lesson"].get("exercises", []))
+    correct = data["correct"]
+    percent = int(correct / total * 100) if total else 0
+    await state.clear()
+
+    # Награда за прохождение
+    await award_xp(session, user, "lesson_complete")
+
+    mastered = percent >= 80
+    bonus_text = ""
+    if mastered:
+        await award_xp(session, user, "lesson_mastered")
+        # Убираем тему из weak_topics
+        weak = list(user.weak_topics or [])
+        if topic in weak:
+            weak.remove(topic)
+            user.weak_topics = weak
+        bonus_text = (
+            f"\n\n🏆 <b>Тема освоена!</b>\n"
+            f"<i>«{topic}» убрана из слабых мест. +50 XP бонус.</i>"
+        )
+    else:
+        bonus_text = "\n\n<i>Сделай ещё подход чтобы освоить тему (нужно ≥80%).</i>"
+
+    await session.commit()
+
+    await target.answer(
+        f"🎓 <b>Урок завершён</b>\n\n"
+        f"Тема: <b>{topic}</b>\n"
+        f"Результат: <b>{correct} / {total}</b> · {percent}%\n"
+        f"+25 XP за прохождение"
+        + bonus_text
+    )
+
+
+# ── Triggers ──────────────────────────────────────────────────────────────────
+
+@router.callback_query(F.data.startswith("lesson:start:"))
+async def cb_start(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
+    try:
+        await call.answer()
+    except Exception:
+        pass
+    idx = int(call.data.split(":")[2])
+    weak = user.weak_topics or []
+    if idx >= len(weak):
+        return
+    topic = weak[idx]
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+    await _start_lesson(call.message, user, session, state, topic)
+
+
+@router.callback_query(F.data == "lesson:random")
+async def cb_random(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
+    try:
+        await call.answer()
+    except Exception:
+        pass
+    weak = user.weak_topics or []
+    if weak:
+        topic = random.choice(weak)
+    else:
+        topic = random.choice(["Present Perfect", "Passive Voice", "First Conditional", "Phrasal Verbs"])
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+    await _start_lesson(call.message, user, session, state, topic)
+
+
+# ── Answer handlers ───────────────────────────────────────────────────────────
+
+@router.callback_query(F.data.startswith("lesson:choice:"), Lesson.in_progress)
+async def cb_choice(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
+    try:
+        await call.answer()
+    except Exception:
+        pass
+    parts = call.data.split(":")
+    chosen, correct_idx = int(parts[2]), int(parts[3])
+
+    data = await state.get_data()
+    ex = data["lesson"]["exercises"][data["idx"]]
+    options = ex.get("options", [])
+    correct = chosen == correct_idx
+    expected = options[correct_idx] if correct_idx < len(options) else ""
+    feedback = ex.get("hint", "") if not correct else ""
+
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+
+    await _process_result(call.message, state, user, session, correct, feedback, expected)
+
+
+@router.callback_query(F.data == "lesson:skip", Lesson.in_progress)
+async def cb_skip(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
+    try:
+        await call.answer()
+    except Exception:
+        pass
+    data = await state.get_data()
+    ex = data["lesson"]["exercises"][data["idx"]]
+    expected = ex.get("answer", "")
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+    await _process_result(call.message, state, user, session, False, "", expected)
+
+
+@router.message(Lesson.in_progress, F.text & ~F.text.startswith("/"))
+async def handle_lesson_answer(
+    message: Message,
+    user: User,
+    session: AsyncSession,
+    state: FSMContext,
+) -> None:
+    data = await state.get_data()
+    ex = data["lesson"]["exercises"][data["idx"]]
+    expected = ex.get("answer", "")
+    topic = data["topic"]
+
+    await message.bot.send_chat_action(message.chat.id, "typing")
+    correct, feedback = await check_lesson_answer(
+        prompt=ex.get("prompt", ""),
+        expected=expected,
+        user_answer=message.text,
+        topic=topic,
+    )
+    await _process_result(message, state, user, session, correct, feedback, expected)

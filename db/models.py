@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import Enum as PyEnum
 
-from sqlalchemy import BigInteger, DateTime, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -38,6 +38,8 @@ class User(Base):
     xp: Mapped[int] = mapped_column(Integer, default=0)
 
     subscription: Mapped[str] = mapped_column(String(16), default=SubscriptionPlan.FREE)
+    subscription_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    subscription_via_promo: Mapped[bool] = mapped_column(Boolean, default=False)
     tokens: Mapped[int] = mapped_column(Integer, default=0)
 
     messages_today: Mapped[int] = mapped_column(Integer, default=0)
@@ -47,7 +49,10 @@ class User(Base):
     weak_topics: Mapped[list] = mapped_column(JSONB, default=list)
 
     streak: Mapped[int] = mapped_column(Integer, default=0)
+    streak_xp: Mapped[int] = mapped_column(Integer, default=0)
     last_active: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_share_reward_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    referred_by: Mapped[int | None] = mapped_column(BigInteger, index=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -98,3 +103,29 @@ class Word(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     user: Mapped["User"] = relationship(back_populates="words")
+
+
+class Promocode(Base):
+    __tablename__ = "promocodes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    code: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    plan: Mapped[str] = mapped_column(String(16))
+    days: Mapped[int] = mapped_column(Integer)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    max_activations: Mapped[int] = mapped_column(Integer)
+    activations_count: Mapped[int] = mapped_column(Integer, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_by: Mapped[int] = mapped_column(BigInteger)
+
+
+class PromocodeActivation(Base):
+    __tablename__ = "promocode_activations"
+    __table_args__ = (UniqueConstraint("promocode_id", "user_id", name="uq_promo_user"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    promocode_id: Mapped[int] = mapped_column(Integer, ForeignKey("promocodes.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
+    activated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

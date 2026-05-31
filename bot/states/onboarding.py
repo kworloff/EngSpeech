@@ -12,3 +12,12 @@ class LevelTest(StatesGroup):
 class Chat(StatesGroup):
     active = State()
     waiting_clarification = State()
+    waiting_translation = State()
+
+
+class Vocab(StatesGroup):
+    reviewing = State()
+
+
+class Lesson(StatesGroup):
+    in_progress = State()

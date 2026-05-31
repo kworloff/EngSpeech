@@ -1,4 +1,5 @@
 import json
+import re
 
 from httpx import AsyncClient
 
@@ -27,7 +28,17 @@ Feedback block (in Russian, always at the end of your reply, after the spoiler):
 - If no mistakes, write: ✅ Ошибок нет
 - Always add 1 rephrase suggestion: 💬 Лучше сказать: "<improved version>" — why it sounds more natural
 
-Keep the feedback block short — 2–4 lines max."""
+Keep the feedback block short — 2–4 lines max.
+
+After EVERYTHING, on the very last line, output a hidden metrics tag (the user never sees this — it's stripped before display):
+
+[[METRICS:score=N;vocab=N]]
+
+Where:
+- score (1-10): how well the student's last message demonstrates English at level {level}. 10 = excellent and level-appropriate. 7 = solid with minor issues. 5 = adequate. 3 = many mistakes. 1 = barely English.
+- vocab (0-5): count of distinct level-appropriate vocabulary items the student attempted (don't count basic words like "hello", "yes", "I", "is").
+
+Example: [[METRICS:score=7;vocab=2]]"""
 
 WEAK_SECTION = """
 
@@ -81,6 +92,115 @@ After the feedback, output a JSON line (no extra text, on its own line):
 TOPICS_JSON: ["topic1", "topic2", "topic3"]
 
 Use short English topic names like: "Present Perfect", "Passive Voice", "First Conditional", "make/do collocations", "Present Continuous", "Reported Speech", "Past Simple"."""
+
+
+CHECK_TRANSLATION_PROMPT = """You are a Russian translation checker for an English vocabulary app.
+
+Decide if the student's Russian translation of an English word is acceptable.
+
+Reply with valid JSON only, no other text:
+{"correct": true/false, "feedback": "short Russian explanation, max 1 sentence"}
+
+Be LENIENT:
+- Accept synonyms and alternative valid translations
+- Accept different grammatical forms (case, number)
+- Accept partial but accurate meaning
+- Ignore typos, capitalization, punctuation
+
+REJECT only:
+- Completely wrong meaning
+- Random text or unrelated words
+- Empty or near-empty answers
+
+For "correct: true", feedback should briefly confirm (e.g. "Точно", "Верно — это и есть перевод").
+For "correct: false", feedback should hint at the correct meaning."""
+
+
+async def check_translation(word: str, expected: str, user_answer: str) -> tuple[bool, str]:
+    """Возвращает (correct, feedback). Fallback в случае ошибки — exact match."""
+    # Быстрая проверка — точное совпадение без AI-запроса
+    norm = lambda s: s.strip().lower().replace("ё", "е")
+    if norm(user_answer) == norm(expected):
+        return True, "Точно"
+
+    user_content = (
+        f"English word: \"{word}\"\n"
+        f"Expected translation: \"{expected}\"\n"
+        f"Student wrote: \"{user_answer}\""
+    )
+    try:
+        async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
+            response = await client.post(
+                "/chat/completions",
+                headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
+                json={
+                    "model": settings.OPENROUTER_MODEL_FREE,
+                    "messages": [
+                        {"role": "system", "content": CHECK_TRANSLATION_PROMPT},
+                        {"role": "user", "content": user_content},
+                    ],
+                },
+                timeout=15,
+            )
+            response.raise_for_status()
+        raw = response.json()["choices"][0]["message"]["content"].strip()
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
+                raw = raw[4:]
+        data = json.loads(raw)
+        return bool(data.get("correct")), str(data.get("feedback", ""))
+    except Exception:
+        # Fallback: substring check
+        if norm(user_answer) in norm(expected) or norm(expected) in norm(user_answer):
+            return True, "Принято"
+        return False, f"Правильный перевод: <b>{expected}</b>"
+
+
+TRANSLATE_PROMPT = """You are an English tutor. The student saw a word or phrase in your previous reply and wants to understand it.
+
+Reply in Russian using this exact format (Telegram HTML):
+
+🔤 <b>{word}</b> [transcription]
+➜ перевод на русский
+
+📖 <b>Часть речи:</b> существительное / глагол / etc.
+
+💬 <b>В контексте:</b>
+<i>Как это использовалось в твоём ответе — 1 предложение объяснения с учётом фразы вокруг.</i>
+
+📝 <b>Примеры:</b>
+1. English example sentence — русский перевод
+2. Another example — перевод
+
+🔗 <b>Похожие:</b> synonym1, synonym2 (если уместно)
+
+Be concise. If the word is misspelled, give translation for the most likely intended word and gently note the correction."""
+
+
+async def translate_word(word: str, context_text: str, level: str, use_pro: bool = False) -> str:
+    model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
+    system = TRANSLATE_PROMPT.format(word=word)
+    user_content = (
+        f"Word/phrase to translate: \"{word}\"\n"
+        f"Student level: {level}\n"
+        f"Context (last tutor reply): \"{context_text[:800]}\""
+    )
+    async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
+        response = await client.post(
+            "/chat/completions",
+            headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
+            json={
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user_content},
+                ],
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        return response.json()["choices"][0]["message"]["content"]
 
 
 CLARIFY_PROMPT = """You are an English tutor. The student tried to say something in English but expressed it poorly or unclearly. They now explained in Russian what they actually meant.
@@ -284,6 +404,29 @@ async def assess(messages: list[dict], use_pro: bool = False) -> str:
         )
         response.raise_for_status()
         return response.json()["choices"][0]["message"]["content"]
+
+
+_METRICS_RE = re.compile(r"\[\[METRICS:([^\]]+)\]\]\s*$", re.MULTILINE)
+
+
+def parse_chat_metrics(text: str) -> tuple[str, dict]:
+    """Извлекает [[METRICS:...]] из конца текста. Возвращает (clean_text, metrics)."""
+    m = _METRICS_RE.search(text)
+    if not m:
+        return text.rstrip(), {}
+    metrics: dict = {}
+    for part in m.group(1).split(";"):
+        if "=" not in part:
+            continue
+        k, v = part.split("=", 1)
+        k = k.strip()
+        v = v.strip()
+        try:
+            metrics[k] = int(v)
+        except ValueError:
+            metrics[k] = v
+    clean = (text[:m.start()] + text[m.end():]).rstrip()
+    return clean, metrics
 
 
 async def chat(

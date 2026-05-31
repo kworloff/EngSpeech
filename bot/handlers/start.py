@@ -1,10 +1,11 @@
 from aiogram import F, Router
-from aiogram.filters import CommandStart
-from aiogram.types import CallbackQuery, Message
+from aiogram.filters import CommandObject, CommandStart
+from aiogram.types import CallbackQuery, KeyboardButton, Message, ReplyKeyboardMarkup
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.keyboards.main_kb import level_picker, main_menu, onboarding_start, upgrade_inline
 from db.models import CefrLevel, User
+from services.xp_service import get_progress, initial_xp_for_level, progress_bar
 
 router = Router()
 
@@ -28,7 +29,37 @@ LEVEL_PATH = {
 
 
 @router.message(CommandStart())
-async def cmd_start(message: Message, user: User) -> None:
+async def cmd_start(
+    message: Message,
+    command: CommandObject,
+    user: User,
+    session: AsyncSession,
+) -> None:
+    # Привязка реферера: только новые юзеры без уровня и без существующего реферера
+    if command.args and command.args.startswith("ref_") and user.referred_by is None:
+        try:
+            ref_id = int(command.args[4:])
+            if ref_id != user.id:
+                ref_user = await session.get(User, ref_id)
+                if ref_user:
+                    user.referred_by = ref_id
+                    await session.commit()
+                    # Оповещение рефереру
+                    try:
+                        invitee = user.first_name
+                        if user.username:
+                            invitee += f" (@{user.username})"
+                        await message.bot.send_message(
+                            ref_id,
+                            f"🎉 <b>Новый реферал!</b>\n\n"
+                            f"<b>{invitee}</b> запустил бота по твоей ссылке.\n\n"
+                            f"<i>Когда он оформит платную подписку — ты получишь +7 дней своего текущего плана.</i>",
+                        )
+                    except Exception:
+                        pass
+        except (ValueError, TypeError):
+            pass
+
     if user.level == CefrLevel.UNKNOWN:
         await message.answer(
             "👋 <b>Добро пожаловать в EngSpeech</b>\n"
@@ -76,6 +107,7 @@ async def onboard_know_level(call: CallbackQuery) -> None:
 async def set_level(call: CallbackQuery, user: User, session: AsyncSession) -> None:
     level = call.data.split(":")[1]
     user.level = level
+    user.xp = max(user.xp, initial_xp_for_level(level))
     await session.commit()
 
     title, desc = LEVEL_DESCRIPTIONS.get(level, ("—", ""))
@@ -122,14 +154,40 @@ async def menu_chat(message: Message, user: User) -> None:
 async def menu_progress(message: Message, user: User) -> None:
     title, desc = LEVEL_DESCRIPTIONS.get(user.level, ("—", "—"))
     path = LEVEL_PATH.get(user.level, "")
+    prog = get_progress(user)
+
+    if prog["is_max"]:
+        progress_block = (
+            "🏆 <b>Максимальный уровень — C2</b>\n"
+            "<i>Дальше — только совершенство.</i>"
+        )
+    else:
+        bar = progress_bar(prog["percent"])
+        progress_block = (
+            f"⚡ <b>Прогресс к {prog['next']}</b>\n"
+            f"{bar}  {prog['percent']}%\n"
+            f"<i>{prog['in_level']} / {prog['needed']} XP</i>"
+        )
+
     await message.answer(
         "📊 <b>Мой прогресс</b>\n\n"
         f"🎓 <b>{user.level} · {title}</b>\n"
         f"<i>{desc}</i>\n\n"
         f"{path}\n\n"
-        f"⚡️ XP · <b>{user.xp}</b>   "
-        f"🔥 Стрик · <b>{user.streak}</b> дн.   "
-        f"💬 Сегодня · <b>{user.messages_today}</b>"
+        f"{progress_block}\n\n"
+        f"⚡️ Всего XP · <b>{user.xp}</b>   "
+        f"🔥 Стрик · <b>{user.streak}</b>   "
+        f"💬 Сегодня · <b>{user.messages_today}</b>\n\n"
+        "<i>XP начисляется за активность: чат, словарь, карточки, разъяснения.</i>",
+        reply_markup=ReplyKeyboardMarkup(
+            keyboard=[
+                [KeyboardButton(text="📸 Карточка прогресса")],
+                [KeyboardButton(text="💬 Чат"), KeyboardButton(text="📚 Словарь")],
+                [KeyboardButton(text="📊 Прогресс"), KeyboardButton(text="💎 Тарифы")],
+                [KeyboardButton(text="👤 Профиль")],
+            ],
+            resize_keyboard=True,
+        ),
     )
 
 

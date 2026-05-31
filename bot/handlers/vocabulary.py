@@ -1,10 +1,13 @@
 from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
+from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.keyboards.vocab_kb import vocab_menu, word_card_back, word_card_front, words_list
+from bot.keyboards.vocab_kb import vocab_menu, word_card_input, words_list
+from bot.states.onboarding import Vocab
 from db.models import User
+from services.ai_service import check_translation
 from services.vocab_service import (
     delete_word,
     get_due_count,
@@ -14,6 +17,7 @@ from services.vocab_service import (
     get_words_page,
     sm2_update,
 )
+from services.xp_service import award_card_xp, format_activity_notice, process_activity
 
 router = Router()
 
@@ -145,105 +149,163 @@ async def cb_noop(call: CallbackQuery) -> None:
 
 # ── Review / Spaced repetition ─────────────────────────────────────────────────
 
-async def _send_card(
-    call: CallbackQuery,
+async def _send_next_card(
+    bot_msg_target,
     session: AsyncSession,
     user_id: int,
+    state: FSMContext,
     num: int,
     total: int,
 ) -> None:
+    """Отправляет следующую карточку или сообщение о завершении.
+    bot_msg_target — Message или CallbackQuery.message."""
     queue = _review_sessions.get(user_id, [])
     if not queue:
-        await call.message.edit_text(
+        await state.clear()
+        await bot_msg_target.answer(
             f"🎉 <b>Повторение завершено!</b>\n\n"
             f"Пройдено карточек: <b>{total}</b>\n\n"
             "Следующее повторение — по расписанию интервального метода.",
-            reply_markup=None,
         )
         return
 
     word = await get_word(session, queue[0], user_id)
     if not word:
         _review_sessions[user_id].pop(0)
-        await _send_card(call, session, user_id, num, total)
+        await _send_next_card(bot_msg_target, session, user_id, state, num, total)
         return
 
-    await call.message.edit_text(
+    trans = f" [{word.transcription}]" if word.transcription else ""
+    await state.set_state(Vocab.reviewing)
+    await state.update_data(word_id=word.id, num=num, total=total)
+    await bot_msg_target.answer(
         f"🃏 <b>Карточка {num} из {total}</b>\n\n"
-        f"<b>{word.word}</b>\n\n"
-        "<i>Вспомни перевод и нажми «Показать»</i>",
-        reply_markup=word_card_front(word.id, num, total),
+        f"<b>{word.word}</b>{trans}\n\n"
+        "<i>Напиши перевод на русский 👇</i>",
+        reply_markup=word_card_input(word.id, num, total),
     )
 
 
 @router.callback_query(F.data == "vocab:review:start")
-async def cb_review_start(call: CallbackQuery, user: User, session: AsyncSession) -> None:
+async def cb_review_start(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
     await call.answer()
     word_ids = await get_due_word_ids(session, user.id)
     if not word_ids:
         await call.answer("Нет слов для повторения сегодня.", show_alert=True)
         return
 
+    events = await process_activity(session, user)
+    await session.commit()
+    notice = format_activity_notice(events)
+    if notice:
+        await call.message.answer(notice)
+
     _review_sessions[user.id] = list(word_ids)
     total = len(word_ids)
 
-    word = await get_word(session, word_ids[0], user.id)
-    if not word:
-        return
-
     try:
-        await call.message.edit_text(
-            f"🃏 <b>Карточка 1 из {total}</b>\n\n"
-            f"<b>{word.word}</b>\n\n"
-            "<i>Вспомни перевод и нажми «Показать»</i>",
-            reply_markup=word_card_front(word.id, 1, total),
-        )
+        await call.message.edit_reply_markup(reply_markup=None)
     except TelegramBadRequest:
         pass
 
+    await _send_next_card(call.message, session, user.id, state, 1, total)
 
-@router.callback_query(F.data.startswith("vocab:reveal:"))
-async def cb_reveal(call: CallbackQuery, user: User, session: AsyncSession) -> None:
-    await call.answer()
-    parts = call.data.split(":")
-    word_id, num, total = int(parts[2]), int(parts[3]), int(parts[4])
+
+async def _process_answer(
+    bot_msg_target,
+    session: AsyncSession,
+    state: FSMContext,
+    user: User,
+    knew: bool,
+    word,
+    user_answer: str | None,
+    feedback: str,
+    num: int,
+    total: int,
+) -> None:
+    """Общая логика после получения ответа (знал/не знал)."""
+    repetitions_before = word.repetitions
+    sm2_update(word, knew)
+    level_up, demoted, xp_change = await award_card_xp(session, user, knew, repetitions_before)
+    await session.commit()
+
+    trans = f" [{word.transcription}]" if word.transcription else ""
+    example = f"\n💬 <i>{word.examples[0]}</i>" if word.examples else ""
+
+    if knew:
+        result_text = (
+            f"✅ <b>{feedback or 'Правильно!'}</b>\n\n"
+            f"<b>{word.word}</b>{trans}\n"
+            f"➜ {word.translation}{example}"
+        )
+    else:
+        attempt = f"\nТвой ответ: <i>{user_answer}</i>" if user_answer else ""
+        result_text = (
+            f"❌ <b>Не угадал</b>{attempt}\n\n"
+            f"<b>{word.word}</b>{trans}\n"
+            f"➜ {word.translation}{example}\n"
+            f"<i>{feedback}</i>" if feedback else ""
+        )
+
+    await bot_msg_target.answer(result_text)
+
+    _review_sessions[user.id].pop(0)
+    await _send_next_card(bot_msg_target, session, user.id, state, num + 1, total)
+
+    if xp_change < 0:
+        await bot_msg_target.answer(
+            f"📉 <i>Раньше знал — сейчас забыл: <b>{xp_change} XP</b>.</i>"
+        )
+    if demoted:
+        await bot_msg_target.answer(f"📉 <b>Уровень понижен до {demoted}</b>")
+    if level_up:
+        await bot_msg_target.answer(f"🎉 <b>Новый уровень {level_up}!</b>")
+
+
+@router.message(Vocab.reviewing, F.text & ~F.text.startswith("/"))
+async def handle_vocab_answer(
+    message: Message,
+    user: User,
+    session: AsyncSession,
+    state: FSMContext,
+) -> None:
+    data = await state.get_data()
+    word_id, num, total = data.get("word_id"), data.get("num"), data.get("total")
+    if not word_id:
+        await state.clear()
+        return
+
+    queue = _review_sessions.get(user.id, [])
+    if not queue or queue[0] != word_id:
+        await state.clear()
+        return
 
     word = await get_word(session, word_id, user.id)
     if not word:
-        await call.answer("Слово не найдено.", show_alert=True)
         return
 
-    trans = f" [{word.transcription}]" if word.transcription else ""
-    example = f"\n\n💬 <i>{word.examples[0]}</i>" if word.examples else ""
-
-    try:
-        await call.message.edit_text(
-            f"🃏 <b>Карточка {num} из {total}</b>\n\n"
-            f"<b>{word.word}</b>{trans}\n"
-            f"➜ {word.translation}"
-            f"{example}\n\n"
-            "Ты это знал?",
-            reply_markup=word_card_back(word_id, num, total),
-        )
-    except TelegramBadRequest:
-        pass
+    await message.bot.send_chat_action(message.chat.id, "typing")
+    correct, feedback = await check_translation(word.word, word.translation, message.text)
+    await _process_answer(message, session, state, user, correct, word, message.text, feedback, num, total)
 
 
-@router.callback_query(F.data.startswith("vocab:know:") | F.data.startswith("vocab:dontknow:"))
-async def cb_answer(call: CallbackQuery, user: User, session: AsyncSession) -> None:
+@router.callback_query(F.data.startswith("vocab:dontknow:"), Vocab.reviewing)
+async def cb_dontknow(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
     await call.answer()
     parts = call.data.split(":")
-    action, word_id, num, total = parts[1], int(parts[2]), int(parts[3]), int(parts[4])
-    knew = action == "know"
+    word_id, num, total = int(parts[2]), int(parts[3]), int(parts[4])
 
     queue = _review_sessions.get(user.id, [])
     if not queue or queue[0] != word_id:
         return
 
     word = await get_word(session, word_id, user.id)
-    if word:
-        sm2_update(word, knew)
-        await session.commit()
+    if not word:
+        return
 
-    _review_sessions[user.id].pop(0)
-    await _send_card(call, session, user.id, num + 1, total)
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+
+    await _process_answer(call.message, session, state, user, False, word, None, "", num, total)

@@ -11,6 +11,7 @@ from bot.keyboards.main_kb import main_menu
 from bot.states.onboarding import LevelTest
 from db.models import CefrLevel, User
 from services.ai_service import analyze_test
+from services.xp_service import XP_REWARDS, initial_xp_for_level
 
 router = Router()
 
@@ -98,6 +99,9 @@ async def _finish_test(
 
     if user and session:
         user.level = final_level
+        # При прохождении теста ставим XP на стартовый порог уровня + бонус за прохождение
+        baseline = initial_xp_for_level(final_level)
+        user.xp = max(user.xp, baseline) + XP_REWARDS["test_complete"]
         await session.commit()
 
     scores = {lvl: {"correct": 0, "total": 0} for lvl in LEVELS}

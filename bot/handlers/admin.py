@@ -11,9 +11,18 @@ from aiogram.types import (
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from datetime import datetime, timezone
+
 from bot.filters.admin import IsAdmin
-from db.models import SubscriptionPlan, User
+from db.models import Promocode, SubscriptionPlan, User
 from db.session import async_session_maker
+from services.promo_service import (
+    PromoError,
+    create_promo,
+    deactivate_promo,
+    get_promo_activations,
+    list_promos,
+)
 
 router = Router()
 router.message.filter(IsAdmin())
@@ -25,6 +34,11 @@ class AdminStates(StatesGroup):
     waiting_broadcast = State()
     waiting_plan_user_id = State()
     waiting_plan_value = State()
+    promo_code = State()
+    promo_plan = State()
+    promo_days = State()
+    promo_max = State()
+    promo_valid = State()
 
 
 def main_menu() -> InlineKeyboardMarkup:
@@ -32,7 +46,23 @@ def main_menu() -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="📊 Статистика", callback_data="adm:stats", style="primary")],
         [InlineKeyboardButton(text="👤 Найти пользователя", callback_data="adm:find_user")],
         [InlineKeyboardButton(text="💎 Изменить подписку", callback_data="adm:set_plan", style="primary")],
-        [InlineKeyboardButton(text="📢 Рассылка", callback_data="adm:broadcast", style="success")],
+        [InlineKeyboardButton(text="🎟 Промокоды", callback_data="adm:promo_menu", style="success")],
+        [InlineKeyboardButton(text="📢 Рассылка", callback_data="adm:broadcast")],
+    ])
+
+
+def promo_menu_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="➕ Создать промокод", callback_data="adm:promo_new", style="success")],
+        [InlineKeyboardButton(text="📋 Активные", callback_data="adm:promo_list:0")],
+        [InlineKeyboardButton(text="🗄 Архив", callback_data="adm:promo_list:1")],
+        [InlineKeyboardButton(text="← Назад", callback_data="adm:menu")],
+    ])
+
+
+def promo_back_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="← К промокодам", callback_data="adm:promo_menu")]
     ])
 
 
@@ -213,3 +243,232 @@ async def broadcast_send(message: Message, state: FSMContext) -> None:
         f"📢 Рассылка завершена.\n✅ Доставлено: {sent}\n❌ Ошибок: {failed}",
         reply_markup=main_menu(),
     )
+
+
+# ── Promocodes ────────────────────────────────────────────────────────────────
+
+@router.callback_query(F.data == "adm:promo_menu")
+async def promo_menu(call: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    await call.message.edit_text(
+        "🎟 <b>Промокоды</b>\n\n"
+        "Создавай промокоды, просматривай статистику и архив.",
+        reply_markup=promo_menu_kb(),
+    )
+
+
+# Create flow
+@router.callback_query(F.data == "adm:promo_new")
+async def promo_new_start(call: CallbackQuery, state: FSMContext) -> None:
+    await state.set_state(AdminStates.promo_code)
+    await call.message.edit_text(
+        "1️⃣ <b>Код промокода</b>\n\n"
+        "Введи код (3–32 символа, буквы/цифры/_/-).\n"
+        "Например: <code>WELCOME10</code>",
+        reply_markup=promo_back_kb(),
+    )
+
+
+@router.message(AdminStates.promo_code)
+async def promo_set_code(message: Message, state: FSMContext) -> None:
+    await state.update_data(code=message.text.strip())
+    await state.set_state(AdminStates.promo_plan)
+    plans_kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="⭐ Basic", callback_data="adm:promo_p:basic")],
+        [InlineKeyboardButton(text="🚀 Pro", callback_data="adm:promo_p:pro", style="primary")],
+        [InlineKeyboardButton(text="💎 Premium", callback_data="adm:promo_p:premium", style="success")],
+        [InlineKeyboardButton(text="← К промокодам", callback_data="adm:promo_menu")],
+    ])
+    await message.answer("2️⃣ <b>План подписки</b>", reply_markup=plans_kb)
+
+
+@router.callback_query(F.data.startswith("adm:promo_p:"), AdminStates.promo_plan)
+async def promo_set_plan(call: CallbackQuery, state: FSMContext) -> None:
+    plan = call.data.split(":")[2]
+    await state.update_data(plan=plan)
+    await state.set_state(AdminStates.promo_days)
+    await call.message.edit_text(
+        f"План: <b>{plan}</b>\n\n"
+        "3️⃣ <b>Количество дней подписки</b>\n\n"
+        "На сколько дней даётся подписка при активации? Введи число.",
+        reply_markup=promo_back_kb(),
+    )
+
+
+@router.message(AdminStates.promo_days)
+async def promo_set_days(message: Message, state: FSMContext) -> None:
+    if not message.text.strip().isdigit() or int(message.text.strip()) <= 0:
+        await message.answer("Введи положительное число.", reply_markup=promo_back_kb())
+        return
+    await state.update_data(days=int(message.text.strip()))
+    await state.set_state(AdminStates.promo_max)
+    await message.answer(
+        "4️⃣ <b>Максимум активаций</b>\n\n"
+        "Сколько раз можно активировать промокод? Введи число.",
+        reply_markup=promo_back_kb(),
+    )
+
+
+@router.message(AdminStates.promo_max)
+async def promo_set_max(message: Message, state: FSMContext) -> None:
+    if not message.text.strip().isdigit() or int(message.text.strip()) <= 0:
+        await message.answer("Введи положительное число.", reply_markup=promo_back_kb())
+        return
+    await state.update_data(max_activations=int(message.text.strip()))
+    await state.set_state(AdminStates.promo_valid)
+    await message.answer(
+        "5️⃣ <b>Срок действия промокода</b>\n\n"
+        "Сколько дней промокод будет действовать (дедлайн)? Введи число.",
+        reply_markup=promo_back_kb(),
+    )
+
+
+@router.message(AdminStates.promo_valid)
+async def promo_create_finish(message: Message, state: FSMContext) -> None:
+    if not message.text.strip().isdigit() or int(message.text.strip()) <= 0:
+        await message.answer("Введи положительное число.", reply_markup=promo_back_kb())
+        return
+    data = await state.get_data()
+    await state.clear()
+    valid_days = int(message.text.strip())
+
+    try:
+        async with async_session_maker() as session:
+            promo = await create_promo(
+                session=session,
+                code=data["code"],
+                plan=data["plan"],
+                days=data["days"],
+                max_activations=data["max_activations"],
+                valid_days=valid_days,
+                admin_id=message.from_user.id,
+            )
+    except PromoError as e:
+        await message.answer(f"❌ {e}", reply_markup=promo_back_kb())
+        return
+
+    await message.answer(
+        f"✅ <b>Промокод создан</b>\n\n"
+        f"Код: <code>{promo.code}</code>\n"
+        f"План: <b>{promo.plan}</b>\n"
+        f"Дней подписки: <b>{promo.days}</b>\n"
+        f"Активаций: <b>0/{promo.max_activations}</b>\n"
+        f"Действует до: <b>{promo.expires_at.strftime('%d.%m.%Y %H:%M')}</b>\n\n"
+        f"Поделись с пользователями: <code>/promo {promo.code}</code>",
+        reply_markup=promo_back_kb(),
+    )
+
+
+# List active/archive
+@router.callback_query(F.data.startswith("adm:promo_list:"))
+async def promo_list(call: CallbackQuery) -> None:
+    archive = call.data.split(":")[2] == "1"
+    async with async_session_maker() as session:
+        promos = await list_promos(session, archive=archive)
+
+    title = "🗄 <b>Архив промокодов</b>" if archive else "📋 <b>Активные промокоды</b>"
+    if not promos:
+        await call.message.edit_text(
+            f"{title}\n\nСписок пуст.",
+            reply_markup=promo_back_kb(),
+        )
+        return
+
+    now = datetime.now(timezone.utc)
+    buttons = []
+    lines = [title, ""]
+    for p in promos:
+        expires_at = p.expires_at if p.expires_at.tzinfo else p.expires_at.replace(tzinfo=timezone.utc)
+        if archive:
+            if not p.is_active:
+                status = "🚫 отключён"
+            elif now > expires_at:
+                status = "⏱ истёк"
+            else:
+                status = "✋ исчерпан"
+        else:
+            days_left = (expires_at - now).days
+            status = f"⏳ {days_left}д"
+        lines.append(
+            f"<code>{p.code}</code> · {p.plan} · {p.days}д · "
+            f"{p.activations_count}/{p.max_activations} · {status}"
+        )
+        buttons.append([InlineKeyboardButton(
+            text=f"🔍 {p.code}",
+            callback_data=f"adm:promo_view:{p.id}",
+        )])
+    buttons.append([InlineKeyboardButton(text="← К промокодам", callback_data="adm:promo_menu")])
+
+    await call.message.edit_text("\n".join(lines), reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons))
+
+
+# Detail view
+@router.callback_query(F.data.startswith("adm:promo_view:"))
+async def promo_view(call: CallbackQuery) -> None:
+    promo_id = int(call.data.split(":")[2])
+    async with async_session_maker() as session:
+        promo = await session.get(Promocode, promo_id)
+        if not promo:
+            await call.message.edit_text("Промокод не найден.", reply_markup=promo_back_kb())
+            return
+        activations = await get_promo_activations(session, promo_id)
+
+    now = datetime.now(timezone.utc)
+    expires_at = promo.expires_at if promo.expires_at.tzinfo else promo.expires_at.replace(tzinfo=timezone.utc)
+    is_expired = now > expires_at
+    is_exhausted = promo.activations_count >= promo.max_activations
+
+    if not promo.is_active:
+        status = "🚫 Отключён"
+    elif is_expired:
+        status = "⏱ Срок истёк"
+    elif is_exhausted:
+        status = "✋ Все активации использованы"
+    else:
+        status = f"✅ Активен ({(expires_at - now).days} дн. осталось)"
+
+    lines = [
+        f"🎟 <b>Промокод {promo.code}</b>",
+        "",
+        f"Статус: <b>{status}</b>",
+        f"План: <b>{promo.plan}</b>",
+        f"Дней подписки: <b>{promo.days}</b>",
+        f"Активаций: <b>{promo.activations_count}/{promo.max_activations}</b>",
+        f"Действует до: <b>{expires_at.strftime('%d.%m.%Y %H:%M')}</b>",
+        f"Создан: {promo.created_at.strftime('%d.%m.%Y')}",
+        "",
+    ]
+    if activations:
+        lines.append(f"<b>Активировали ({len(activations)}):</b>")
+        for u, at in activations[:20]:
+            uname = f"@{u.username}" if u.username else u.first_name
+            lines.append(f"• {uname} · <code>{u.id}</code> · {at.strftime('%d.%m %H:%M')}")
+        if len(activations) > 20:
+            lines.append(f"<i>...и ещё {len(activations) - 20}</i>")
+    else:
+        lines.append("<i>Никто пока не активировал.</i>")
+
+    buttons = []
+    if promo.is_active and not is_expired and not is_exhausted:
+        buttons.append([InlineKeyboardButton(
+            text="🚫 Отключить",
+            callback_data=f"adm:promo_off:{promo.id}",
+            style="danger",
+        )])
+    buttons.append([InlineKeyboardButton(text="← Назад", callback_data="adm:promo_menu")])
+
+    await call.message.edit_text("\n".join(lines), reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons))
+
+
+@router.callback_query(F.data.startswith("adm:promo_off:"))
+async def promo_deactivate(call: CallbackQuery) -> None:
+    promo_id = int(call.data.split(":")[2])
+    async with async_session_maker() as session:
+        await deactivate_promo(session, promo_id)
+    try:
+        await call.answer("Промокод отключён", show_alert=True)
+    except Exception:
+        pass
+    # Refresh view
+    call.data = f"adm:promo_view:{promo_id}"
+    await promo_view(call)

@@ -2,7 +2,7 @@ import time
 
 from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.filters import Command
+from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,8 +11,22 @@ from bot.filters.admin import ADMIN_ID
 from bot.keyboards.main_kb import MENU_BUTTONS, chat_actions, upgrade_inline
 from bot.states.onboarding import Chat
 from db.models import SubscriptionPlan, User
-from services.ai_service import assess, chat, clarify_meaning, extract_words, start_topic
+from services.ai_service import (
+    assess,
+    chat,
+    clarify_meaning,
+    extract_words,
+    parse_chat_metrics,
+    start_topic,
+    translate_word,
+)
 from services.vocab_service import save_words
+from services.xp_service import (
+    award_chat_xp_scored,
+    award_xp,
+    format_activity_notice,
+    process_activity,
+)
 
 router = Router()
 
@@ -56,7 +70,7 @@ async def _clear_last_keyboard(bot, chat_id: int, user_id: int) -> None:
         pass
 
 
-async def _send_assessment(message: Message, user: User) -> None:
+async def _send_assessment(message: Message, user: User, session: AsyncSession | None = None) -> None:
     context = _contexts.get(user.id, [])
     user_msgs = [m for m in context if m["role"] == "user"]
     if len(user_msgs) < 3:
@@ -66,32 +80,43 @@ async def _send_assessment(message: Message, user: User) -> None:
     try:
         result = await assess(context, use_pro=use_pro)
         await message.answer(f"📊 <b>Оценка сессии</b>\n\n{result}")
+        if session is not None:
+            level_up = await award_xp(session, user, "assess_session")
+            await session.commit()
+            if level_up:
+                await message.answer(f"🎉 <b>Новый уровень {level_up}!</b>")
     except Exception:
         pass
 
 
 @router.message(Command("assess"))
-async def cmd_assess(message: Message, user: User) -> None:
+async def cmd_assess(message: Message, user: User, session: AsyncSession) -> None:
     context = _contexts.get(user.id, [])
     if len([m for m in context if m["role"] == "user"]) < 3:
         await message.answer("✏️ Напиши ещё хотя бы <b>3 сообщения</b> — тогда смогу дать оценку.")
         return
     await message.answer("⏳ Анализирую переписку...")
-    await _send_assessment(message, user)
+    await _send_assessment(message, user, session)
 
 
 @router.message(Command("newchat"))
-async def cmd_newchat(message: Message, user: User) -> None:
-    await _send_assessment(message, user)
+async def cmd_newchat(message: Message, user: User, session: AsyncSession) -> None:
+    await _send_assessment(message, user, session)
     _reset_context(user.id)
     await _clear_last_keyboard(message.bot, message.chat.id, user.id)
     await message.answer("🔄 <b>Новый диалог начат.</b>\nИстория очищена.")
 
 
-@router.message(F.text & ~F.text.startswith("/") & ~F.text.in_(MENU_BUTTONS))
+@router.message(
+    F.text & ~F.text.startswith("/") & ~F.text.in_(MENU_BUTTONS),
+    StateFilter(None),
+)
 async def handle_message(message: Message, user: User, session: AsyncSession) -> None:
     user_id = user.id
     now = time.time()
+
+    # Обработка активности: декей за бездействие + стрик
+    events = await process_activity(session, user)
 
     await _clear_last_keyboard(message.bot, message.chat.id, user_id)
 
@@ -137,12 +162,17 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
         context = _contexts.setdefault(user_id, [])
         context.append({"role": "assistant", "content": reply})
         user.messages_today += 1
+        level_up = await award_xp(session, user, "topic_start")
         await session.commit()
         try:
             sent = await message.answer(reply, reply_markup=chat_actions())
         except Exception:
             sent = await message.answer(reply, parse_mode=None, reply_markup=chat_actions())
         _last_bot_msg[user_id] = sent.message_id
+        notice = format_activity_notice(events)
+        if notice:
+            await message.answer(notice)
+        await _notify_level_up(message, level_up)
         return
 
     _last_user_msg[user_id] = message.text
@@ -153,18 +183,33 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
         context.pop(0)
 
     await message.bot.send_chat_action(message.chat.id, "typing")
-    reply = await chat(context, level=user.level, use_pro=use_pro, weak_topics=user.weak_topics or [])
+    raw_reply = await chat(context, level=user.level, use_pro=use_pro, weak_topics=user.weak_topics or [])
 
-    context.append({"role": "assistant", "content": reply})
+    # Извлекаем скрытые метрики и чистим текст для пользователя
+    clean_reply, metrics = parse_chat_metrics(raw_reply)
+    context.append({"role": "assistant", "content": clean_reply})
 
     user.messages_today += 1
+    level_up, was_farm, xp_earned = await award_chat_xp_scored(session, user, message.text, metrics)
     await session.commit()
 
     try:
-        sent = await message.answer(reply, reply_markup=chat_actions())
+        sent = await message.answer(clean_reply, reply_markup=chat_actions())
     except Exception:
-        sent = await message.answer(reply, parse_mode=None, reply_markup=chat_actions())
+        sent = await message.answer(clean_reply, parse_mode=None, reply_markup=chat_actions())
     _last_bot_msg[user_id] = sent.message_id
+
+    notice = format_activity_notice(events)
+    if notice:
+        await message.answer(notice)
+    if was_farm:
+        await message.answer(
+            "💡 <i>Сообщение слишком короткое — XP не начислен. "
+            "Пиши минимум 3 слова, чтобы получать награду.</i>"
+        )
+    elif xp_earned >= 25:
+        await message.answer(f"⭐ <b>+{xp_earned} XP</b> — отличное сообщение!")
+    await _notify_level_up(message, level_up)
 
 
 async def _answer(call: CallbackQuery, text: str = "", alert: bool = False) -> None:
@@ -174,10 +219,23 @@ async def _answer(call: CallbackQuery, text: str = "", alert: bool = False) -> N
         pass
 
 
+async def _notify_level_up(target, new_level: str | None) -> None:
+    if not new_level:
+        return
+    try:
+        await target.answer(
+            f"🎉 <b>Поздравляю — новый уровень {new_level}!</b>\n\n"
+            "Ты заработал достаточно XP. Хочешь подтвердить уровень тестом? "
+            "Команда /resetlevel"
+        )
+    except Exception:
+        pass
+
+
 # ── Инструменты (используются из раздела Словарь / будущего раздела) ───────────
 
 @router.callback_query(F.data == "chat:explain")
-async def cb_explain(call: CallbackQuery, user: User) -> None:
+async def cb_explain(call: CallbackQuery, user: User, session: AsyncSession) -> None:
     context = _contexts.get(user.id, [])
     if not context:
         await _answer(call, "Начни диалог — напиши что-нибудь по-английски.", alert=True)
@@ -188,8 +246,11 @@ async def cb_explain(call: CallbackQuery, user: User) -> None:
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
 
     await call.message.bot.send_chat_action(call.message.chat.id, "typing")
-    reply = await chat(context, level=user.level, use_pro=use_pro, weak_topics=user.weak_topics or [])
+    reply, _ = parse_chat_metrics(await chat(context, level=user.level, use_pro=use_pro, weak_topics=user.weak_topics or []))
     context.append({"role": "assistant", "content": reply})
+
+    level_up = await award_xp(session, user, "explain")
+    await session.commit()
 
     try:
         await call.message.edit_reply_markup(reply_markup=None)
@@ -198,10 +259,11 @@ async def cb_explain(call: CallbackQuery, user: User) -> None:
 
     sent = await call.message.answer(reply, reply_markup=chat_actions())
     _last_bot_msg[user.id] = sent.message_id
+    await _notify_level_up(call.message, level_up)
 
 
 @router.callback_query(F.data == "chat:rephrase")
-async def cb_rephrase(call: CallbackQuery, user: User) -> None:
+async def cb_rephrase(call: CallbackQuery, user: User, session: AsyncSession) -> None:
     context = _contexts.get(user.id, [])
     if not context:
         await _answer(call, "Начни диалог — напиши что-нибудь по-английски.", alert=True)
@@ -212,8 +274,11 @@ async def cb_rephrase(call: CallbackQuery, user: User) -> None:
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
 
     await call.message.bot.send_chat_action(call.message.chat.id, "typing")
-    reply = await chat(context, level=user.level, use_pro=use_pro, weak_topics=user.weak_topics or [])
+    reply, _ = parse_chat_metrics(await chat(context, level=user.level, use_pro=use_pro, weak_topics=user.weak_topics or []))
     context.append({"role": "assistant", "content": reply})
+
+    level_up = await award_xp(session, user, "rephrase")
+    await session.commit()
 
     try:
         await call.message.edit_reply_markup(reply_markup=None)
@@ -222,6 +287,7 @@ async def cb_rephrase(call: CallbackQuery, user: User) -> None:
 
     sent = await call.message.answer(reply, reply_markup=chat_actions())
     _last_bot_msg[user.id] = sent.message_id
+    await _notify_level_up(call.message, level_up)
 
 
 @router.callback_query(F.data == "chat:vocab")
@@ -247,6 +313,14 @@ async def cb_vocab(call: CallbackQuery, user: User, session: AsyncSession) -> No
 
     saved = await save_words(session, user.id, words)
 
+    level_up = None
+    for _ in range(saved):
+        result = await award_xp(session, user, "save_word")
+        if result:
+            level_up = result
+    if saved:
+        await session.commit()
+
     lines = []
     for w in words:
         trans = f" [{w['transcription']}]" if w.get("transcription") else ""
@@ -258,10 +332,11 @@ async def cb_vocab(call: CallbackQuery, user: User, session: AsyncSession) -> No
 
     sent = await call.message.answer(reply_text, reply_markup=chat_actions())
     _last_bot_msg[user.id] = sent.message_id
+    await _notify_level_up(call.message, level_up)
 
 
 @router.callback_query(F.data == "chat:assess")
-async def cb_assess(call: CallbackQuery, user: User) -> None:
+async def cb_assess(call: CallbackQuery, user: User, session: AsyncSession) -> None:
     context = _contexts.get(user.id, [])
     if len([m for m in context if m["role"] == "user"]) < 3:
         await _answer(call, "Напиши ещё хотя бы 3 сообщения для оценки.", alert=True)
@@ -275,12 +350,16 @@ async def cb_assess(call: CallbackQuery, user: User) -> None:
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
     result = await assess(context, use_pro=use_pro)
     await call.message.answer(f"📊 <b>Оценка сессии</b>\n\n{result}")
+    level_up = await award_xp(session, user, "assess_session")
+    await session.commit()
+    if level_up:
+        await call.message.answer(f"🎉 <b>Новый уровень {level_up}!</b>")
 
 
 @router.callback_query(F.data == "chat:newchat")
-async def cb_newchat(call: CallbackQuery, user: User) -> None:
+async def cb_newchat(call: CallbackQuery, user: User, session: AsyncSession) -> None:
     await _answer(call)
-    await _send_assessment(call.message, user)
+    await _send_assessment(call.message, user, session)
     _reset_context(user.id)
     try:
         await call.message.edit_reply_markup(reply_markup=None)
@@ -308,8 +387,61 @@ async def cb_clarify(call: CallbackQuery, user: User, state: FSMContext) -> None
     )
 
 
+@router.callback_query(F.data == "chat:translate")
+async def cb_translate(call: CallbackQuery, user: User, state: FSMContext) -> None:
+    context = _contexts.get(user.id, [])
+    last_reply = next((m["content"] for m in reversed(context) if m["role"] == "assistant"), None)
+    if not last_reply:
+        await _answer(call, "Сначала получи ответ от бота в чате.", alert=True)
+        return
+    await _answer(call)
+    await state.set_state(Chat.waiting_translation)
+    await state.update_data(translation_context=last_reply)
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+    await call.message.answer(
+        "🔤 <b>Какое слово или фразу перевести?</b>\n\n"
+        "<i>Напиши слово или короткую фразу из последнего ответа бота — переведу с учётом контекста.</i>"
+    )
+
+
+@router.message(Chat.waiting_translation, F.text & ~F.text.startswith("/"))
+async def handle_translation(
+    message: Message,
+    user: User,
+    session: AsyncSession,
+    state: FSMContext,
+) -> None:
+    data = await state.get_data()
+    await state.clear()
+    context_text = data.get("translation_context", "")
+    use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
+
+    await message.bot.send_chat_action(message.chat.id, "typing")
+    try:
+        reply = await translate_word(
+            word=message.text.strip(),
+            context_text=context_text,
+            level=user.level,
+            use_pro=use_pro,
+        )
+    except Exception:
+        await message.answer("Не получилось перевести. Попробуй ещё раз.")
+        return
+
+    sent = await message.answer(reply, reply_markup=chat_actions())
+    _last_bot_msg[user.id] = sent.message_id
+
+
 @router.message(Chat.waiting_clarification, F.text & ~F.text.startswith("/"))
-async def handle_clarification(message: Message, user: User, state: FSMContext) -> None:
+async def handle_clarification(
+    message: Message,
+    user: User,
+    session: AsyncSession,
+    state: FSMContext,
+) -> None:
     await state.clear()
     original = _last_user_msg.get(user.id, "")
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
@@ -321,5 +453,10 @@ async def handle_clarification(message: Message, user: User, state: FSMContext) 
         level=user.level,
         use_pro=use_pro,
     )
+
+    level_up = await award_xp(session, user, "clarify")
+    await session.commit()
+
     sent = await message.answer(reply, reply_markup=chat_actions())
     _last_bot_msg[user.id] = sent.message_id
+    await _notify_level_up(message, level_up)
