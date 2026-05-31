@@ -11,11 +11,13 @@ class Settings(BaseSettings):
 
     OPENROUTER_API_KEY: str
     OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
-    OPENROUTER_MODEL_FREE: str = "openai/gpt-4o-mini"
-    OPENROUTER_MODEL_PRO: str = "openai/gpt-4o"
+    OPENROUTER_MODEL_FREE: str = "moonshotai/kimi-k2.6:free"
+    OPENROUTER_MODEL_PRO: str = "openai/gpt-5.4-nano"
 
     FREE_TEXT_LIMIT: int = 20
     FREE_VOICE_LIMIT: int = 5
+
+    BILLING_ALERT_THRESHOLD: float = 5.0  # USD, alert when balance drops below this
 
 
 settings = Settings()

@@ -8,9 +8,11 @@ from aiogram.types import BotCommand, BotCommandScopeDefault
 from loguru import logger
 
 from core.config import settings
+from bot.filters.admin import ADMIN_ID
 from bot.handlers import start, chat, admin, test, vocabulary, promo, share, profile, lessons
 from bot.middlewares.user_middleware import UserMiddleware
 from bot.middlewares.limits_middleware import LimitsMiddleware
+from services.ai_service import get_openrouter_balance
 
 COMMANDS = [
     BotCommand(command="start",      description="🏠 Главное меню"),
@@ -19,6 +21,25 @@ COMMANDS = [
     BotCommand(command="resetlevel", description="🔁 Пройти тест заново"),
     BotCommand(command="promo",      description="🎟 Активировать промокод"),
 ]
+
+
+async def billing_check_loop(bot: Bot) -> None:
+    """Checks OpenRouter balance every hour and alerts admin when low."""
+    while True:
+        await asyncio.sleep(3600)
+        try:
+            balance = await get_openrouter_balance()
+            remaining = balance["remaining"]
+            if remaining < settings.BILLING_ALERT_THRESHOLD:
+                await bot.send_message(
+                    ADMIN_ID,
+                    f"⚠️ <b>OpenRouter: низкий баланс!</b>\n\n"
+                    f"Остаток: <b>${remaining:.2f}</b>\n"
+                    f"Использовано: ${balance['usage']:.2f} из ${balance['credits']:.2f}\n\n"
+                    f"Порог алерта: ${settings.BILLING_ALERT_THRESHOLD:.2f}",
+                )
+        except Exception as e:
+            logger.warning(f"Billing check failed: {e}")
 
 
 async def main() -> None:
@@ -44,6 +65,10 @@ async def main() -> None:
     dp.include_router(chat.router)
 
     await bot.set_my_commands(COMMANDS, scope=BotCommandScopeDefault())
+
+    @dp.startup()
+    async def on_startup(bot: Bot) -> None:
+        asyncio.create_task(billing_check_loop(bot))
 
     logger.info("Bot started")
     await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())

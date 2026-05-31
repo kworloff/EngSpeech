@@ -13,9 +13,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from datetime import datetime, timezone
 
+from core.config import settings
 from bot.filters.admin import IsAdmin
 from db.models import Promocode, SubscriptionPlan, User
 from db.session import async_session_maker
+from services.ai_service import get_openrouter_balance
 from services.promo_service import (
     PromoError,
     create_promo,
@@ -48,6 +50,7 @@ def main_menu() -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="💎 Изменить подписку", callback_data="adm:set_plan", style="primary")],
         [InlineKeyboardButton(text="🎟 Промокоды", callback_data="adm:promo_menu", style="success")],
         [InlineKeyboardButton(text="📢 Рассылка", callback_data="adm:broadcast")],
+        [InlineKeyboardButton(text="💰 Баланс OpenRouter", callback_data="adm:billing")],
     ])
 
 
@@ -115,6 +118,27 @@ async def show_stats(call: CallbackQuery) -> None:
         f"  Pro:   {pro}\n"
         f"  Premium: {premium}\n"
     )
+    await call.message.edit_text(text, reply_markup=back_btn())
+
+
+# ── Billing ───────────────────────────────────────────────────────────────────
+
+@router.callback_query(F.data == "adm:billing")
+async def show_billing(call: CallbackQuery) -> None:
+    try:
+        balance = await get_openrouter_balance()
+        remaining = balance["remaining"]
+        threshold = settings.BILLING_ALERT_THRESHOLD
+        status = "✅ OK" if remaining >= threshold else f"⚠️ Ниже порога (${threshold:.2f})"
+        text = (
+            f"💰 <b>OpenRouter — баланс</b>\n\n"
+            f"Остаток: <b>${remaining:.2f}</b>\n"
+            f"Использовано: ${balance['usage']:.2f}\n"
+            f"Куплено: ${balance['credits']:.2f}\n\n"
+            f"Статус: {status}"
+        )
+    except Exception as e:
+        text = f"❌ Не удалось получить баланс:\n<code>{e}</code>"
     await call.message.edit_text(text, reply_markup=back_btn())
 
 

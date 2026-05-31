@@ -429,6 +429,21 @@ def parse_chat_metrics(text: str) -> tuple[str, dict]:
     return clean, metrics
 
 
+async def get_openrouter_balance() -> dict:
+    """Returns {'credits': float, 'usage': float, 'remaining': float} or raises on error."""
+    async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
+        response = await client.get(
+            "/credits",
+            headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
+            timeout=10,
+        )
+        response.raise_for_status()
+        data = response.json()["data"]
+        credits = data.get("total_credits", 0.0)
+        usage = data.get("total_usage", 0.0)
+        return {"credits": credits, "usage": usage, "remaining": credits - usage}
+
+
 async def chat(
     messages: list[dict],
     level: str,
