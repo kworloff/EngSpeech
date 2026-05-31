@@ -56,6 +56,16 @@ def _skip_kb() -> InlineKeyboardMarkup:
     ])
 
 
+def _finish_kb(topic: str) -> InlineKeyboardMarkup:
+    safe = topic.replace(":", "_")
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="🔄 Пройти снова", callback_data=f"lesson:retry:{safe}"),
+            InlineKeyboardButton(text="📋 К темам", callback_data="lesson:menu"),
+        ]
+    ])
+
+
 @router.message(F.text == "🎯 Уроки")
 async def menu_lessons(message: Message, user: User) -> None:
     weak = user.weak_topics or []
@@ -217,7 +227,8 @@ async def _finish_lesson(target, state: FSMContext, user: User, session: AsyncSe
         f"Тема: <b>{topic}</b>\n"
         f"Результат: <b>{correct} / {total}</b> · {percent}%\n"
         f"+25 XP за прохождение"
-        + bonus_text
+        + bonus_text,
+        reply_markup=_finish_kb(topic),
     )
 
 
@@ -299,6 +310,40 @@ async def cb_skip(call: CallbackQuery, user: User, session: AsyncSession, state:
     except TelegramBadRequest:
         pass
     await _process_result(call.message, state, user, session, False, "", expected)
+
+
+@router.callback_query(F.data.startswith("lesson:retry:"))
+async def cb_retry(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
+    try:
+        await call.answer()
+    except Exception:
+        pass
+    topic = call.data[len("lesson:retry:"):].replace("_", ":")
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+    await _start_lesson(call.message, user, session, state, topic)
+
+
+@router.callback_query(F.data == "lesson:menu")
+async def cb_lesson_menu(call: CallbackQuery, user: User) -> None:
+    try:
+        await call.answer()
+    except Exception:
+        pass
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+    weak = user.weak_topics or []
+    if not weak:
+        await call.message.answer("У тебя нет слабых тем. Пройди тест /resetlevel.")
+        return
+    await call.message.answer(
+        "🎯 <b>Твои темы:</b>",
+        reply_markup=_menu_kb(weak),
+    )
 
 
 @router.message(Lesson.in_progress, F.text & ~F.text.startswith("/"))
