@@ -8,7 +8,7 @@
 | Backend | FastAPI (позже) |
 | DB | PostgreSQL 16 |
 | Cache | Redis 7 |
-| AI Chat | OpenRouter → GPT-4o / GPT-4o-mini |
+| AI Chat | OpenRouter → GPT-5.4-nano (платные) / Kimi K2.6 free (бесплатные) |
 | STT | Whisper (позже) |
 | TTS | OpenAI TTS (позже) |
 | Payments | Telegram Stars, CryptoBot, позже СБП |
@@ -44,8 +44,8 @@
 
 ### 1.3 Чат с ИИ
 
-- [x] GPT-4o-mini — для бесплатного тарифа (через OpenRouter)
-- [x] GPT-4o — для платного тарифа (через OpenRouter)
+- [x] moonshotai/kimi-k2.6:free — для бесплатного тарифа (через OpenRouter)
+- [x] openai/gpt-5.4-nano — для платного тарифа (через OpenRouter)
 - [x] Системный промпт: роль учителя, знает уровень пользователя
 - [x] Промты на английском языке
 - [x] Чат адаптируется под слабые темы из теста (`weak_topics`)
@@ -263,6 +263,7 @@
 - [x] 👤 Поиск пользователя по Telegram ID
 - [x] 💎 Изменение плана подписки любому пользователю
 - [x] 📢 Рассылка всем пользователям
+- [x] 💰 Баланс OpenRouter: кнопка в админ-панели + авто-алерт каждый час при балансе ниже порога
 
 ---
 
@@ -281,7 +282,7 @@
 
 - [x] Хостинг — VPS 144.31.165.104
 - [ ] Домен / SSL для FastAPI webhook (когда понадобится)
-- [ ] Billing alert на OpenRouter
+- [x] Billing alert на OpenRouter
 - [ ] Юридическое оформление для приёма платежей
 - [ ] Политика конфиденциальности
 - [ ] Модерация нецелевого использования
