@@ -653,15 +653,14 @@ async def cmd_funnel(message: Message, session: AsyncSession) -> None:
         )
         prev = cnt or 1
 
-    # New users
+    # New users footer — compact, single newlines
     now = datetime.now(timezone.utc)
-    new_counts = []
-    for days, label in ((1, "сег"), (7, "7д"), (30, "30д")):
+    footer = ["📅 <b>Новые пользователи</b>"]
+    for days, label in ((1, "Сегодня"), (7, "За 7 дней"), (30, "За 30 дней")):
         since = now - timedelta(days=days)
         cnt = (await session.execute(
             select(func.count(User.id)).where(User.created_at >= since)
         )).scalar_one()
-        new_counts.append(f"<b>{cnt}</b> {label}")
+        footer.append(f"   {label}: <b>{cnt}</b>")
 
-    lines.append(f"\n📅 Новые: {'  ·  '.join(new_counts)}")
-    await message.answer("\n\n".join(lines))
+    await message.answer("\n\n".join(lines) + "\n\n" + "\n".join(footer))
