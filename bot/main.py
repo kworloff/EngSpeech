@@ -9,7 +9,7 @@ from loguru import logger
 
 from core.config import settings
 from bot.filters.admin import ADMIN_ID
-from bot.handlers import start, chat, admin, test, vocabulary, promo, share, profile, lessons, payment, analytics, daily, scenarios
+from bot.handlers import start, chat, voice, admin, test, vocabulary, promo, share, profile, lessons, payment, analytics, daily, scenarios
 from bot.middlewares.user_middleware import UserMiddleware
 from bot.middlewares.limits_middleware import LimitsMiddleware
 from services.ai_service import get_openrouter_balance
@@ -68,6 +68,7 @@ async def main() -> None:
     dp.include_router(scenarios.router)
     dp.include_router(start.router)
     dp.include_router(vocabulary.router)
+    dp.include_router(voice.router)
     dp.include_router(chat.router)
 
     await bot.set_my_commands(COMMANDS, scope=BotCommandScopeDefault())

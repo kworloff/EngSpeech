@@ -1,0 +1,104 @@
+import time
+from io import BytesIO
+
+from aiogram import F, Router
+from aiogram.types import BufferedInputFile, Message
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from bot.keyboards.main_kb import chat_actions
+from db.models import SubscriptionPlan, User
+from services import context_store as cs
+from services.ai_service import chat, parse_chat_metrics
+from services.voice_service import english_only, transcribe, tts
+from services.xp_service import award_chat_xp_scored, format_activity_notice, process_activity
+
+router = Router()
+
+MAX_CONTEXT = 10
+SESSION_TIMEOUT = 30 * 60
+
+
+@router.message(F.voice)
+async def handle_voice(message: Message, user: User, session: AsyncSession) -> None:
+    await message.bot.send_chat_action(message.chat.id, "typing")
+
+    # Download OGG from Telegram
+    file = await message.bot.get_file(message.voice.file_id)
+    buf = BytesIO()
+    await message.bot.download_file(file.file_path, buf)
+    ogg_bytes = buf.getvalue()
+
+    # STT
+    try:
+        recognized_text, unclear_words = await transcribe(ogg_bytes)
+    except Exception:
+        await message.answer("❌ Не удалось распознать речь. Попробуй ещё раз.")
+        return
+
+    if not recognized_text:
+        await message.answer("🎤 Не удалось распознать. Говори чётче или напиши текстом.")
+        return
+
+    # Show recognised text
+    await message.answer(f"🎤 <i>{recognized_text}</i>")
+
+    # Pronunciation hints
+    if unclear_words:
+        lines = "\n".join(f"• <i>{w}</i>" for w in unclear_words[:3])
+        await message.answer(f"🔊 <b>Возможные ошибки произношения:</b>\n{lines}")
+
+    # Activity: decay + streak
+    events = await process_activity(session, user)
+
+    # Session timeout check
+    now = time.time()
+    last_ts = await cs.get_activity(user.id)
+    if last_ts and now - last_ts > SESSION_TIMEOUT:
+        await cs.reset(user.id)
+        await message.answer("🔄 <b>Новый диалог</b> — прошло больше 30 минут.")
+
+    # Build context (shared with text chat)
+    context = await cs.get_context(user.id)
+    context.append({"role": "user", "content": recognized_text})
+    if len(context) > MAX_CONTEXT:
+        context.pop(0)
+
+    await message.bot.send_chat_action(message.chat.id, "record_voice")
+
+    use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
+    raw_reply = await chat(
+        context,
+        level=user.level,
+        use_pro=use_pro,
+        weak_topics=user.weak_topics or [],
+        memory=user.memory or {},
+    )
+    clean_reply, metrics = parse_chat_metrics(raw_reply)
+    context.append({"role": "assistant", "content": clean_reply})
+
+    await cs.set_context(user.id, context)
+    await cs.set_activity(user.id, now)
+
+    user.voices_today += 1
+    level_up, _, xp = await award_chat_xp_scored(session, user, recognized_text, metrics)
+    await session.commit()
+
+    # TTS — English portion only, non-critical
+    try:
+        ogg_out = await tts(english_only(clean_reply))
+        if ogg_out:
+            await message.answer_voice(BufferedInputFile(ogg_out, filename="reply.ogg"))
+    except Exception:
+        pass
+
+    # Full text response
+    try:
+        await message.answer(clean_reply, reply_markup=chat_actions())
+    except Exception:
+        await message.answer(clean_reply, parse_mode=None, reply_markup=chat_actions())
+
+    notice = format_activity_notice(events)
+    if notice:
+        await message.answer(notice)
+    if level_up:
+        await message.answer(f"🎉 <b>Новый уровень {level_up}!</b>")
