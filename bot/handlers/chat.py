@@ -10,6 +10,7 @@ from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.filters.admin import ADMIN_ID
+from core.config import settings
 from bot.keyboards.main_kb import MENU_BUTTONS, chat_actions, upgrade_inline
 from bot.states.onboarding import Chat
 from db.models import SubscriptionPlan, User
@@ -58,7 +59,7 @@ SESSION_TIMEOUT = 30 * 60  # 30 минут → новый диалог
 
 # 75% от лимита плана — остальное резерв для других фич
 CHAT_LIMITS = {
-    SubscriptionPlan.FREE:    15,   # 75% от 20
+    SubscriptionPlan.FREE:    4,    # 75% от 5
     SubscriptionPlan.BASIC:   150,  # 75% от 200
     SubscriptionPlan.PRO:     None,
     SubscriptionPlan.PREMIUM: None,
@@ -175,7 +176,7 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
         chat_limit = CHAT_LIMITS.get(user.subscription)
     if chat_limit is not None and user.messages_today >= chat_limit:
         remaining = (
-            20 if user.subscription == SubscriptionPlan.FREE else 200
+            settings.FREE_TEXT_LIMIT if user.subscription == SubscriptionPlan.FREE else 200
         ) - user.messages_today
         await message.answer(
             "⚠️ <b>Лимит чата на сегодня исчерпан</b>\n\n"

@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     OPENROUTER_MODEL_FREE: str = "xiaomi/mimo-v2.5"
     OPENROUTER_MODEL_PRO: str = "openai/gpt-5.4-nano"
 
-    FREE_TEXT_LIMIT: int = 20
+    FREE_TEXT_LIMIT: int = 5
     FREE_VOICE_LIMIT: int = 5
 
     CRYPTO_BOT_TOKEN: str = ""
