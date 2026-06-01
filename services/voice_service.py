@@ -1,6 +1,5 @@
 import base64
 import json
-import re
 
 from httpx import AsyncClient
 
@@ -9,45 +8,22 @@ from core.config import settings
 
 async def transcribe(ogg_bytes: bytes) -> tuple[str, list[str]]:
     """
-    STT via OpenRouter multimodal model (input_audio).
+    STT via OpenRouter /audio/transcriptions (Whisper-compatible endpoint).
     Returns (clean_text, unclear_words).
-    Unclear words are flagged by the model as [?word?] — possible pronunciation issues.
     """
-    audio_b64 = base64.b64encode(ogg_bytes).decode()
     async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
         resp = await client.post(
-            "/chat/completions",
+            "/audio/transcriptions",
             headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
-            json={
-                "model": settings.OPENROUTER_MODEL_STT,
-                "messages": [{
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "input_file",
-                            "filename": "audio.ogg",
-                            "file_data": f"data:audio/ogg;base64,{audio_b64}",
-                        },
-                        {
-                            "type": "input_text",
-                            "text": (
-                                "Transcribe this English audio exactly. "
-                                "If any word is unclear or possibly mispronounced, wrap it in [?word?]. "
-                                "Return ONLY the transcription, no explanations."
-                            ),
-                        },
-                    ],
-                }],
-            },
+            files={"file": ("audio.ogg", ogg_bytes, "audio/ogg")},
+            data={"model": settings.OPENROUTER_MODEL_STT},
             timeout=30,
         )
         if not resp.is_success:
             raise ValueError(f"{resp.status_code}: {resp.text}")
 
-    raw = resp.json()["choices"][0]["message"]["content"].strip()
-    unclear = re.findall(r'\[\?(.+?)\?\]', raw)
-    clean = re.sub(r'\[\?(.+?)\?\]', r'\1', raw).strip()
-    return clean, unclear
+    raw = resp.json().get("text", "").strip()
+    return raw, []
 
 
 async def tts(text: str) -> bytes:
