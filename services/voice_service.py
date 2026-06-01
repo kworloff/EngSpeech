@@ -1,10 +1,49 @@
 import base64
 import json
+import os
 import re
+import subprocess
+import tempfile
 
 from httpx import AsyncClient
 
 from core.config import settings
+
+
+def _ogg_to_wav(ogg_bytes: bytes) -> bytes:
+    with tempfile.NamedTemporaryFile(suffix=".ogg", delete=False) as f:
+        f.write(ogg_bytes)
+        src = f.name
+    dst = src.replace(".ogg", ".wav")
+    try:
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", src, dst],
+            check=True, capture_output=True,
+        )
+        with open(dst, "rb") as f:
+            return f.read()
+    finally:
+        for p in (src, dst):
+            if os.path.exists(p):
+                os.unlink(p)
+
+
+def _mp3_to_ogg(data: bytes) -> bytes:
+    with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as f:
+        f.write(data)
+        src = f.name
+    dst = src.replace(".mp3", ".ogg")
+    try:
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", src, "-c:a", "libopus", "-b:a", "48k", dst],
+            check=True, capture_output=True,
+        )
+        with open(dst, "rb") as f:
+            return f.read()
+    finally:
+        for p in (src, dst):
+            if os.path.exists(p):
+                os.unlink(p)
 
 
 async def transcribe(ogg_bytes: bytes) -> tuple[str, list[str]]:
@@ -12,7 +51,8 @@ async def transcribe(ogg_bytes: bytes) -> tuple[str, list[str]]:
     STT via OpenRouter chat completions with input_audio.
     Returns (clean_text, unclear_words).
     """
-    audio_b64 = base64.b64encode(ogg_bytes).decode()
+    wav_bytes = _ogg_to_wav(ogg_bytes)
+    audio_b64 = base64.b64encode(wav_bytes).decode()
     async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
         resp = await client.post(
             "/chat/completions",
@@ -32,7 +72,7 @@ async def transcribe(ogg_bytes: bytes) -> tuple[str, list[str]]:
                         },
                         {
                             "type": "input_audio",
-                            "input_audio": {"data": audio_b64, "format": "ogg"},
+                            "input_audio": {"data": audio_b64, "format": "wav"},
                         },
                     ],
                 }],
@@ -64,7 +104,7 @@ async def tts(text: str) -> bytes:
                 "model": settings.OPENROUTER_MODEL_TTS,
                 "messages": [{"role": "user", "content": text[:4096]}],
                 "modalities": ["audio"],
-                "audio": {"voice": "nova", "format": "opus"},
+                "audio": {"voice": "nova", "format": "mp3"},
                 "stream": True,
             },
             timeout=60,
@@ -88,7 +128,8 @@ async def tts(text: str) -> bytes:
                 except Exception:
                     continue
 
-    return base64.b64decode("".join(audio_chunks))
+    mp3_bytes = base64.b64decode("".join(audio_chunks))
+    return _mp3_to_ogg(mp3_bytes) if mp3_bytes else b""
 
 
 def english_only(text: str) -> str:
