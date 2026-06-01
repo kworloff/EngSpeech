@@ -175,6 +175,61 @@ async def cb_vocab_collection_detail(call: CallbackQuery) -> None:
         pass
 
 
+@router.callback_query(F.data == "vocab:coll:custom")
+async def cb_vocab_custom_topic(call: CallbackQuery, state: FSMContext) -> None:
+    await call.answer()
+    await state.set_state(Vocab.waiting_custom_vocab_topic)
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+    await call.message.answer(
+        "✏️ <b>Слова по своей теме</b>\n\n"
+        "Напиши тему на русском или английском — я сгенерирую 10 подходящих слов.\n\n"
+        "<i>Примеры: медицина, cooking, финансы, спорт, технологии, кино...</i>\n\n"
+        "Или /cancel чтобы отменить."
+    )
+
+
+@router.message(StateFilter(Vocab.waiting_custom_vocab_topic), F.text.startswith("/cancel"))
+async def handle_custom_vocab_topic_cancel(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await message.answer("Отменено.")
+
+
+@router.message(StateFilter(Vocab.waiting_custom_vocab_topic), F.text & ~F.text.startswith("/"))
+async def handle_custom_vocab_topic_input(
+    message: Message,
+    user: User,
+    session: AsyncSession,
+    state: FSMContext,
+) -> None:
+    topic = message.text.strip()
+    await state.clear()
+
+    await message.bot.send_chat_action(message.chat.id, "typing")
+
+    all_words = await get_all_words(session, user.id)
+    exclude = [w.word for w in all_words]
+
+    use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
+    generated = await generate_collection(topic, level=user.level, exclude_words=exclude, use_pro=use_pro)
+
+    if not generated:
+        await message.answer("Не удалось сгенерировать слова. Попробуй другую тему.")
+        return
+
+    saved = await save_words(session, user.id, generated)
+
+    lines = [f"🤖 <b>Слова по теме: {topic}</b>\n"]
+    for w in generated:
+        trans = f" [{w.get('transcription', '')}]" if w.get("transcription") else ""
+        lines.append(f"• <b>{w['word']}</b>{trans} — {w.get('translation', '')}")
+    lines.append(f"\n✅ Добавлено в словарь: <b>{saved}</b> новых слов")
+
+    await message.answer("\n".join(lines))
+
+
 @router.callback_query(F.data.startswith("vocab:coll:gen:"))
 async def cb_vocab_collection_generate(call: CallbackQuery, user: User, session: AsyncSession) -> None:
     await call.answer()

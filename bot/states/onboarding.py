@@ -18,6 +18,7 @@ class Chat(StatesGroup):
 class Vocab(StatesGroup):
     reviewing = State()
     waiting_manual_word = State()
+    waiting_custom_vocab_topic = State()
 
 
 class Lesson(StatesGroup):

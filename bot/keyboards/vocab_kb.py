@@ -32,6 +32,7 @@ def collections_kb() -> InlineKeyboardMarkup:
             text=coll["name"],
             callback_data=f"vocab:coll:{coll_id}",
         )])
+    rows.append([InlineKeyboardButton(text="✏️ Своя тема", callback_data="vocab:coll:custom")])
     rows.append([InlineKeyboardButton(text="← Назад", callback_data="vocab:menu")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
