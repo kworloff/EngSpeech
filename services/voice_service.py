@@ -40,7 +40,8 @@ async def transcribe(ogg_bytes: bytes) -> tuple[str, list[str]]:
             },
             timeout=30,
         )
-        resp.raise_for_status()
+        if not resp.is_success:
+            raise ValueError(f"{resp.status_code}: {resp.text}")
 
     raw = resp.json()["choices"][0]["message"]["content"].strip()
     unclear = re.findall(r'\[\?(.+?)\?\]', raw)
