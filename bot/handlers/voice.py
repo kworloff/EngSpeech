@@ -34,7 +34,7 @@ async def handle_voice(message: Message, user: User, session: AsyncSession) -> N
         recognized_text, unclear_words = await transcribe(ogg_bytes)
     except Exception as e:
         logger.error(f"STT error: {e}")
-        await message.answer(f"❌ Не удалось распознать речь.\n<code>{e}</code>")
+        await message.answer("❌ Не удалось распознать речь. Попробуй ещё раз.")
         return
 
     if not recognized_text:
