@@ -1,6 +1,6 @@
 from aiogram import F, Router
 from aiogram.filters import CommandObject, CommandStart
-from aiogram.types import CallbackQuery, KeyboardButton, Message, ReplyKeyboardMarkup
+from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.keyboards.main_kb import level_picker, main_menu, onboarding_start, upgrade_inline
@@ -149,47 +149,6 @@ async def menu_chat(message: Message, user: User) -> None:
     )
 
 
-
-@router.message(F.text == "📊 Прогресс")
-async def menu_progress(message: Message, user: User) -> None:
-    title, desc = LEVEL_DESCRIPTIONS.get(user.level, ("—", "—"))
-    path = LEVEL_PATH.get(user.level, "")
-    prog = get_progress(user)
-
-    if prog["is_max"]:
-        progress_block = (
-            "🏆 <b>Максимальный уровень — C2</b>\n"
-            "<i>Дальше — только совершенство.</i>"
-        )
-    else:
-        bar = progress_bar(prog["percent"])
-        progress_block = (
-            f"⚡ <b>Прогресс к {prog['next']}</b>\n"
-            f"{bar}  {prog['percent']}%\n"
-            f"<i>{prog['in_level']} / {prog['needed']} XP</i>"
-        )
-
-    await message.answer(
-        "📊 <b>Мой прогресс</b>\n\n"
-        f"🎓 <b>{user.level} · {title}</b>\n"
-        f"<i>{desc}</i>\n\n"
-        f"{path}\n\n"
-        f"{progress_block}\n\n"
-        f"⚡️ Всего XP · <b>{user.xp}</b>   "
-        f"🔥 Стрик · <b>{user.streak}</b>   "
-        f"💬 Сегодня · <b>{user.messages_today}</b>\n\n"
-        "<i>XP начисляется за активность: чат, словарь, карточки, разъяснения.</i>",
-        reply_markup=ReplyKeyboardMarkup(
-            keyboard=[
-                [KeyboardButton(text="📸 Карточка прогресса")],
-                [KeyboardButton(text="💬 Чат"), KeyboardButton(text="🎯 Уроки")],
-                [KeyboardButton(text="📚 Словарь"), KeyboardButton(text="📅 Задания")],
-                [KeyboardButton(text="📊 Прогресс"), KeyboardButton(text="💎 Тарифы")],
-                [KeyboardButton(text="👤 Профиль")],
-            ],
-            resize_keyboard=True,
-        ),
-    )
 
 
 @router.message(F.text == "💎 Тарифы")

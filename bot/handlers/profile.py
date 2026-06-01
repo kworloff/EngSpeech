@@ -13,6 +13,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.filters.admin import ADMIN_ID
 from db.models import SubscriptionPlan, User
 from services.vocab_service import get_word_count
+from services.xp_service import get_progress, progress_bar
+
+_LEVEL_DESCRIPTIONS = {
+    "A1": "Начинающий", "A2": "Базовый", "B1": "Средний",
+    "B2": "Выше среднего", "C1": "Продвинутый", "C2": "Мастер",
+}
+_LEVEL_PATH = {
+    "A1": "🔵 A1  ·  A2  ·  B1  ·  B2  ·  C1  ·  C2",
+    "A2": "✅ A1  ·  🔵 A2  ·  B1  ·  B2  ·  C1  ·  C2",
+    "B1": "✅ A1  ·  ✅ A2  ·  🔵 B1  ·  B2  ·  C1  ·  C2",
+    "B2": "✅ A1  ·  ✅ A2  ·  ✅ B1  ·  🔵 B2  ·  C1  ·  C2",
+    "C1": "✅ A1  ·  ✅ A2  ·  ✅ B1  ·  ✅ B2  ·  🔵 C1  ·  C2",
+    "C2": "✅ A1  ·  ✅ A2  ·  ✅ B1  ·  ✅ B2  ·  ✅ C1  ·  🔵 C2",
+}
 
 router = Router()
 
@@ -26,7 +40,7 @@ PLAN_LABELS = {
 }
 
 
-def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False, notify_on: bool = True) -> InlineKeyboardMarkup:
+def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False, notify_on: bool = True, has_level: bool = True) -> InlineKeyboardMarkup:
     rows = [
         [InlineKeyboardButton(
             text="🔗 Поделиться ссылкой",
@@ -46,6 +60,11 @@ def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False,
             callback_data="profile:notify:toggle",
         )],
     ]
+    if has_level:
+        rows.append([InlineKeyboardButton(
+            text="📸 Карточка прогресса",
+            callback_data="story:menu",
+        )])
     if is_admin or is_premium:
         rows.append([InlineKeyboardButton(
             text="📈 Аналитика",
@@ -124,21 +143,31 @@ async def _profile_text(user: User, session: AsyncSession) -> tuple[str, str]:
     else:
         status_block = f"💎 <b>Подписка</b>\n{_format_subscription(user)}"
 
+    # Progress block
+    prog = get_progress(user)
+    level_title = _LEVEL_DESCRIPTIONS.get(user.level, "")
+    level_path = _LEVEL_PATH.get(user.level, "")
+    if prog["is_max"]:
+        progress_line = "🏆 Максимальный уровень C2"
+    else:
+        bar = progress_bar(prog["percent"])
+        progress_line = f"{bar} {prog['percent']}%  →  {prog['next']}  ({prog['in_level']}/{prog['needed']} XP)"
+
     text = (
         f"👤 <b>{user.first_name}</b>\n\n"
 
         f"{status_block}\n\n"
 
         f"📊 <b>Прогресс</b>\n"
-        f"Уровень: <b>{user.level}</b>\n"
-        f"XP: <b>{user.xp}</b>   ·   Стрик: <b>{user.streak} дн.</b>\n"
-        f"Слов в словаре: <b>{word_count}</b>\n"
-        f"🪙 Токены: <b>{user.tokens}</b>\n\n"
+        f"<b>{user.level}</b> · {level_title}\n"
+        f"{level_path}\n"
+        f"{progress_line}\n\n"
+        f"⚡ XP: <b>{user.xp}</b>   ·   🔥 Стрик: <b>{user.streak} дн.</b>   ·   💬 Сегодня: <b>{user.messages_today}</b>\n"
+        f"📚 Слов: <b>{word_count}</b>   ·   🪙 Токены: <b>{user.tokens}</b>\n\n"
 
         f"🎁 <b>Реферальная программа</b>\n"
         f"Приглашено: <b>{invited_total}</b>   ·   Активных: <b>{invited_active}</b>\n"
-        f"<i>Активный — друг, оформивший платную подписку.\n"
-        f"За каждого активного: +7 дней твоего текущего плана.</i>\n\n"
+        f"<i>За каждого активного: +7 дней твоего текущего плана.</i>\n\n"
         f"Твоя ссылка:\n<code>{ref_link}</code>"
     )
     return text, ref_link
@@ -149,9 +178,10 @@ async def menu_profile(message: Message, user: User, session: AsyncSession) -> N
     text, ref_link = await _profile_text(user, session)
     is_premium = user.subscription == SubscriptionPlan.PREMIUM
     notify_on = (user.memory or {}).get("notify_enabled", True)
+    has_level = user.level not in (None, "unknown")
     await message.answer(
         text,
-        reply_markup=_profile_kb(ref_link, is_admin=user.id == ADMIN_ID, is_premium=is_premium, notify_on=notify_on),
+        reply_markup=_profile_kb(ref_link, is_admin=user.id == ADMIN_ID, is_premium=is_premium, notify_on=notify_on, has_level=has_level),
         disable_web_page_preview=True,
     )
 
@@ -167,6 +197,7 @@ async def cb_notify_toggle(call: CallbackQuery, user: User, session: AsyncSessio
 
     _, ref_link = await _profile_text(user, session)
     is_premium = user.subscription == SubscriptionPlan.PREMIUM
+    has_level = user.level not in (None, "unknown")
     try:
         await call.message.edit_reply_markup(
             reply_markup=_profile_kb(
@@ -174,6 +205,7 @@ async def cb_notify_toggle(call: CallbackQuery, user: User, session: AsyncSessio
                 is_admin=user.id == ADMIN_ID,
                 is_premium=is_premium,
                 notify_on=mem["notify_enabled"],
+                has_level=has_level,
             )
         )
     except Exception:

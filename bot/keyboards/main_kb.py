@@ -1,15 +1,15 @@
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton
 
-MENU_BUTTONS = {"💬 Чат", "📚 Словарь", "📊 Прогресс", "💎 Тарифы", "📸 Карточка прогресса", "👤 Профиль", "🎯 Уроки", "📅 Задания", "🎭 Сценарии"}
+MENU_BUTTONS = {"💬 Чат", "📚 Словарь", "💎 Тарифы", "👤 Профиль", "🎯 Уроки", "📅 Задания", "🎭 Сценарии"}
 
 
 def main_menu() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="💬 Чат"), KeyboardButton(text="🎯 Уроки")],
+            [KeyboardButton(text="💬 Чат")],
+            [KeyboardButton(text="🎯 Уроки"), KeyboardButton(text="🎭 Сценарии")],
             [KeyboardButton(text="📚 Словарь"), KeyboardButton(text="📅 Задания")],
-            [KeyboardButton(text="📊 Прогресс"), KeyboardButton(text="💎 Тарифы")],
-            [KeyboardButton(text="👤 Профиль"), KeyboardButton(text="🎭 Сценарии")],
+            [KeyboardButton(text="👤 Профиль"), KeyboardButton(text="💎 Тарифы")],
         ],
         resize_keyboard=True,
         input_field_placeholder="Напиши что-нибудь по-английски...",
