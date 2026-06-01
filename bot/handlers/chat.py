@@ -10,10 +10,11 @@ from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.filters.admin import ADMIN_ID
-from core.config import settings
 from bot.keyboards.main_kb import MENU_BUTTONS, chat_actions, upgrade_inline
 from bot.states.onboarding import Chat
+from core.config import settings
 from db.models import SubscriptionPlan, User
+from services import context_store
 from services.ai_service import (
     assess,
     chat,
@@ -34,30 +35,12 @@ from services.xp_service import (
 
 router = Router()
 
-_contexts: dict[int, list[dict]] = {}
+# UI-only, не критично при рестарте
 _last_bot_msg: dict[int, int] = {}
-_last_activity: dict[int, float] = {}
-_last_user_msg: dict[int, str] = {}  # последнее сообщение пользователя для clarify
-_active_scenario: dict[int, str] = {}       # scenario_id пока активен ролевой сценарий
-_custom_scenario_topic: dict[int, str] = {}  # тема для "своей" истории (scenario_id == "custom")
-
-
-def set_active_scenario(user_id: int, scenario_id: str, custom_topic: str | None = None) -> None:
-    _active_scenario[user_id] = scenario_id
-    if custom_topic is not None:
-        _custom_scenario_topic[user_id] = custom_topic
-    else:
-        _custom_scenario_topic.pop(user_id, None)
-
-
-def clear_active_scenario(user_id: int) -> None:
-    _active_scenario.pop(user_id, None)
-    _custom_scenario_topic.pop(user_id, None)
 
 MAX_CONTEXT = 10
 SESSION_TIMEOUT = 30 * 60  # 30 минут → новый диалог
 
-# 75% от лимита плана — остальное резерв для других фич
 CHAT_LIMITS = {
     SubscriptionPlan.FREE:    4,    # 75% от 5
     SubscriptionPlan.BASIC:   150,  # 75% от 200
@@ -79,11 +62,8 @@ def _is_cyrillic(text: str) -> bool:
     return cyrillic / len(letters) > 0.5
 
 
-def _reset_context(user_id: int) -> None:
-    _contexts.pop(user_id, None)
-    _last_activity.pop(user_id, None)
-    _active_scenario.pop(user_id, None)
-    _custom_scenario_topic.pop(user_id, None)
+async def _reset_context(user_id: int) -> None:
+    await context_store.reset(user_id)
 
 
 async def _clear_last_keyboard(bot, chat_id: int, user_id: int) -> None:
@@ -111,7 +91,7 @@ async def _update_memory_bg(user_id: int, context: list[dict]) -> None:
 
 
 async def _send_assessment(message: Message, user: User, session: AsyncSession | None = None) -> None:
-    context = _contexts.get(user.id, [])
+    context = await context_store.get_context(user.id)
     user_msgs = [m for m in context if m["role"] == "user"]
     if len(user_msgs) < 3:
         return
@@ -134,7 +114,7 @@ async def _send_assessment(message: Message, user: User, session: AsyncSession |
 
 @router.message(Command("assess"))
 async def cmd_assess(message: Message, user: User, session: AsyncSession) -> None:
-    context = _contexts.get(user.id, [])
+    context = await context_store.get_context(user.id)
     if len([m for m in context if m["role"] == "user"]) < 3:
         await message.answer("✏️ Напиши ещё хотя бы <b>3 сообщения</b> — тогда смогу дать оценку.")
         return
@@ -145,7 +125,7 @@ async def cmd_assess(message: Message, user: User, session: AsyncSession) -> Non
 @router.message(Command("newchat"))
 async def cmd_newchat(message: Message, user: User, session: AsyncSession) -> None:
     await _send_assessment(message, user, session)
-    _reset_context(user.id)
+    await _reset_context(user.id)
     await _clear_last_keyboard(message.bot, message.chat.id, user.id)
     await message.answer("🔄 <b>Новый диалог начат.</b>\nИстория очищена.")
 
@@ -158,19 +138,18 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
     user_id = user.id
     now = time.time()
 
-    # Обработка активности: декей за бездействие + стрик
     events = await process_activity(session, user)
 
     await _clear_last_keyboard(message.bot, message.chat.id, user_id)
 
-    # авто-сброс после паузы
-    last = _last_activity.get(user_id)
+    # Авто-сброс после паузы
+    last = await context_store.get_activity(user_id)
     if last and now - last > SESSION_TIMEOUT:
-        _reset_context(user_id)
+        await _reset_context(user_id)
         await message.answer("🔄 <b>Новый диалог</b> — прошло больше 30 минут.")
 
-    # проверка чат-лимита (75% от плана), админ освобождён
-    if user.id == ADMIN_ID:
+    # Проверка чат-лимита (75% от плана), админ освобождён
+    if user_id == ADMIN_ID:
         chat_limit = None
     else:
         chat_limit = CHAT_LIMITS.get(user.subscription)
@@ -188,14 +167,14 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
         )
         return
 
-    _last_activity[user_id] = now
+    await context_store.set_activity(user_id, now)
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
 
-    active_scenario = _active_scenario.get(user_id)
+    active_scenario = await context_store.get_scenario(user_id)
 
     # Русский текст: тема для диалога только вне сценария
     if _is_cyrillic(message.text) and not active_scenario:
-        _reset_context(user_id)
+        await _reset_context(user_id)
         await _clear_last_keyboard(message.bot, message.chat.id, user_id)
         await message.bot.send_chat_action(message.chat.id, "typing")
         reply = await start_topic(
@@ -205,8 +184,8 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
             weak_topics=user.weak_topics or [],
             memory=user.memory or {},
         )
-        context = _contexts.setdefault(user_id, [])
-        context.append({"role": "assistant", "content": reply})
+        context = [{"role": "assistant", "content": reply}]
+        await context_store.set_context(user_id, context)
         user.messages_today += 1
         _log_today_activity(user)
         level_up = await award_xp(session, user, "topic_start")
@@ -222,15 +201,16 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
         await _notify_level_up(message, level_up)
         return
 
-    _last_user_msg[user_id] = message.text
+    await context_store.set_last_user_msg(user_id, message.text)
 
-    context = _contexts.setdefault(user_id, [])
+    context = await context_store.get_context(user_id)
     context.append({"role": "user", "content": message.text})
     if len(context) > MAX_CONTEXT:
         context.pop(0)
 
     await message.bot.send_chat_action(message.chat.id, "typing")
     if active_scenario:
+        custom_topic = await context_store.get_custom_topic(user_id)
         raw_reply = await scenario_chat(
             context,
             scenario_id=active_scenario,
@@ -238,14 +218,20 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
             use_pro=use_pro,
             weak_topics=user.weak_topics or [],
             memory=user.memory or {},
-            custom_topic=_custom_scenario_topic.get(user_id),
+            custom_topic=custom_topic,
         )
     else:
-        raw_reply = await chat(context, level=user.level, use_pro=use_pro, weak_topics=user.weak_topics or [], memory=user.memory or {})
+        raw_reply = await chat(
+            context,
+            level=user.level,
+            use_pro=use_pro,
+            weak_topics=user.weak_topics or [],
+            memory=user.memory or {},
+        )
 
-    # Извлекаем скрытые метрики и чистим текст для пользователя
     clean_reply, metrics = parse_chat_metrics(raw_reply)
     context.append({"role": "assistant", "content": clean_reply})
+    await context_store.set_context(user_id, context)
 
     user.messages_today += 1
     _log_today_activity(user)
@@ -290,12 +276,12 @@ async def _notify_level_up(target, new_level: str | None) -> None:
         pass
 
 
-# ── Инструменты (используются из раздела Словарь / будущего раздела) ───────────
+# ── Chat action callbacks ──────────────────────────────────────────────────────
 
 @router.callback_query(F.data == "chat:explain")
 async def cb_explain(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
     await state.clear()
-    context = _contexts.get(user.id, [])
+    context = await context_store.get_context(user.id)
     if not context:
         await _answer(call, "Начни диалог — напиши что-нибудь по-английски.", alert=True)
         return
@@ -307,6 +293,7 @@ async def cb_explain(call: CallbackQuery, user: User, session: AsyncSession, sta
     await call.message.bot.send_chat_action(call.message.chat.id, "typing")
     reply, _ = parse_chat_metrics(await chat(context, level=user.level, use_pro=use_pro, weak_topics=user.weak_topics or [], memory=user.memory or {}))
     context.append({"role": "assistant", "content": reply})
+    await context_store.set_context(user.id, context)
 
     level_up = await award_xp(session, user, "explain")
     await session.commit()
@@ -324,7 +311,7 @@ async def cb_explain(call: CallbackQuery, user: User, session: AsyncSession, sta
 @router.callback_query(F.data == "chat:rephrase")
 async def cb_rephrase(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
     await state.clear()
-    context = _contexts.get(user.id, [])
+    context = await context_store.get_context(user.id)
     if not context:
         await _answer(call, "Начни диалог — напиши что-нибудь по-английски.", alert=True)
         return
@@ -336,6 +323,7 @@ async def cb_rephrase(call: CallbackQuery, user: User, session: AsyncSession, st
     await call.message.bot.send_chat_action(call.message.chat.id, "typing")
     reply, _ = parse_chat_metrics(await chat(context, level=user.level, use_pro=use_pro, weak_topics=user.weak_topics or [], memory=user.memory or {}))
     context.append({"role": "assistant", "content": reply})
+    await context_store.set_context(user.id, context)
 
     level_up = await award_xp(session, user, "rephrase")
     await session.commit()
@@ -353,7 +341,7 @@ async def cb_rephrase(call: CallbackQuery, user: User, session: AsyncSession, st
 @router.callback_query(F.data == "chat:vocab")
 async def cb_vocab(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
     await state.clear()
-    context = _contexts.get(user.id, [])
+    context = await context_store.get_context(user.id)
     last_reply = next((m["content"] for m in reversed(context) if m["role"] == "assistant"), None)
     if not last_reply:
         await _answer(call, "Начни диалог — напиши что-нибудь по-английски.", alert=True)
@@ -399,7 +387,7 @@ async def cb_vocab(call: CallbackQuery, user: User, session: AsyncSession, state
 @router.callback_query(F.data == "chat:assess")
 async def cb_assess(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
     await state.clear()
-    context = _contexts.get(user.id, [])
+    context = await context_store.get_context(user.id)
     if len([m for m in context if m["role"] == "user"]) < 3:
         await _answer(call, "Напиши ещё хотя бы 3 сообщения для оценки.", alert=True)
         return
@@ -426,7 +414,7 @@ async def cb_newchat(call: CallbackQuery, user: User, session: AsyncSession, sta
     await state.clear()
     await _answer(call)
     await _send_assessment(call.message, user, session)
-    _reset_context(user.id)
+    await _reset_context(user.id)
     try:
         await call.message.edit_reply_markup(reply_markup=None)
     except TelegramBadRequest:
@@ -435,11 +423,6 @@ async def cb_newchat(call: CallbackQuery, user: User, session: AsyncSession, sta
 
 
 async def _purge_messages(bot, chat_id: int, max_message_id: int, scan_window: int = 500) -> int:
-    """
-    Удаляет сообщения в чате (брутфорсом по диапазону ID).
-    Telegram позволяет до 100 ID за вызов deleteMessages и только за последние 48ч.
-    Возвращает количество успешно удалённых.
-    """
     start = max(1, max_message_id - scan_window)
     ids = list(range(start, max_message_id + 1))
     deleted = 0
@@ -449,7 +432,6 @@ async def _purge_messages(bot, chat_id: int, max_message_id: int, scan_window: i
             await bot.delete_messages(chat_id=chat_id, message_ids=batch)
             deleted += len(batch)
         except Exception:
-            # Часть ID может быть несуществующими/слишком старыми — пробуем по одному
             for mid in batch:
                 try:
                     await bot.delete_message(chat_id=chat_id, message_id=mid)
@@ -465,9 +447,8 @@ async def cb_clear(call: CallbackQuery, user: User, state: FSMContext) -> None:
     await _answer(call, "Чищу чат...")
     chat_id = call.message.chat.id
     max_id = call.message.message_id
-    _reset_context(user.id)
+    await _reset_context(user.id)
     _last_bot_msg.pop(user.id, None)
-    _last_user_msg.pop(user.id, None)
     deleted = await _purge_messages(call.message.bot, chat_id, max_id)
     await call.message.bot.send_message(
         chat_id,
@@ -481,9 +462,8 @@ async def cb_clear(call: CallbackQuery, user: User, state: FSMContext) -> None:
 async def cmd_clear(message: Message, user: User) -> None:
     chat_id = message.chat.id
     max_id = message.message_id
-    _reset_context(user.id)
+    await _reset_context(user.id)
     _last_bot_msg.pop(user.id, None)
-    _last_user_msg.pop(user.id, None)
     deleted = await _purge_messages(message.bot, chat_id, max_id)
     await message.bot.send_message(
         chat_id,
@@ -493,7 +473,7 @@ async def cmd_clear(message: Message, user: User) -> None:
 
 @router.callback_query(F.data == "chat:clarify")
 async def cb_clarify(call: CallbackQuery, user: User, state: FSMContext) -> None:
-    last = _last_user_msg.get(user.id)
+    last = await context_store.get_last_user_msg(user.id)
     if not last:
         await _answer(call, "Сначала напиши что-нибудь по-английски.", alert=True)
         return
@@ -512,7 +492,7 @@ async def cb_clarify(call: CallbackQuery, user: User, state: FSMContext) -> None
 
 @router.callback_query(F.data == "chat:translate")
 async def cb_translate(call: CallbackQuery, user: User, state: FSMContext) -> None:
-    context = _contexts.get(user.id, [])
+    context = await context_store.get_context(user.id)
     last_reply = next((m["content"] for m in reversed(context) if m["role"] == "assistant"), None)
     if not last_reply:
         await _answer(call, "Сначала получи ответ от бота в чате.", alert=True)
@@ -566,7 +546,7 @@ async def handle_clarification(
     state: FSMContext,
 ) -> None:
     await state.clear()
-    original = _last_user_msg.get(user.id, "")
+    original = await context_store.get_last_user_msg(user.id)
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
 
     await message.bot.send_chat_action(message.chat.id, "typing")

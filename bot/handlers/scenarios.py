@@ -5,15 +5,11 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.handlers.chat import (
-    _contexts,
-    _last_bot_msg,
-    _reset_context,
-    chat_actions,
-    set_active_scenario,
-)
+from bot.handlers.chat import _last_bot_msg, _reset_context
+from bot.keyboards.main_kb import chat_actions
 from bot.states.onboarding import Scenario
 from db.models import SubscriptionPlan, User
+from services import context_store
 from services.ai_service import SCENARIOS, custom_scenario_start, scenario_start
 from services.xp_service import award_xp
 
@@ -87,8 +83,8 @@ async def handle_custom_topic(
     topic = message.text.strip()
     await state.clear()
 
-    _reset_context(user.id)
-    set_active_scenario(user.id, "custom", custom_topic=topic)
+    await _reset_context(user.id)
+    await context_store.set_scenario(user.id, "custom", custom_topic=topic)
 
     await message.bot.send_chat_action(message.chat.id, "typing")
 
@@ -99,8 +95,8 @@ async def handle_custom_topic(
         await message.answer("Не удалось запустить сценарий. Попробуй ещё раз.")
         return
 
-    context = _contexts.setdefault(user.id, [])
-    context.append({"role": "assistant", "content": opening})
+    context = [{"role": "assistant", "content": opening}]
+    await context_store.set_context(user.id, context)
 
     level_up = await award_xp(session, user, "topic_start")
     await session.commit()
@@ -132,8 +128,8 @@ async def cb_scenario_start(
     await call.answer()
     await state.clear()
 
-    _reset_context(user.id)
-    set_active_scenario(user.id, sc_id)
+    await _reset_context(user.id)
+    await context_store.set_scenario(user.id, sc_id)
 
     try:
         await call.message.edit_reply_markup(reply_markup=None)
@@ -149,8 +145,8 @@ async def cb_scenario_start(
         await call.message.answer("Не удалось запустить сценарий. Попробуй ещё раз.")
         return
 
-    context = _contexts.setdefault(user.id, [])
-    context.append({"role": "assistant", "content": opening})
+    context = [{"role": "assistant", "content": opening}]
+    await context_store.set_context(user.id, context)
 
     level_up = await award_xp(session, user, "topic_start")
     await session.commit()
