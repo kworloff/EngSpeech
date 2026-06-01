@@ -12,7 +12,7 @@ from bot.keyboards.main_kb import chat_actions
 from db.models import SubscriptionPlan, User
 from services import context_store as cs
 from services.ai_service import chat, parse_chat_metrics
-from services.voice_service import english_only, transcribe, tts
+from services.voice_service import english_only, transcribe, tts, tts_text
 from services.xp_service import award_chat_xp_scored, format_activity_notice, process_activity
 
 router = Router()
@@ -102,7 +102,7 @@ async def handle_voice(message: Message, user: User, session: AsyncSession) -> N
     # TTS in background — voice arrives after text, non-blocking
     async def _send_voice() -> None:
         try:
-            ogg_out = await tts(english_only(clean_reply))
+            ogg_out = await tts(tts_text(english_only(clean_reply)))
             if ogg_out:
                 try:
                     await message.answer_voice(BufferedInputFile(ogg_out, filename="reply.ogg"))

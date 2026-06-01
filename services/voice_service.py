@@ -99,7 +99,7 @@ async def _tts_local(text: str) -> bytes:
         resp = await client.post(
             "/api/tts",
             json={"text": text},
-            timeout=120,
+            timeout=60,
         )
         if not resp.is_success:
             raise ValueError(f"local TTS {resp.status_code}: {resp.text}")
@@ -171,3 +171,17 @@ def english_only(text: str) -> str:
     """Extract English portion of AI reply (before 🇷🇺 spoiler and feedback block)."""
     idx = text.find("🇷🇺")
     return text[:idx].strip() if idx != -1 else text.strip()
+
+
+def tts_text(text: str, max_chars: int = 300) -> str:
+    """Return first ~2 sentences of text, stripped of HTML tags, max_chars limit."""
+    import re
+    clean = re.sub(r"<[^>]+>", "", text)
+    # Split on sentence-ending punctuation followed by space/end
+    sentences = re.split(r"(?<=[.!?])\s+", clean.strip())
+    result = ""
+    for s in sentences:
+        if len(result) + len(s) > max_chars:
+            break
+        result = (result + " " + s).strip()
+    return result or clean[:max_chars]
