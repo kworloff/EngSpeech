@@ -26,7 +26,7 @@ PLAN_LABELS = {
 }
 
 
-def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False) -> InlineKeyboardMarkup:
+def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False, notify_on: bool = True) -> InlineKeyboardMarkup:
     rows = [
         [InlineKeyboardButton(
             text="🔗 Поделиться ссылкой",
@@ -40,6 +40,10 @@ def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False)
         [InlineKeyboardButton(
             text="🪙 Купить токены",
             callback_data="tokens:menu",
+        )],
+        [InlineKeyboardButton(
+            text="🔔 Уведомления: вкл" if notify_on else "🔕 Уведомления: выкл",
+            callback_data="profile:notify:toggle",
         )],
     ]
     if is_admin or is_premium:
@@ -144,11 +148,38 @@ async def _profile_text(user: User, session: AsyncSession) -> tuple[str, str]:
 async def menu_profile(message: Message, user: User, session: AsyncSession) -> None:
     text, ref_link = await _profile_text(user, session)
     is_premium = user.subscription == SubscriptionPlan.PREMIUM
+    notify_on = (user.memory or {}).get("notify_enabled", True)
     await message.answer(
         text,
-        reply_markup=_profile_kb(ref_link, is_admin=user.id == ADMIN_ID, is_premium=is_premium),
+        reply_markup=_profile_kb(ref_link, is_admin=user.id == ADMIN_ID, is_premium=is_premium, notify_on=notify_on),
         disable_web_page_preview=True,
     )
+
+
+@router.callback_query(F.data == "profile:notify:toggle")
+async def cb_notify_toggle(call: CallbackQuery, user: User, session: AsyncSession) -> None:
+    await call.answer()
+    mem = dict(user.memory or {})
+    current = mem.get("notify_enabled", True)
+    mem["notify_enabled"] = not current
+    user.memory = mem
+    await session.commit()
+
+    _, ref_link = await _profile_text(user, session)
+    is_premium = user.subscription == SubscriptionPlan.PREMIUM
+    try:
+        await call.message.edit_reply_markup(
+            reply_markup=_profile_kb(
+                ref_link,
+                is_admin=user.id == ADMIN_ID,
+                is_premium=is_premium,
+                notify_on=mem["notify_enabled"],
+            )
+        )
+    except Exception:
+        pass
+    status = "включены 🔔" if mem["notify_enabled"] else "выключены 🔕"
+    await call.answer(f"Уведомления {status}", show_alert=True)
 
 
 @router.callback_query(F.data == "profile:admin")

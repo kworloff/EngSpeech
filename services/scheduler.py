@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from aiogram import Bot
 from loguru import logger
@@ -12,13 +12,23 @@ from db.session import async_session_maker
 _MSK_OFFSET = 3
 
 
-async def _sleep_until(hour: int) -> None:
-    """Sleep until the next occurrence of hour:00 Moscow time."""
+def notify_enabled(user_memory: dict | None) -> bool:
+    if user_memory is None:
+        return True
+    return user_memory.get("notify_enabled", True)
+
+
+async def _sleep_until(hour: int, weekday: int | None = None) -> None:
+    """Sleep until the next occurrence of hour:00 Moscow time.
+    If weekday is given (0=Mon…6=Sun), sleep until that weekday at that hour."""
     now = datetime.now(timezone.utc)
     utc_hour = (hour - _MSK_OFFSET) % 24
     target = now.replace(hour=utc_hour, minute=0, second=0, microsecond=0)
     if target <= now:
         target += timedelta(days=1)
+    if weekday is not None:
+        while target.weekday() != weekday:
+            target += timedelta(days=1)
     await asyncio.sleep((target - now).total_seconds())
 
 
@@ -41,8 +51,19 @@ async def due_cards_loop(bot: Bot) -> None:
                     .where(Word.next_review <= datetime.now(timezone.utc))
                     .group_by(Word.user_id)
                 )).all()
+                user_ids = [r[0] for r in rows]
+                cnt_map = {r[0]: r[1] for r in rows}
+                if user_ids:
+                    memories = (await session.execute(
+                        select(User.id, User.memory).where(User.id.in_(user_ids))
+                    )).all()
+                    mem_map = {r[0]: r[1] for r in memories}
+                else:
+                    mem_map = {}
 
-            for user_id, cnt in rows:
+            for user_id, cnt in cnt_map.items():
+                if not notify_enabled(mem_map.get(user_id)):
+                    continue
                 n = f"{cnt} {'слово' if cnt == 1 else 'слова' if 2 <= cnt <= 4 else 'слов'}"
                 await _send_safe(
                     bot, user_id,
@@ -64,14 +85,16 @@ async def streak_reminder_loop(bot: Bot) -> None:
             today_utc = datetime.now(timezone.utc).date()
             async with async_session_maker() as session:
                 users = (await session.execute(
-                    select(User.id, User.streak)
+                    select(User.id, User.streak, User.memory)
                     .where(
                         User.streak > 0,
                         func.date(User.last_active) < today_utc,
                     )
                 )).all()
 
-            for user_id, streak in users:
+            for user_id, streak, memory in users:
+                if not notify_enabled(memory):
+                    continue
                 days = f"{streak} {'день' if streak == 1 else 'дня' if 2 <= streak <= 4 else 'дней'}"
                 await _send_safe(
                     bot, user_id,
@@ -95,7 +118,7 @@ async def subscription_expiry_loop(bot: Bot) -> None:
             window_end = now + timedelta(days=3, hours=1)
             async with async_session_maker() as session:
                 users = (await session.execute(
-                    select(User.id, User.subscription, User.subscription_until)
+                    select(User.id, User.subscription, User.subscription_until, User.memory)
                     .where(
                         User.subscription != "free",
                         User.subscription_until >= window_start,
@@ -104,7 +127,9 @@ async def subscription_expiry_loop(bot: Bot) -> None:
                 )).all()
 
             plan_names = {"basic": "Basic", "pro": "Pro", "premium": "Premium"}
-            for user_id, plan, until in users:
+            for user_id, plan, until, memory in users:
+                if not notify_enabled(memory):
+                    continue
                 name = plan_names.get(plan, plan)
                 await _send_safe(
                     bot, user_id,
@@ -115,3 +140,70 @@ async def subscription_expiry_loop(bot: Bot) -> None:
                 await asyncio.sleep(0.05)
         except Exception as e:
             logger.warning(f"subscription_expiry_loop error: {e}")
+
+
+# ── Weekly report — Sunday 10:00 MSK ─────────────────────────────────────────
+
+def _week_summary(activity_log: dict) -> tuple[int, int]:
+    """Returns (messages_this_week, active_days_this_week)."""
+    today = date.today()
+    msgs = 0
+    active_days = 0
+    for i in range(7):
+        d = (today - timedelta(days=i)).isoformat()
+        count = activity_log.get(d, 0)
+        msgs += count
+        if count > 0:
+            active_days += 1
+    return msgs, active_days
+
+
+async def weekly_report_loop(bot: Bot) -> None:
+    while True:
+        await _sleep_until(hour=10, weekday=6)  # Sunday
+        try:
+            async with async_session_maker() as session:
+                users = (await session.execute(
+                    select(User.id, User.xp, User.streak, User.level,
+                           User.activity_log, User.weak_topics, User.memory)
+                    .where(User.last_active.isnot(None))
+                )).all()
+
+            for user_id, xp, streak, level, activity_log, weak_topics, memory in users:
+                if not notify_enabled(memory):
+                    continue
+                log = activity_log or {}
+                msgs, active_days = _week_summary(log)
+                if msgs == 0:
+                    continue  # не было активности — не беспокоим
+
+                streak_line = f"🔥 Стрик: <b>{streak} дн.</b>\n" if streak > 1 else ""
+                weak_line = ""
+                if weak_topics:
+                    top = ", ".join(weak_topics[:3])
+                    weak_line = f"📌 Работаем над: <i>{top}</i>\n"
+
+                days_word = (
+                    "день" if active_days == 1
+                    else "дня" if 2 <= active_days <= 4
+                    else "дней"
+                )
+                msgs_word = (
+                    "сообщение" if msgs == 1
+                    else "сообщения" if 2 <= msgs <= 4
+                    else "сообщений"
+                )
+
+                await _send_safe(
+                    bot, user_id,
+                    f"📊 <b>Итоги недели</b>\n\n"
+                    f"💬 Написано: <b>{msgs} {msgs_word}</b>\n"
+                    f"📅 Активных дней: <b>{active_days} {days_word}</b>\n"
+                    f"{streak_line}"
+                    f"🎓 Уровень: <b>{level}</b>   ·   XP: <b>{xp}</b>\n"
+                    f"{weak_line}\n"
+                    f"Продолжай в том же духе — до следующей недели! 💪",
+                )
+                await asyncio.sleep(0.05)
+        except Exception as e:
+            logger.warning(f"weekly_report_loop error: {e}")
