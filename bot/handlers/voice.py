@@ -1,3 +1,4 @@
+import asyncio
 import time
 from io import BytesIO
 
@@ -86,18 +87,7 @@ async def handle_voice(message: Message, user: User, session: AsyncSession) -> N
     level_up, _, xp = await award_chat_xp_scored(session, user, recognized_text, metrics)
     await session.commit()
 
-    # TTS — English portion only, non-critical
-    try:
-        ogg_out = await tts(english_only(clean_reply))
-        if ogg_out:
-            try:
-                await message.answer_voice(BufferedInputFile(ogg_out, filename="reply.ogg"))
-            except TelegramBadRequest:
-                await message.answer_audio(BufferedInputFile(ogg_out, filename="reply.ogg"))
-    except Exception as e:
-        logger.error(f"TTS error: {e}")
-
-    # Full text response
+    # Send text response immediately — don't wait for TTS
     try:
         await message.answer(clean_reply, reply_markup=chat_actions())
     except Exception:
@@ -108,3 +98,17 @@ async def handle_voice(message: Message, user: User, session: AsyncSession) -> N
         await message.answer(notice)
     if level_up:
         await message.answer(f"🎉 <b>Новый уровень {level_up}!</b>")
+
+    # TTS in background — voice arrives after text, non-blocking
+    async def _send_voice() -> None:
+        try:
+            ogg_out = await tts(english_only(clean_reply))
+            if ogg_out:
+                try:
+                    await message.answer_voice(BufferedInputFile(ogg_out, filename="reply.ogg"))
+                except TelegramBadRequest:
+                    await message.answer_audio(BufferedInputFile(ogg_out, filename="reply.ogg"))
+        except Exception as e:
+            logger.error(f"TTS error: {e}")
+
+    asyncio.create_task(_send_voice())
