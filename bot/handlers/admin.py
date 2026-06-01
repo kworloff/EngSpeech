@@ -614,42 +614,54 @@ async def promo_deactivate(call: CallbackQuery) -> None:
 # ── Funnel analytics ───────────────────────────────────────────────────────────
 
 FUNNEL_STEPS = [
-    ("start",              "Запустили бота"),
-    ("onboarding_complete","Прошли онбординг"),
-    ("first_chat",         "Написали первый чат"),
-    ("first_lesson",       "Открыли первый урок"),
-    ("paywall_seen",       "Увидели пейволл"),
-    ("subscription_bought","Купили подписку"),
-    ("tokens_bought",      "Купили токены"),
+    ("start",               "1️⃣", "Запустили бота"),
+    ("onboarding_complete", "2️⃣", "Прошли онбординг"),
+    ("first_chat",          "3️⃣", "Первый чат"),
+    ("first_lesson",        "4️⃣", "Первый урок"),
+    ("paywall_seen",        "5️⃣", "Увидели пейволл"),
+    ("subscription_bought", "6️⃣", "Купили подписку 💳"),
+    ("tokens_bought",       "7️⃣", "Купили токены 🪙"),
 ]
+
+
+def _bar(pct: float, width: int = 12) -> str:
+    filled = round(pct / 100 * width)
+    return "█" * filled + "░" * (width - filled)
 
 
 @router.message(Command("funnel"))
 async def cmd_funnel(message: Message, session: AsyncSession) -> None:
     total_users = (await session.execute(select(func.count(User.id)))).scalar_one()
 
-    lines = [f"📊 <b>Воронка</b> (всего пользователей: {total_users})\n"]
-    prev = total_users
-    for event, label in FUNNEL_STEPS:
+    lines = [f"📊 <b>Воронка конверсии</b>  ·  👥 <b>{total_users}</b> польз.\n"]
+
+    prev = total_users or 1
+    for event, num, label in FUNNEL_STEPS:
         cnt = (await session.execute(
             select(func.count(FunnelEvent.user_id.distinct()))
             .where(FunnelEvent.event == event)
         )).scalar_one()
+
         pct_total = cnt / total_users * 100 if total_users else 0
-        pct_prev  = cnt / prev * 100 if prev else 0
+        drop = 100 - (cnt / prev * 100) if prev else 0
+
+        bar = _bar(pct_total)
+        drop_str = f"  <i>↓ −{drop:.0f}%</i>" if drop > 0 and cnt < prev else ""
         lines.append(
-            f"<b>{label}</b>\n"
-            f"  {cnt} · {pct_total:.0f}% от всех · {pct_prev:.0f}% от пред.\n"
+            f"{num} <b>{label}</b>\n"
+            f"   <code>{bar}</code>  {pct_total:.0f}%  ·  {cnt} чел.{drop_str}"
         )
         prev = cnt or 1
 
-    # New users by period
+    # New users
     now = datetime.now(timezone.utc)
-    for days, label in ((1, "сегодня"), (7, "7 дней"), (30, "30 дней")):
+    new_counts = []
+    for days, label in ((1, "сег"), (7, "7д"), (30, "30д")):
         since = now - timedelta(days=days)
         cnt = (await session.execute(
             select(func.count(User.id)).where(User.created_at >= since)
         )).scalar_one()
-        lines.append(f"👤 Новых {label}: <b>{cnt}</b>")
+        new_counts.append(f"<b>{cnt}</b> {label}")
 
-    await message.answer("\n".join(lines))
+    lines.append(f"\n📅 Новые: {'  ·  '.join(new_counts)}")
+    await message.answer("\n\n".join(lines))
