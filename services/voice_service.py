@@ -104,7 +104,7 @@ async def tts(text: str) -> bytes:
             json={
                 "model": settings.OPENROUTER_MODEL_TTS,
                 "messages": [{"role": "user", "content": text[:4096]}],
-                "modalities": ["audio"],
+                "modalities": ["text", "audio"],
                 "audio": {"voice": "nova", "format": "mp3"},
                 "stream": True,
             },
