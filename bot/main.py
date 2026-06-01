@@ -9,7 +9,7 @@ from loguru import logger
 
 from core.config import settings
 from bot.filters.admin import ADMIN_ID
-from bot.handlers import start, chat, voice, admin, test, vocabulary, promo, share, profile, lessons, payment, analytics, daily, scenarios
+from bot.handlers import start, chat, voice, admin, test, vocabulary, promo, share, profile, lessons, payment, analytics, daily, scenarios, gift
 from bot.middlewares.user_middleware import UserMiddleware
 from bot.middlewares.limits_middleware import LimitsMiddleware
 from services.ai_service import get_openrouter_balance
@@ -22,6 +22,7 @@ COMMANDS = [
     BotCommand(command="resetlevel", description="🔁 Пройти тест заново"),
     BotCommand(command="promo",      description="🎟 Активировать промокод"),
     BotCommand(command="clear",      description="🧹 Очистить чат"),
+    BotCommand(command="gift",       description="🎁 Активировать подарочный код"),
 ]
 
 
@@ -57,6 +58,7 @@ async def main() -> None:
     dp.callback_query.middleware(UserMiddleware())
 
     dp.include_router(payment.router)
+    dp.include_router(gift.router)
     dp.include_router(admin.router)
     dp.include_router(test.router)
     dp.include_router(promo.router)

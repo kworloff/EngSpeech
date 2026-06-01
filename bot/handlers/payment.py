@@ -11,9 +11,10 @@ from aiogram.types import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.models import SubscriptionPlan, User
+from db.models import GiftCode, SubscriptionPlan, User
 from db.session import async_session_maker
 from services.crypto_service import create_invoice, get_invoice
+from services.funnel_service import log_event
 from services.token_service import TOKEN_PACKS, add_tokens
 
 router = Router()
@@ -147,6 +148,7 @@ async def pre_checkout(query: PreCheckoutQuery) -> None:
 
 @router.message(F.successful_payment)
 async def successful_payment(message: Message, user: User, session: AsyncSession) -> None:
+    import random, string
     payload = message.successful_payment.invoice_payload
     parts = payload.split(":")
 
@@ -157,6 +159,7 @@ async def successful_payment(message: Message, user: User, session: AsyncSession
         if not pack:
             return
         await add_tokens(session, user, pack["tokens"], f"purchase:{pack_key}")
+        await log_event(session, user.id, "tokens_bought")
         await session.commit()
         await message.answer(
             f"✅ <b>Токены зачислены!</b>\n\n"
@@ -167,6 +170,29 @@ async def successful_payment(message: Message, user: User, session: AsyncSession
         )
         return
 
+    # Подарочная подписка: payload = "gift:basic:30"
+    if parts[0] == "gift":
+        plan_key, days_str = parts[1], parts[2]
+        cfg = PLAN_CONFIG.get(plan_key)
+        if not cfg:
+            return
+        code = "".join(random.choices(string.ascii_uppercase + string.digits, k=10))
+        session.add(GiftCode(
+            code=code,
+            gifter_id=user.id,
+            plan=plan_key,
+            days=int(days_str),
+        ))
+        await session.commit()
+        await message.answer(
+            f"🎁 <b>Подарочный код создан!</b>\n\n"
+            f"Тариф: <b>{cfg['label']}</b>\n\n"
+            f"Код: <code>{code}</code>\n\n"
+            "Отправь этот код другу — он активирует через /gift КОД.\n"
+            f"После активации ты получишь <b>+3 дня</b> к своей подписке 🎉",
+        )
+        return
+
     # Подписка: payload = "basic:30"
     plan_key, days_str = parts[0], parts[1]
     cfg = PLAN_CONFIG.get(plan_key)
@@ -174,6 +200,8 @@ async def successful_payment(message: Message, user: User, session: AsyncSession
         return
 
     await _activate_subscription(user, session, plan_key, int(days_str))
+    await log_event(session, user.id, "subscription_bought")
+    await session.commit()
 
     until_str = user.subscription_until.strftime("%d.%m.%Y")
     await message.answer(
@@ -411,6 +439,8 @@ async def cb_crypto_check(call: CallbackQuery, user: User, session: AsyncSession
             return
 
         await _activate_subscription(user, session, plan_key, cfg["days"])
+        await log_event(session, user.id, "subscription_bought")
+        await session.commit()
 
         try:
             await call.message.edit_reply_markup(reply_markup=None)

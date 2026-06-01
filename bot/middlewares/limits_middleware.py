@@ -7,6 +7,7 @@ from bot.filters.admin import ADMIN_ID
 from bot.keyboards.main_kb import upgrade_inline
 from core.config import settings
 from db.models import SubscriptionPlan, User
+from services.funnel_service import log_event
 from services.token_service import TOKEN_COSTS, deduct_tokens
 
 
@@ -34,6 +35,9 @@ class LimitsMiddleware(BaseMiddleware):
                 await deduct_tokens(session, user, "voice")
                 await session.commit()
                 return await handler(event, data)
+            if session:
+                await log_event(session, user.id, "paywall_seen")
+                await session.commit()
             await event.answer(
                 f"🔇 Лимит голосовых на сегодня исчерпан ({settings.FREE_VOICE_LIMIT}/день).\n\n"
                 f"🪙 Нет токенов для продолжения.\n"
@@ -49,6 +53,9 @@ class LimitsMiddleware(BaseMiddleware):
                     await deduct_tokens(session, user, "text")
                     await session.commit()
                     return await handler(event, data)
+                if session:
+                    await log_event(session, user.id, "paywall_seen")
+                    await session.commit()
                 await event.answer(
                     f"💬 Лимит сообщений на сегодня исчерпан ({settings.FREE_TEXT_LIMIT}/день).\n\n"
                     f"🪙 Нет токенов для продолжения.\n"

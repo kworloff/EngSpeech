@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 
 from core.config import settings
 from bot.filters.admin import IsAdmin
-from db.models import Promocode, SubscriptionPlan, User
+from db.models import FunnelEvent, Promocode, SubscriptionPlan, User
 from db.session import async_session_maker
 from services.ai_service import get_openrouter_balance
 from services.token_service import add_tokens
@@ -609,3 +609,47 @@ async def promo_deactivate(call: CallbackQuery) -> None:
     # Refresh view
     call.data = f"adm:promo_view:{promo_id}"
     await promo_view(call)
+
+
+# ── Funnel analytics ───────────────────────────────────────────────────────────
+
+FUNNEL_STEPS = [
+    ("start",              "Запустили бота"),
+    ("onboarding_complete","Прошли онбординг"),
+    ("first_chat",         "Написали первый чат"),
+    ("first_lesson",       "Открыли первый урок"),
+    ("paywall_seen",       "Увидели пейволл"),
+    ("subscription_bought","Купили подписку"),
+    ("tokens_bought",      "Купили токены"),
+]
+
+
+@router.message(Command("funnel"))
+async def cmd_funnel(message: Message, session: AsyncSession) -> None:
+    total_users = (await session.execute(select(func.count(User.id)))).scalar_one()
+
+    lines = [f"📊 <b>Воронка</b> (всего пользователей: {total_users})\n"]
+    prev = total_users
+    for event, label in FUNNEL_STEPS:
+        cnt = (await session.execute(
+            select(func.count(FunnelEvent.user_id.distinct()))
+            .where(FunnelEvent.event == event)
+        )).scalar_one()
+        pct_total = cnt / total_users * 100 if total_users else 0
+        pct_prev  = cnt / prev * 100 if prev else 0
+        lines.append(
+            f"<b>{label}</b>\n"
+            f"  {cnt} · {pct_total:.0f}% от всех · {pct_prev:.0f}% от пред.\n"
+        )
+        prev = cnt or 1
+
+    # New users by period
+    now = datetime.now(timezone.utc)
+    for days, label in ((1, "сегодня"), (7, "7 дней"), (30, "30 дней")):
+        since = now - timedelta(days=days)
+        cnt = (await session.execute(
+            select(func.count(User.id)).where(User.created_at >= since)
+        )).scalar_one()
+        lines.append(f"👤 Новых {label}: <b>{cnt}</b>")
+
+    await message.answer("\n".join(lines))

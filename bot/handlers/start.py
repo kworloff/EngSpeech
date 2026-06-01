@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.keyboards.main_kb import level_picker, main_menu, onboarding_start, upgrade_inline
 from db.models import CefrLevel, User
+from services.funnel_service import log_event
 from services.xp_service import get_progress, initial_xp_for_level, progress_bar
 
 router = Router()
@@ -60,6 +61,9 @@ async def cmd_start(
         except (ValueError, TypeError):
             pass
 
+    await log_event(session, user.id, "start")
+    await session.commit()
+
     if user.level == CefrLevel.UNKNOWN:
         await message.answer(
             "👋 <b>Добро пожаловать в EngSpeech</b>\n"
@@ -108,6 +112,7 @@ async def set_level(call: CallbackQuery, user: User, session: AsyncSession) -> N
     level = call.data.split(":")[1]
     user.level = level
     user.xp = max(user.xp, initial_xp_for_level(level))
+    await log_event(session, user.id, "onboarding_complete")
     await session.commit()
 
     title, desc = LEVEL_DESCRIPTIONS.get(level, ("—", ""))

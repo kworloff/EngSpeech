@@ -56,6 +56,10 @@ def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False,
             callback_data="tokens:menu",
         )],
         [InlineKeyboardButton(
+            text="🎁 Подарить подписку другу",
+            callback_data="gift:menu",
+        )],
+        [InlineKeyboardButton(
             text="🔔 Уведомления: вкл" if notify_on else "🔕 Уведомления: выкл",
             callback_data="profile:notify:toggle",
         )],

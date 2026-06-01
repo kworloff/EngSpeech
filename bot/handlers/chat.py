@@ -25,6 +25,7 @@ from services.ai_service import (
     start_topic,
     translate_word,
 )
+from services.funnel_service import log_event
 from services.vocab_service import save_words
 from services.xp_service import (
     award_chat_xp_scored,
@@ -139,6 +140,7 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
     now = time.time()
 
     events = await process_activity(session, user)
+    await log_event(session, user.id, "first_chat")
 
     await _clear_last_keyboard(message.bot, message.chat.id, user_id)
 

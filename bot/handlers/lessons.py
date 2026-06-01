@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.states.onboarding import Lesson
 from db.models import SubscriptionPlan, User
+from services.funnel_service import log_event
 from services.lesson_service import check_lesson_answer, generate_lesson
 from services.xp_service import award_xp
 
@@ -96,6 +97,7 @@ async def _start_lesson(target, user: User, session: AsyncSession, state: FSMCon
         await target.answer("Не получилось сгенерировать урок. Попробуй ещё раз.")
         return
 
+    await log_event(session, user.id, "first_lesson")
     await state.set_state(Lesson.in_progress)
     await state.update_data(
         topic=topic,

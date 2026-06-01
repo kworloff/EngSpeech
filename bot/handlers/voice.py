@@ -12,6 +12,7 @@ from bot.keyboards.main_kb import chat_actions
 from db.models import SubscriptionPlan, User
 from services import context_store as cs
 from services.ai_service import chat, parse_chat_metrics
+from services.funnel_service import log_event
 from services.voice_service import english_only, transcribe, tts, tts_text
 from services.xp_service import award_chat_xp_scored, format_activity_notice, process_activity
 
@@ -53,6 +54,7 @@ async def handle_voice(message: Message, user: User, session: AsyncSession) -> N
 
     # Activity: decay + streak
     events = await process_activity(session, user)
+    await log_event(session, user.id, "first_chat")
 
     # Session timeout check
     now = time.time()
