@@ -11,13 +11,14 @@ from aiogram.types import (
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from core.config import settings
 from bot.filters.admin import IsAdmin
 from db.models import Promocode, SubscriptionPlan, User
 from db.session import async_session_maker
 from services.ai_service import get_openrouter_balance
+from services.token_service import add_tokens
 from services.promo_service import (
     PromoError,
     create_promo,
@@ -41,6 +42,8 @@ class AdminStates(StatesGroup):
     promo_days = State()
     promo_max = State()
     promo_valid = State()
+    gift_user_id = State()
+    gift_amount = State()
 
 
 def main_menu() -> InlineKeyboardMarkup:
@@ -48,7 +51,8 @@ def main_menu() -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="📊 Статистика", callback_data="adm:stats", style="primary")],
         [InlineKeyboardButton(text="👤 Найти пользователя", callback_data="adm:find_user")],
         [InlineKeyboardButton(text="💎 Изменить подписку", callback_data="adm:set_plan", style="primary")],
-        [InlineKeyboardButton(text="🎟 Промокоды", callback_data="adm:promo_menu", style="success")],
+        [InlineKeyboardButton(text="🎁 Начислить токены / дни", callback_data="adm:gift_menu", style="success")],
+        [InlineKeyboardButton(text="🎟 Промокоды", callback_data="adm:promo_menu")],
         [InlineKeyboardButton(text="📢 Рассылка", callback_data="adm:broadcast")],
         [InlineKeyboardButton(text="💰 Баланс OpenRouter", callback_data="adm:billing")],
     ])
@@ -482,6 +486,115 @@ async def promo_view(call: CallbackQuery) -> None:
     buttons.append([InlineKeyboardButton(text="← Назад", callback_data="adm:promo_menu")])
 
     await call.message.edit_text("\n".join(lines), reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons))
+
+
+# ── Gift tokens / subscription days ──────────────────────────────────────────
+
+def _gift_type_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🪙 Токены", callback_data="adm:gift_type:tokens", style="primary")],
+        [InlineKeyboardButton(text="📅 Дни подписки", callback_data="adm:gift_type:days", style="success")],
+        [InlineKeyboardButton(text="← Назад", callback_data="adm:menu")],
+    ])
+
+
+@router.callback_query(F.data == "adm:gift_menu")
+async def gift_menu(call: CallbackQuery, state: FSMContext) -> None:
+    await state.set_state(AdminStates.gift_user_id)
+    await call.message.edit_text(
+        "🎁 <b>Начислить токены или дни подписки</b>\n\n"
+        "Введи Telegram ID пользователя:",
+        reply_markup=back_btn(),
+    )
+
+
+@router.message(AdminStates.gift_user_id)
+async def gift_get_user(message: Message, state: FSMContext) -> None:
+    if not message.text.strip().lstrip("-").isdigit():
+        await message.answer("Неверный формат. Введи числовой Telegram ID.", reply_markup=back_btn())
+        return
+
+    user_id = int(message.text.strip())
+    async with async_session_maker() as session:
+        user = await session.get(User, user_id)
+
+    if user is None:
+        await message.answer("❌ Пользователь не найден.", reply_markup=back_btn())
+        await state.clear()
+        return
+
+    await state.update_data(gift_user_id=user_id)
+    name = f"{user.first_name} (@{user.username})" if user.username else user.first_name
+    await message.answer(
+        f"👤 <b>{name}</b> · <code>{user_id}</code>\n"
+        f"Подписка: <b>{user.subscription}</b>  · Токены: <b>{user.tokens}</b>\n\n"
+        "Что начислить?",
+        reply_markup=_gift_type_kb(),
+    )
+
+
+@router.callback_query(F.data.startswith("adm:gift_type:"), AdminStates.gift_user_id)
+async def gift_choose_type(call: CallbackQuery, state: FSMContext) -> None:
+    gift_type = call.data.split(":")[2]
+    await state.update_data(gift_type=gift_type)
+    await state.set_state(AdminStates.gift_amount)
+
+    if gift_type == "tokens":
+        prompt = "Сколько токенов начислить? Введи число:"
+    else:
+        prompt = "Сколько дней подписки начислить? Введи число:"
+
+    await call.message.edit_text(prompt, reply_markup=back_btn())
+
+
+@router.message(AdminStates.gift_amount)
+async def gift_apply(message: Message, state: FSMContext) -> None:
+    if not message.text.strip().isdigit() or int(message.text.strip()) <= 0:
+        await message.answer("Введи положительное число.", reply_markup=back_btn())
+        return
+
+    amount = int(message.text.strip())
+    data = await state.get_data()
+    await state.clear()
+
+    user_id = data["gift_user_id"]
+    gift_type = data["gift_type"]
+
+    async with async_session_maker() as session:
+        user = await session.get(User, user_id)
+        if user is None:
+            await message.answer("❌ Пользователь не найден.", reply_markup=back_btn())
+            return
+
+        if gift_type == "tokens":
+            await add_tokens(session, user, amount, "admin_gift")
+            await session.commit()
+            result_text = f"🪙 Начислено <b>{amount} токенов</b>\nБаланс: <b>{user.tokens}</b>"
+            notify_text = f"🎁 Тебе начислено <b>{amount} токенов</b> от администратора!"
+        else:
+            now = datetime.now(timezone.utc)
+            current = user.subscription_until
+            if current and current.tzinfo is None:
+                current = current.replace(tzinfo=timezone.utc)
+            # Если подписка FREE или истекла — начинаем от сейчас
+            base = current if (current and current > now) else now
+            user.subscription_until = base + timedelta(days=amount)
+            if user.subscription == SubscriptionPlan.FREE:
+                user.subscription = SubscriptionPlan.BASIC
+            await session.commit()
+            until_str = user.subscription_until.strftime("%d.%m.%Y")
+            result_text = f"📅 Начислено <b>{amount} дней подписки</b>\nАктивна до: <b>{until_str}</b>"
+            notify_text = (
+                f"🎁 Тебе начислено <b>{amount} дней подписки</b> от администратора!\n"
+                f"Активна до: <b>{until_str}</b>"
+            )
+
+    await message.answer(f"✅ {result_text}", reply_markup=back_btn())
+
+    try:
+        await message.bot.send_message(user_id, notify_text)
+    except Exception:
+        pass
 
 
 @router.callback_query(F.data.startswith("adm:promo_off:"))
