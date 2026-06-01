@@ -24,16 +24,17 @@ async def transcribe(ogg_bytes: bytes) -> tuple[str, list[str]]:
                     "role": "user",
                     "content": [
                         {
-                            "type": "text",
+                            "type": "input_file",
+                            "filename": "audio.ogg",
+                            "file_data": f"data:audio/ogg;base64,{audio_b64}",
+                        },
+                        {
+                            "type": "input_text",
                             "text": (
                                 "Transcribe this English audio exactly. "
                                 "If any word is unclear or possibly mispronounced, wrap it in [?word?]. "
                                 "Return ONLY the transcription, no explanations."
                             ),
-                        },
-                        {
-                            "type": "input_audio",
-                            "input_audio": {"data": audio_b64, "format": "ogg"},
                         },
                     ],
                 }],
