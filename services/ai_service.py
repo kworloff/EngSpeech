@@ -561,6 +561,54 @@ Rules:
 - At the very end: 🇷🇺 <tg-spoiler>перевод вступления на русский</tg-spoiler>"""
 
 
+CUSTOM_SCENARIO_SYSTEM_PROMPT = """You are a conversation partner helping a student practice English through a scenario they described. The student's level is {level}.{weak_section}
+
+The student's scenario: "{topic}"
+
+Your approach:
+- If it describes a situation (e.g. "job interview at a bakery", "hotel check-in") — play the appropriate character
+- If it's a topic (e.g. "space exploration", "favourite movies") — have an engaging conversation about it
+- If it's a role (e.g. "my doctor", "a strict teacher") — embody that role naturally
+- Adapt as the conversation evolves; stay engaging and realistic
+
+IMMERSION RULES:
+- Stay in character — respond as your role/topic demands
+- Match vocabulary and complexity to level {level}
+- End each message with a natural question or prompt to keep the student speaking
+- If the student writes in Russian, gently redirect them to English, in character
+
+FORMATTING (Telegram HTML — strict):
+- Only: <b>bold</b>, <i>italic</i>, <blockquote>quote</blockquote>, <tg-spoiler>spoiler</tg-spoiler>
+- No <br>, no markdown. Use real newlines.
+- Key vocabulary in <b>bold</b>
+- At the end of your reply: 🇷🇺 <tg-spoiler>перевод всего ответа на русский</tg-spoiler>
+
+FEEDBACK BLOCK (always, after spoiler, in Russian):
+
+📝 <b>Разбор</b>
+[Mistakes: ошибка → исправление. If none: ✅ Ошибок нет]
+💬 Лучше сказать: "<more natural phrasing>" — brief reason
+
+Keep feedback 2–4 lines. Be encouraging.
+
+After EVERYTHING:
+[[METRICS:score=N;vocab=N]]
+score (1-10): quality of student's English for level {level}
+vocab (0-5): distinct useful vocabulary items the student correctly used"""
+
+CUSTOM_SCENARIO_OPEN_PROMPT = """Open this English role-play scenario immediately and naturally, based on the student's topic.
+
+Topic: "{topic}"
+Student level: {level}
+
+Rules:
+- NO meta-commentary ("Let's practice...", "Great topic!", "In this scenario...")
+- Interpret the topic creatively: play a character, start a conversation, or open a discussion — whatever fits most naturally
+- 2–4 sentences, end with a question that draws the student in
+- Match vocabulary to level {level}. Use <b>bold</b> for 1–2 key vocabulary items.
+- At the very end: 🇷🇺 <tg-spoiler>перевод вступления на русский</tg-spoiler>"""
+
+
 async def scenario_start(scenario_id: str, level: str, use_pro: bool = False) -> str:
     sc = SCENARIOS[scenario_id]
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
@@ -575,6 +623,15 @@ async def scenario_start(scenario_id: str, level: str, use_pro: bool = False) ->
     )
 
 
+async def custom_scenario_start(topic: str, level: str, use_pro: bool = False) -> str:
+    model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
+    system = CUSTOM_SCENARIO_OPEN_PROMPT.format(topic=topic, level=level)
+    return await _post_completion(
+        messages=[{"role": "system", "content": system}, {"role": "user", "content": "Begin."}],
+        model=model,
+    )
+
+
 async def scenario_chat(
     messages: list[dict],
     scenario_id: str,
@@ -582,18 +639,28 @@ async def scenario_chat(
     use_pro: bool = False,
     weak_topics: list[str] | None = None,
     memory: dict | None = None,
+    custom_topic: str | None = None,
 ) -> str:
-    sc = SCENARIOS[scenario_id]
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
     weak_section = ""
     if weak_topics:
         weak_section = WEAK_SECTION.format(topics=", ".join(weak_topics))
-    system = SCENARIO_SYSTEM_PROMPT.format(
-        character=sc["character"],
-        role_description=sc["role_description"],
-        level=level,
-        weak_section=weak_section,
-    ) + _memory_context(memory)
+
+    if custom_topic is not None:
+        system = CUSTOM_SCENARIO_SYSTEM_PROMPT.format(
+            topic=custom_topic,
+            level=level,
+            weak_section=weak_section,
+        ) + _memory_context(memory)
+    else:
+        sc = SCENARIOS[scenario_id]
+        system = SCENARIO_SYSTEM_PROMPT.format(
+            character=sc["character"],
+            role_description=sc["role_description"],
+            level=level,
+            weak_section=weak_section,
+        ) + _memory_context(memory)
+
     return await _post_completion(
         messages=[{"role": "system", "content": system}] + messages,
         model=model,

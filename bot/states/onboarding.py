@@ -25,3 +25,7 @@ class Lesson(StatesGroup):
 
 class DailyQuiz(StatesGroup):
     answering = State()
+
+
+class Scenario(StatesGroup):
+    waiting_custom_topic = State()

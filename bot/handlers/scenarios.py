@@ -1,5 +1,6 @@
 from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
+from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,8 +12,9 @@ from bot.handlers.chat import (
     chat_actions,
     set_active_scenario,
 )
+from bot.states.onboarding import Scenario
 from db.models import SubscriptionPlan, User
-from services.ai_service import SCENARIOS, scenario_start
+from services.ai_service import SCENARIOS, custom_scenario_start, scenario_start
 from services.xp_service import award_xp
 
 router = Router()
@@ -27,6 +29,9 @@ def _scenarios_kb() -> InlineKeyboardMarkup:
                 callback_data=f"scenario:start:{sc_id}",
             )
         ])
+    rows.append([
+        InlineKeyboardButton(text="✏️ Своя тема", callback_data="scenario:custom", style="primary"),
+    ])
     rows.append([InlineKeyboardButton(text="← Назад", callback_data="scenario:back")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -51,6 +56,66 @@ async def cb_scenario_back(call: CallbackQuery) -> None:
     await call.answer()
 
 
+@router.callback_query(F.data == "scenario:custom")
+async def cb_scenario_custom(call: CallbackQuery, state: FSMContext) -> None:
+    await call.answer()
+    await state.set_state(Scenario.waiting_custom_topic)
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+    await call.message.answer(
+        "✏️ <b>Своя тема</b>\n\n"
+        "Опиши ситуацию или тему на русском или английском.\n\n"
+        "<i>Примеры:</i>\n"
+        "• Собеседование в пекарню\n"
+        "• Врач на приёме\n"
+        "• Разговор о любимых сериалах\n"
+        "• Покупка машины у дилера\n"
+        "• Дискуссия про искусственный интеллект\n\n"
+        "Напиши — и я начну сценарий:"
+    )
+
+
+@router.message(StateFilter(Scenario.waiting_custom_topic), F.text & ~F.text.startswith("/"))
+async def handle_custom_topic(
+    message: Message,
+    user: User,
+    session: AsyncSession,
+    state: FSMContext,
+) -> None:
+    topic = message.text.strip()
+    await state.clear()
+
+    _reset_context(user.id)
+    set_active_scenario(user.id, "custom", custom_topic=topic)
+
+    await message.bot.send_chat_action(message.chat.id, "typing")
+
+    use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
+    try:
+        opening = await custom_scenario_start(topic, level=user.level, use_pro=use_pro)
+    except Exception:
+        await message.answer("Не удалось запустить сценарий. Попробуй ещё раз.")
+        return
+
+    context = _contexts.setdefault(user.id, [])
+    context.append({"role": "assistant", "content": opening})
+
+    level_up = await award_xp(session, user, "topic_start")
+    await session.commit()
+
+    header = f"🎭 <b>Сценарий: {topic}</b>\n\n"
+    try:
+        sent = await message.answer(header + opening, reply_markup=chat_actions())
+    except Exception:
+        sent = await message.answer(header + opening, parse_mode=None, reply_markup=chat_actions())
+    _last_bot_msg[user.id] = sent.message_id
+
+    if level_up:
+        await message.answer(f"🎉 <b>Новый уровень {level_up}!</b>\n\nПодтверди тестом: /resetlevel")
+
+
 @router.callback_query(F.data.startswith("scenario:start:"))
 async def cb_scenario_start(
     call: CallbackQuery,
@@ -67,7 +132,6 @@ async def cb_scenario_start(
     await call.answer()
     await state.clear()
 
-    # Сбрасываем предыдущий контекст и устанавливаем сценарий
     _reset_context(user.id)
     set_active_scenario(user.id, sc_id)
 

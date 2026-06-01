@@ -37,15 +37,21 @@ _contexts: dict[int, list[dict]] = {}
 _last_bot_msg: dict[int, int] = {}
 _last_activity: dict[int, float] = {}
 _last_user_msg: dict[int, str] = {}  # последнее сообщение пользователя для clarify
-_active_scenario: dict[int, str] = {}  # scenario_id пока активен ролевой сценарий
+_active_scenario: dict[int, str] = {}       # scenario_id пока активен ролевой сценарий
+_custom_scenario_topic: dict[int, str] = {}  # тема для "своей" истории (scenario_id == "custom")
 
 
-def set_active_scenario(user_id: int, scenario_id: str) -> None:
+def set_active_scenario(user_id: int, scenario_id: str, custom_topic: str | None = None) -> None:
     _active_scenario[user_id] = scenario_id
+    if custom_topic is not None:
+        _custom_scenario_topic[user_id] = custom_topic
+    else:
+        _custom_scenario_topic.pop(user_id, None)
 
 
 def clear_active_scenario(user_id: int) -> None:
     _active_scenario.pop(user_id, None)
+    _custom_scenario_topic.pop(user_id, None)
 
 MAX_CONTEXT = 10
 SESSION_TIMEOUT = 30 * 60  # 30 минут → новый диалог
@@ -76,6 +82,7 @@ def _reset_context(user_id: int) -> None:
     _contexts.pop(user_id, None)
     _last_activity.pop(user_id, None)
     _active_scenario.pop(user_id, None)
+    _custom_scenario_topic.pop(user_id, None)
 
 
 async def _clear_last_keyboard(bot, chat_id: int, user_id: int) -> None:
@@ -230,6 +237,7 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
             use_pro=use_pro,
             weak_topics=user.weak_topics or [],
             memory=user.memory or {},
+            custom_topic=_custom_scenario_topic.get(user_id),
         )
     else:
         raw_reply = await chat(context, level=user.level, use_pro=use_pro, weak_topics=user.weak_topics or [], memory=user.memory or {})
