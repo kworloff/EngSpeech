@@ -13,6 +13,7 @@ from bot.handlers import start, chat, admin, test, vocabulary, promo, share, pro
 from bot.middlewares.user_middleware import UserMiddleware
 from bot.middlewares.limits_middleware import LimitsMiddleware
 from services.ai_service import get_openrouter_balance
+from services.scheduler import due_cards_loop, streak_reminder_loop, subscription_expiry_loop
 
 COMMANDS = [
     BotCommand(command="start",      description="🏠 Главное меню"),
@@ -74,6 +75,9 @@ async def main() -> None:
     @dp.startup()
     async def on_startup(bot: Bot) -> None:
         asyncio.create_task(billing_check_loop(bot))
+        asyncio.create_task(due_cards_loop(bot))
+        asyncio.create_task(streak_reminder_loop(bot))
+        asyncio.create_task(subscription_expiry_loop(bot))
 
     logger.info("Bot started")
     await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
