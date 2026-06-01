@@ -1,5 +1,6 @@
 import base64
 import json
+import re
 
 from httpx import AsyncClient
 
@@ -8,22 +9,43 @@ from core.config import settings
 
 async def transcribe(ogg_bytes: bytes) -> tuple[str, list[str]]:
     """
-    STT via OpenRouter /audio/transcriptions (Whisper-compatible endpoint).
+    STT via OpenRouter chat completions with input_audio.
     Returns (clean_text, unclear_words).
     """
+    audio_b64 = base64.b64encode(ogg_bytes).decode()
     async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
         resp = await client.post(
-            "/audio/transcriptions",
+            "/chat/completions",
             headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
-            files={"file": ("audio.ogg", ogg_bytes, "audio/ogg")},
-            data={"model": settings.OPENROUTER_MODEL_STT},
+            json={
+                "model": settings.OPENROUTER_MODEL_STT,
+                "messages": [{
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": (
+                                "Transcribe this English audio exactly. "
+                                "If any word is unclear or possibly mispronounced, wrap it in [?word?]. "
+                                "Return ONLY the transcription, no explanations."
+                            ),
+                        },
+                        {
+                            "type": "input_audio",
+                            "input_audio": {"data": audio_b64, "format": "ogg"},
+                        },
+                    ],
+                }],
+            },
             timeout=30,
         )
         if not resp.is_success:
             raise ValueError(f"{resp.status_code}: {resp.text}")
 
-    raw = resp.json().get("text", "").strip()
-    return raw, []
+    raw = resp.json()["choices"][0]["message"]["content"].strip()
+    unclear = re.findall(r'\[\?(.+?)\?\]', raw)
+    clean = re.sub(r'\[\?(.+?)\?\]', r'\1', raw).strip()
+    return clean, unclear
 
 
 async def tts(text: str) -> bytes:
