@@ -28,22 +28,27 @@ def _ogg_to_wav(ogg_bytes: bytes) -> bytes:
                 os.unlink(p)
 
 
-def _mp3_to_ogg(data: bytes) -> bytes:
-    with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as f:
-        f.write(data)
-        src = f.name
-    dst = src.replace(".mp3", ".ogg")
+def _pcm_to_ogg(pcm_data: bytes, sample_rate: int = 24000) -> bytes:
+    """Convert raw PCM16 mono → OGG OPUS for Telegram voice."""
+    with tempfile.NamedTemporaryFile(suffix=".ogg", delete=False) as f:
+        dst = f.name
     try:
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", src, "-c:a", "libopus", "-b:a", "48k", dst],
+        proc = subprocess.run(
+            [
+                "ffmpeg", "-y",
+                "-f", "s16le", "-ar", str(sample_rate), "-ac", "1",
+                "-i", "pipe:0",
+                "-c:a", "libopus", "-b:a", "48k",
+                dst,
+            ],
+            input=pcm_data,
             check=True, capture_output=True,
         )
         with open(dst, "rb") as f:
             return f.read()
     finally:
-        for p in (src, dst):
-            if os.path.exists(p):
-                os.unlink(p)
+        if os.path.exists(dst):
+            os.unlink(dst)
 
 
 async def transcribe(ogg_bytes: bytes) -> tuple[str, list[str]]:
@@ -104,7 +109,7 @@ async def tts(text: str) -> bytes:
                 "model": settings.OPENROUTER_MODEL_TTS,
                 "messages": [{"role": "user", "content": text[:4096]}],
                 "modalities": ["text", "audio"],
-                "audio": {"voice": "nova", "format": "mp3"},
+                "audio": {"voice": "nova", "format": "pcm16"},
                 "stream": True,
             },
             timeout=60,
@@ -131,8 +136,8 @@ async def tts(text: str) -> bytes:
     if not audio_chunks:
         raise ValueError("TTS returned no audio data")
 
-    mp3_bytes = base64.b64decode("".join(audio_chunks))
-    return _mp3_to_ogg(mp3_bytes) if mp3_bytes else b""
+    pcm_bytes = base64.b64decode("".join(audio_chunks))
+    return _pcm_to_ogg(pcm_bytes) if pcm_bytes else b""
 
 
 def english_only(text: str) -> str:
