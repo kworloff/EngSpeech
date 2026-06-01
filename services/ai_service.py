@@ -158,6 +158,37 @@ For "correct: true", feedback should briefly confirm (e.g. "Точно", "Вер
 For "correct: false", feedback should hint at the correct meaning."""
 
 
+LOOKUP_WORD_PROMPT = """Look up this English word or phrase for a language learner at level {level}.
+
+Return ONLY valid JSON, no markdown, no extra text:
+{{"word": "normalized form", "translation": "перевод на русский", "transcription": "simplified IPA", "example": "short natural example sentence"}}
+
+If the input is Russian, not a real word, or nonsensical, return:
+{{"error": "not an English word"}}"""
+
+
+async def lookup_word(word: str, level: str, use_pro: bool = False) -> dict:
+    """Returns dict with word/translation/transcription/example, or {'error': ...}."""
+    model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
+    system = LOOKUP_WORD_PROMPT.format(level=level)
+    try:
+        raw = (await _post_completion(
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": word.strip()},
+            ],
+            model=model,
+            timeout=15,
+        )).strip()
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
+                raw = raw[4:]
+        return json.loads(raw)
+    except Exception:
+        return {"error": "lookup failed"}
+
+
 async def check_translation(word: str, expected: str, user_answer: str) -> tuple[bool, str]:
     """Возвращает (correct, feedback). Fallback в случае ошибки — exact match."""
     # Быстрая проверка — точное совпадение без AI-запроса

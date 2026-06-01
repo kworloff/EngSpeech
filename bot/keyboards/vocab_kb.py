@@ -2,7 +2,7 @@ from math import ceil
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from services.vocab_service import WORDS_PER_PAGE
+from services.vocab_service import COLLECTIONS, WORDS_PER_PAGE
 
 
 def vocab_menu(word_count: int, due_count: int) -> InlineKeyboardMarkup:
@@ -18,7 +18,32 @@ def vocab_menu(word_count: int, due_count: int) -> InlineKeyboardMarkup:
             text=f"📋 Все слова ({word_count})",
             callback_data="vocab:list:0",
         )])
-    return InlineKeyboardMarkup(inline_keyboard=buttons) if buttons else None
+    buttons.append([InlineKeyboardButton(text="➕ Добавить слово", callback_data="vocab:add")])
+    buttons.append([InlineKeyboardButton(text="📦 Коллекции", callback_data="vocab:collections")])
+    if word_count > 0:
+        buttons.append([InlineKeyboardButton(text="📤 Экспорт CSV", callback_data="vocab:export:csv")])
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def collections_kb() -> InlineKeyboardMarkup:
+    rows = []
+    for coll_id, coll in COLLECTIONS.items():
+        rows.append([InlineKeyboardButton(
+            text=coll["name"],
+            callback_data=f"vocab:coll:{coll_id}",
+        )])
+    rows.append([InlineKeyboardButton(text="← Назад", callback_data="vocab:menu")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def collection_detail_kb(coll_id: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(
+            text="✅ Добавить все слова в словарь",
+            callback_data=f"vocab:coll:add:{coll_id}",
+        )],
+        [InlineKeyboardButton(text="← Назад", callback_data="vocab:collections")],
+    ])
 
 
 def word_card_input(word_id: int, num: int, total: int) -> InlineKeyboardMarkup:
