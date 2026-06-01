@@ -99,7 +99,7 @@ async def _tts_local(text: str) -> bytes:
         resp = await client.post(
             "/api/tts",
             json={"text": text},
-            timeout=60,
+            timeout=120,
         )
         if not resp.is_success:
             raise ValueError(f"local TTS {resp.status_code}: {resp.text}")
