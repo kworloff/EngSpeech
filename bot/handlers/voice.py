@@ -90,8 +90,8 @@ async def handle_voice(message: Message, user: User, session: AsyncSession) -> N
         ogg_out = await tts(english_only(clean_reply))
         if ogg_out:
             await message.answer_voice(BufferedInputFile(ogg_out, filename="reply.ogg"))
-    except Exception:
-        pass
+    except Exception as e:
+        logger.error(f"TTS error: {e}")
 
     # Full text response
     try:

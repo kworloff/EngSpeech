@@ -94,6 +94,7 @@ async def tts(text: str) -> bytes:
     Returns OGG OPUS bytes for Telegram send_voice.
     """
     audio_chunks: list[str] = []
+    raw_lines: list[str] = []
 
     async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
         async with client.stream(
@@ -110,6 +111,7 @@ async def tts(text: str) -> bytes:
             timeout=60,
         ) as resp:
             async for line in resp.aiter_lines():
+                raw_lines.append(line)
                 if not line.startswith("data: "):
                     continue
                 payload = line[6:]
@@ -127,6 +129,9 @@ async def tts(text: str) -> bytes:
                         audio_chunks.append(audio_data)
                 except Exception:
                     continue
+
+    if not audio_chunks:
+        raise ValueError(f"TTS: no audio data. Response lines: {raw_lines[:5]}")
 
     mp3_bytes = base64.b64decode("".join(audio_chunks))
     return _mp3_to_ogg(mp3_bytes) if mp3_bytes else b""
