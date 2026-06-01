@@ -37,6 +37,10 @@ def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False)
             text="📋 Скопировать",
             switch_inline_query_current_chat=ref_link,
         )],
+        [InlineKeyboardButton(
+            text="🪙 Купить токены",
+            callback_data="tokens:menu",
+        )],
     ]
     if is_admin or is_premium:
         rows.append([InlineKeyboardButton(
@@ -124,7 +128,8 @@ async def _profile_text(user: User, session: AsyncSession) -> tuple[str, str]:
         f"📊 <b>Прогресс</b>\n"
         f"Уровень: <b>{user.level}</b>\n"
         f"XP: <b>{user.xp}</b>   ·   Стрик: <b>{user.streak} дн.</b>\n"
-        f"Слов в словаре: <b>{word_count}</b>\n\n"
+        f"Слов в словаре: <b>{word_count}</b>\n"
+        f"🪙 Токены: <b>{user.tokens}</b>\n\n"
 
         f"🎁 <b>Реферальная программа</b>\n"
         f"Приглашено: <b>{invited_total}</b>   ·   Активных: <b>{invited_active}</b>\n"

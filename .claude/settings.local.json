@@ -16,7 +16,9 @@
       "Bash(sshpass *)",
       "Bash(kill %1)",
       "Bash(git push *)",
-      "Bash(python *)"
+      "Bash(python *)",
+      "Bash(bash /Users/kworloff/Desktop/Work/EngSpeech/deploy.sh)",
+      "Bash(curl -s \"https://openrouter.ai/api/v1/models\")"
     ]
   }
 }

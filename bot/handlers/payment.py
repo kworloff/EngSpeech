@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from db.models import SubscriptionPlan, User
 from db.session import async_session_maker
 from services.crypto_service import create_invoice, get_invoice
+from services.token_service import TOKEN_PACKS, add_tokens
 
 router = Router()
 
@@ -43,12 +44,30 @@ PLAN_CONFIG = {
 
 CRYPTO_PRICES = {"basic": "299", "pro": "499", "premium": "999"}
 
+CRYPTO_TOKEN_PRICES = {k: v["rub"] for k, v in TOKEN_PACKS.items()}
+
 
 def _stars_plans_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="⭐ Basic — 150 ★", callback_data="sub:basic")],
         [InlineKeyboardButton(text="🚀 Pro — 250 ★", callback_data="sub:pro", style="primary")],
         [InlineKeyboardButton(text="💎 Premium — 500 ★", callback_data="sub:premium", style="success")],
+    ])
+
+
+def _stars_tokens_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🪙 250 токенов — 25 ★", callback_data="tok:stars:tokens_sm")],
+        [InlineKeyboardButton(text="🪙 500 токенов — 50 ★", callback_data="tok:stars:tokens_md", style="primary")],
+        [InlineKeyboardButton(text="🪙 1000 токенов — 100 ★", callback_data="tok:stars:tokens_lg", style="success")],
+    ])
+
+
+def _crypto_tokens_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🪙 250 токенов — 49 ₽", callback_data="tok:crypto:tokens_sm")],
+        [InlineKeyboardButton(text="🪙 500 токенов — 99 ₽", callback_data="tok:crypto:tokens_md", style="primary")],
+        [InlineKeyboardButton(text="🪙 1000 токенов — 199 ₽", callback_data="tok:crypto:tokens_lg", style="success")],
     ])
 
 
@@ -129,7 +148,27 @@ async def pre_checkout(query: PreCheckoutQuery) -> None:
 @router.message(F.successful_payment)
 async def successful_payment(message: Message, user: User, session: AsyncSession) -> None:
     payload = message.successful_payment.invoice_payload
-    plan_key, days_str = payload.split(":")
+    parts = payload.split(":")
+
+    # Токены: payload = "tokens:tokens_md"
+    if parts[0] == "tokens":
+        pack_key = parts[1]
+        pack = TOKEN_PACKS.get(pack_key)
+        if not pack:
+            return
+        await add_tokens(session, user, pack["tokens"], f"purchase:{pack_key}")
+        await session.commit()
+        await message.answer(
+            f"✅ <b>Токены зачислены!</b>\n\n"
+            f"Добавлено: <b>{pack['tokens']} токенов</b>\n"
+            f"Баланс: <b>{user.tokens} токенов</b>\n\n"
+            "1 текстовый обмен = 1 токен\n"
+            "1 голосовой обмен = 6 токенов",
+        )
+        return
+
+    # Подписка: payload = "basic:30"
+    plan_key, days_str = parts[0], parts[1]
     cfg = PLAN_CONFIG.get(plan_key)
     if not cfg:
         return
@@ -200,6 +239,149 @@ async def cb_crypto_buy(call: CallbackQuery, user: User) -> None:
     )
 
 
+# ── Токены: меню ───────────────────────────────────────────────────────────────
+
+@router.callback_query(F.data == "tokens:menu")
+async def cb_tokens_menu(call: CallbackQuery, user: User) -> None:
+    await call.answer()
+    await call.message.answer(
+        f"🪙 <b>Покупка токенов</b>\n\n"
+        f"Твой баланс: <b>{user.tokens} токенов</b>\n\n"
+        "Токены — дополнительные обмены сверх дневного лимита:\n"
+        "• 1 текстовый обмен = 1 токен\n"
+        "• 1 голосовой обмен = 6 токенов\n\n"
+        "Токены не сгорают и переносятся на следующий день.\n\n"
+        "💳 <b>Выбери способ оплаты:</b>",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="⭐ Telegram Stars", callback_data="tokens:stars_menu", style="primary")],
+            [InlineKeyboardButton(text="💳 Криптовалюта", callback_data="tokens:crypto_menu")],
+        ]),
+    )
+
+
+@router.callback_query(F.data == "tokens:stars_menu")
+async def cb_tokens_stars_menu(call: CallbackQuery) -> None:
+    await call.answer()
+    await call.message.answer(
+        "⭐ <b>Покупка токенов за Stars</b>\n\n"
+        "250 токенов — 25 ★\n"
+        "500 токенов — 50 ★\n"
+        "1000 токенов — 100 ★",
+        reply_markup=_stars_tokens_kb(),
+    )
+
+
+@router.callback_query(F.data == "tokens:crypto_menu")
+async def cb_tokens_crypto_menu(call: CallbackQuery) -> None:
+    await call.answer()
+    await call.message.answer(
+        "💳 <b>Покупка токенов криптовалютой</b>\n\n"
+        "250 токенов — 49 ₽\n"
+        "500 токенов — 99 ₽\n"
+        "1000 токенов — 199 ₽",
+        reply_markup=_crypto_tokens_kb(),
+    )
+
+
+@router.callback_query(F.data.startswith("tok:stars:"))
+async def cb_buy_tokens_stars(call: CallbackQuery) -> None:
+    pack_key = call.data.split(":")[2]
+    pack = TOKEN_PACKS.get(pack_key)
+    if not pack:
+        await call.answer("Неизвестный пак.", show_alert=True)
+        return
+    await call.answer()
+    await call.message.answer_invoice(
+        title=pack["label"],
+        description=pack["description"],
+        payload=f"tokens:{pack_key}",
+        currency="XTR",
+        prices=[LabeledPrice(label=pack["label"], amount=pack["stars"])],
+    )
+
+
+@router.callback_query(F.data.startswith("tok:crypto:"))
+async def cb_buy_tokens_crypto(call: CallbackQuery, user: User) -> None:
+    pack_key = call.data.split(":")[2]
+    pack = TOKEN_PACKS.get(pack_key)
+    if not pack:
+        await call.answer("Неизвестный пак.", show_alert=True)
+        return
+    await call.answer()
+    await call.message.bot.send_chat_action(call.message.chat.id, "typing")
+
+    try:
+        invoice = await create_invoice(f"tok_{pack_key}", user.id, amount=pack["rub"])
+    except Exception as e:
+        await call.message.answer(f"❌ Ошибка при создании инвойса:\n<code>{e}</code>")
+        return
+
+    invoice_id = invoice["invoice_id"]
+    pay_url = invoice.get("bot_invoice_url") or invoice.get("pay_url") or invoice.get("url", "")
+
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="💳 Оплатить", url=pay_url)],
+        [InlineKeyboardButton(
+            text="✅ Я оплатил",
+            callback_data=f"tok:check:{invoice_id}:{pack_key}",
+            style="success",
+        )],
+    ])
+    await call.message.answer(
+        f"💳 <b>Инвойс создан</b>\n\n"
+        f"{pack['label']}\n"
+        f"Сумма: <b>{pack['rub']} ₽</b> (эквивалент в крипте)\n"
+        f"Инвойс действует <b>1 час</b>",
+        reply_markup=kb,
+    )
+
+
+@router.callback_query(F.data.startswith("tok:check:"))
+async def cb_check_tokens_crypto(call: CallbackQuery, user: User, session: AsyncSession) -> None:
+    parts = call.data.split(":")
+    invoice_id = int(parts[2])
+    pack_key = parts[3]
+    pack = TOKEN_PACKS.get(pack_key)
+    if not pack:
+        await call.answer("Ошибка пака.", show_alert=True)
+        return
+
+    await call.answer("Проверяю оплату...")
+
+    try:
+        invoice = await get_invoice(invoice_id)
+    except Exception:
+        await call.answer("Не удалось проверить. Попробуй через минуту.", show_alert=True)
+        return
+
+    status = invoice.get("status")
+
+    if status == "paid":
+        payload = invoice.get("payload", "")
+        parts_p = payload.split(":")
+        if len(parts_p) >= 2 and int(parts_p[-1]) != user.id:
+            await call.answer("Этот инвойс не твой.", show_alert=True)
+            return
+
+        await add_tokens(session, user, pack["tokens"], f"purchase:{pack_key}")
+        await session.commit()
+
+        try:
+            await call.message.edit_reply_markup(reply_markup=None)
+        except Exception:
+            pass
+
+        await call.message.answer(
+            f"✅ <b>Оплата подтверждена!</b>\n\n"
+            f"Добавлено: <b>{pack['tokens']} токенов</b>\n"
+            f"Баланс: <b>{user.tokens} токенов</b>",
+        )
+    elif status == "expired":
+        await call.answer("Инвойс истёк. Создай новый.", show_alert=True)
+    else:
+        await call.answer("Оплата ещё не прошла. Попробуй через минуту.", show_alert=True)
+
+
 @router.callback_query(F.data.startswith("crypto:check:"))
 async def cb_crypto_check(call: CallbackQuery, user: User, session: AsyncSession) -> None:
     parts = call.data.split(":")
@@ -221,10 +403,10 @@ async def cb_crypto_check(call: CallbackQuery, user: User, session: AsyncSession
     status = invoice.get("status")
 
     if status == "paid":
-        # Проверяем что инвойс для этого пользователя
         payload = invoice.get("payload", "")
         parts_p = payload.split(":")
-        if len(parts_p) >= 3 and int(parts_p[2]) != user.id:
+        # payload = "plan_key:user_id"
+        if len(parts_p) >= 2 and int(parts_p[-1]) != user.id:
             await call.answer("Этот инвойс не твой.", show_alert=True)
             return
 

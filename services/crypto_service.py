@@ -17,7 +17,9 @@ PLAN_LABELS = {
 }
 
 
-async def create_invoice(plan_key: str, user_id: int) -> dict:
+async def create_invoice(plan_key: str, user_id: int, amount: str | None = None, description: str | None = None) -> dict:
+    rub_amount = amount or PLAN_PRICES.get(plan_key, "99")
+    label = description or f"EngSpeech {PLAN_LABELS.get(plan_key, plan_key)} — 30 дней"
     async with AsyncClient() as client:
         response = await client.post(
             f"{BASE_URL}/createInvoice",
@@ -26,9 +28,9 @@ async def create_invoice(plan_key: str, user_id: int) -> dict:
                 "currency_type": "fiat",
                 "fiat": "RUB",
                 "accepted_assets": "USDT,TON,BTC,ETH",
-                "amount": PLAN_PRICES[plan_key],
-                "description": f"EngSpeech {PLAN_LABELS[plan_key]} — 30 дней",
-                "payload": f"{plan_key}:30:{user_id}",
+                "amount": rub_amount,
+                "description": label,
+                "payload": f"{plan_key}:{user_id}",
                 "expires_in": 3600,
             },
             timeout=10,
