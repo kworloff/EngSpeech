@@ -1,5 +1,4 @@
 import base64
-import json
 import os
 import re
 import subprocess
@@ -93,78 +92,31 @@ async def transcribe(ogg_bytes: bytes) -> tuple[str, list[str]]:
     return clean, unclear
 
 
-async def _tts_local(text: str) -> bytes:
-    """TTS via local Chatterbox server. Returns OGG bytes."""
-    async with AsyncClient(base_url=settings.TTS_SERVER_URL) as client:
-        resp = await client.post(
-            "/api/tts",
-            json={"text": text},
-            timeout=120,
-        )
-        if not resp.is_success:
-            raise ValueError(f"local TTS {resp.status_code}: {resp.text}")
-        return resp.content
+def _mp3_to_ogg(mp3_data: bytes) -> bytes:
+    """Convert MP3 → OGG OPUS via ffmpeg pipe."""
+    proc = subprocess.run(
+        ["ffmpeg", "-y", "-i", "pipe:0", "-c:a", "libopus", "-b:a", "48k", "-f", "ogg", "pipe:1"],
+        input=mp3_data,
+        capture_output=True,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"ffmpeg mp3→ogg failed: {proc.stderr.decode()[:200]}")
+    return proc.stdout
 
 
-async def _tts_openrouter(text: str) -> bytes:
-    """TTS via OpenRouter streaming audio. Returns OGG OPUS bytes."""
-    audio_chunks: list[str] = []
-
-    async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
-        async with client.stream(
-            "POST",
-            "/chat/completions",
-            headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
-            json={
-                "model": settings.OPENROUTER_MODEL_TTS,
-                "messages": [
-                    {
-                        "role": "system",
-                        "content": "You are a text-to-speech system. Read the user's text aloud exactly as written, word for word. Do not add, remove, or change anything.",
-                    },
-                    {"role": "user", "content": text[:4096]},
-                ],
-                "modalities": ["text", "audio"],
-                "audio": {"voice": "nova", "format": "pcm16"},
-                "stream": True,
-            },
-            timeout=60,
-        ) as resp:
-            async for line in resp.aiter_lines():
-                if not line.startswith("data: "):
-                    continue
-                payload = line[6:]
-                if payload == "[DONE]":
-                    break
-                try:
-                    chunk = json.loads(payload)
-                    audio_data = (
-                        chunk.get("choices", [{}])[0]
-                        .get("delta", {})
-                        .get("audio", {})
-                        .get("data")
-                    )
-                    if audio_data:
-                        audio_chunks.append(audio_data)
-                except Exception:
-                    continue
-
-    if not audio_chunks:
-        raise ValueError("TTS returned no audio data")
-
-    pcm_bytes = base64.b64decode("".join(audio_chunks))
-    return _pcm_to_ogg(pcm_bytes) if pcm_bytes else b""
-
-
-async def tts(text: str) -> bytes:
+async def tts(text: str, voice: str = "en-US-GuyNeural") -> bytes:
     """
-    TTS: tries local Chatterbox server first (if TTS_SERVER_URL set),
-    falls back to OpenRouter.
-    Returns OGG bytes for Telegram send_voice.
+    TTS via edge-tts (Microsoft Edge, free). Returns OGG OPUS bytes.
     """
-    if settings.TTS_SERVER_URL:
-        return await _tts_local(text)
-    return await _tts_openrouter(text)
+    import edge_tts
+    communicate = edge_tts.Communicate(text, voice)
+    mp3_chunks: list[bytes] = []
+    async for chunk in communicate.stream():
+        if chunk["type"] == "audio":
+            mp3_chunks.append(chunk["data"])
+    if not mp3_chunks:
+        raise ValueError("edge-tts returned no audio")
+    return _mp3_to_ogg(b"".join(mp3_chunks))
 
 
 def english_only(text: str) -> str:
