@@ -107,7 +107,13 @@ async def tts(text: str) -> bytes:
             headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
             json={
                 "model": settings.OPENROUTER_MODEL_TTS,
-                "messages": [{"role": "user", "content": text[:4096]}],
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": "You are a text-to-speech system. Read the user's text aloud exactly as written, word for word. Do not add, remove, or change anything.",
+                    },
+                    {"role": "user", "content": text[:4096]},
+                ],
                 "modalities": ["text", "audio"],
                 "audio": {"voice": "nova", "format": "pcm16"},
                 "stream": True,
