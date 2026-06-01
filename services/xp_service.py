@@ -30,7 +30,7 @@ XP_REWARDS = {
     "test_complete": 50,
     "assess_session": 15,
     "lesson_exercise_correct": 5,
-    "lesson_complete": 25,
+    "lesson_complete": 5,
     "lesson_mastered": 50,  # ≥80% — тема убирается из weak_topics
     "daily_word": 3,
     "daily_phrase": 2,

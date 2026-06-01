@@ -1,6 +1,6 @@
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton
 
-MENU_BUTTONS = {"💬 Чат", "📚 Словарь", "📊 Прогресс", "💎 Тарифы", "📸 Карточка прогресса", "👤 Профиль", "🎯 Уроки", "📅 Задания"}
+MENU_BUTTONS = {"💬 Чат", "📚 Словарь", "📊 Прогресс", "💎 Тарифы", "📸 Карточка прогресса", "👤 Профиль", "🎯 Уроки", "📅 Задания", "🎭 Сценарии"}
 
 
 def main_menu() -> ReplyKeyboardMarkup:
@@ -9,7 +9,7 @@ def main_menu() -> ReplyKeyboardMarkup:
             [KeyboardButton(text="💬 Чат"), KeyboardButton(text="🎯 Уроки")],
             [KeyboardButton(text="📚 Словарь"), KeyboardButton(text="📅 Задания")],
             [KeyboardButton(text="📊 Прогресс"), KeyboardButton(text="💎 Тарифы")],
-            [KeyboardButton(text="👤 Профиль")],
+            [KeyboardButton(text="👤 Профиль"), KeyboardButton(text="🎭 Сценарии")],
         ],
         resize_keyboard=True,
         input_field_placeholder="Напиши что-нибудь по-английски...",
@@ -54,6 +54,9 @@ def chat_actions() -> InlineKeyboardMarkup:
         [
             InlineKeyboardButton(text="📊 Оценить сессию", callback_data="chat:assess"),
             InlineKeyboardButton(text="🆕 Новый диалог", callback_data="chat:newchat", style="danger"),
+        ],
+        [
+            InlineKeyboardButton(text="🧹 Очистить чат", callback_data="chat:clear", style="danger"),
         ],
     ])
 

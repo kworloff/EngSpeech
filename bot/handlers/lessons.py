@@ -80,7 +80,8 @@ async def menu_lessons(message: Message, user: User) -> None:
     text = (
         "🎯 <b>Уроки по твоим слабым местам</b>\n\n"
         "Выбери тему — короткое объяснение и 5 заданий с проверкой.\n"
-        "За каждое верное упражнение +5 XP, за прохождение +25 XP.\n"
+        "За каждое верное упражнение +5 XP, за прохождение +5 XP.\n"
+        "Освоение темы (≥80%) — бонус +50 XP.\n"
         "Закроешь тему на ≥80% — она уйдёт из списка слабых.\n\n"
         "<b>Твои темы:</b>"
     )
@@ -226,7 +227,7 @@ async def _finish_lesson(target, state: FSMContext, user: User, session: AsyncSe
         f"🎓 <b>Урок завершён</b>\n\n"
         f"Тема: <b>{topic}</b>\n"
         f"Результат: <b>{correct} / {total}</b> · {percent}%\n"
-        f"+25 XP за прохождение"
+        f"+5 XP за прохождение"
         + bonus_text,
         reply_markup=_finish_kb(topic),
     )

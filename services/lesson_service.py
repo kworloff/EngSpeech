@@ -37,18 +37,29 @@ Return ONLY valid JSON, no markdown, no other text:
 Exercises must be at level {level} difficulty and laser-focused on the topic. Hints in Russian, brief."""
 
 
-CHECK_LESSON_ANSWER_PROMPT = """You are checking a student's answer to an English exercise.
+CHECK_LESSON_ANSWER_PROMPT = """You are checking a student's answer to an English grammar exercise. The student is being graded on grammar completeness, not just on the topic-specific part.
 
 Reply with valid JSON only, no other text:
-{{"correct": true/false, "feedback": "short Russian feedback, 1 sentence"}}
+{"correct": true/false, "feedback": "short Russian feedback, 1 sentence"}
 
-Be LENIENT:
-- Accept minor typos, capitalization, punctuation
-- Accept contractions (don't = do not)
-- Accept different valid grammar forms
-- Accept missing/extra articles if meaning is preserved
+Mark "correct": true ONLY if the answer is a GRAMMATICALLY COMPLETE and natural English sentence/phrase that conveys the intended meaning. Minor typos and punctuation can be ignored — but the core structure must be right.
 
-REJECT only if the answer has WRONG grammar/meaning for the target topic."""
+Mark "correct": false in ALL these cases:
+- Missing verb (especially forms of "to be": is/are/was/were/am)
+- Missing required article (a/an/the) when the structure demands it
+- Wrong word order
+- Missing subject when required
+- Telegraphic / broken English (e.g. "book stay on table" instead of "the book is on the table")
+- Word-by-word literal translation that breaks English grammar
+- Wrong tense for the context
+
+For "correct": false the feedback MUST briefly state what's missing or wrong (e.g. "Пропущен артикль 'the' и глагол 'is'", "Нет подлежащего", "Неправильный порядок слов").
+For "correct": true the feedback is optional, max 1 short phrase confirming correctness.
+
+Examples:
+- Expected "The book is on the table", got "book stay on table" → {"correct": false, "feedback": "Пропущены 'the' и 'is', неверный глагол."}
+- Expected "I have lived here for 5 years", got "I've lived here 5 years" → {"correct": true, "feedback": ""}
+- Expected "She doesn't speak French", got "She no speak French" → {"correct": false, "feedback": "Нужен вспомогательный глагол 'doesn't'."}"""
 
 
 async def generate_lesson(topic: str, level: str) -> dict | None:

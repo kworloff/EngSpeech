@@ -10,7 +10,13 @@
       "Bash(git init *)",
       "Bash(git add *)",
       "Bash(git rm *)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(scp *)",
+      "Bash(brew install *)",
+      "Bash(sshpass *)",
+      "Bash(kill %1)",
+      "Bash(git push *)",
+      "Bash(python *)"
     ]
   }
 }
