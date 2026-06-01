@@ -11,7 +11,7 @@ class Settings(BaseSettings):
 
     OPENROUTER_API_KEY: str
     OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
-    OPENROUTER_MODEL_FREE: str = "xiaomi/mimo-v2.5"
+    OPENROUTER_MODEL_FREE: str = "google/gemma-3-12b-it"
     OPENROUTER_MODEL_PRO: str = "openai/gpt-5.4-nano"
 
     FREE_TEXT_LIMIT: int = 5
