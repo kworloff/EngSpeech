@@ -1,0 +1,17 @@
+[Unit]
+Description=Chatterbox TTS Server
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/tts-server
+ExecStart=/root/tts-server/venv/bin/uvicorn server:app --host 127.0.0.1 --port 8001
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+Environment=VOICE_SAMPLE=/root/tts-server/voice_sample.wav
+
+[Install]
+WantedBy=multi-user.target

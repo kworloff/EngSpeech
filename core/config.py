@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     FREE_TEXT_LIMIT: int = 5
     FREE_VOICE_LIMIT: int = 5
 
+    TTS_SERVER_URL: str = ""  # local Chatterbox TTS, e.g. http://localhost:8001
+
     CRYPTO_BOT_TOKEN: str = ""
 
     BILLING_ALERT_THRESHOLD: float = 5.0  # USD, alert when balance drops below this

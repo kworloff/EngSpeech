@@ -9,8 +9,8 @@
 | DB | PostgreSQL 16 |
 | Cache | Redis 7 |
 | AI Chat | OpenRouter → GPT-5.4-nano (платные) / Kimi K2.6 free (бесплатные) |
-| STT | Whisper (позже) |
-| TTS | OpenAI TTS (позже) |
+| STT | openai/gpt-audio-mini via OpenRouter |
+| TTS | Chatterbox TTS (локальный сервер на VPS, CPU) |
 | Payments | Telegram Stars, CryptoBot, позже СБП |
 | Hosting | VPS 144.31.165.104 · Ubuntu 22.04 · 7.8GB RAM · 79GB |
 
@@ -76,9 +76,12 @@
 - [x] Конвертация OGG → WAV (ffmpeg) для STT
 - [x] STT через OpenRouter (openai/gpt-audio-mini, input_audio wav) → текст
 - [x] Отправить текст в GPT → получить ответ (общий контекст с текстовым чатом)
-- [x] TTS через OpenRouter streaming (pcm16 → ffmpeg → OGG OPUS) → голосовой ответ
+- [x] TTS: Chatterbox TTS локальный сервер на VPS (/root/tts-server, port 8001, systemd)
+  - FastAPI сервер с POST /api/tts, POST /api/voice-sample (клонирование голоса)
+  - Фолбэк на OpenRouter если TTS_SERVER_URL не задан
 - [x] Режим голосовой сессии с сохранением контекста (context_store, общий с текстом)
 - [x] Подсказки произношения: модель помечает нечёткие слова [?word?]
+- [ ] Загрузить аудиосэмпл для клонирования голоса (POST /api/voice-sample)
 - [ ] Оценка произношения по confidence (требует Whisper verbose_json — см. этап 7)
 
 ### 1.5 Личный словарь (умный)

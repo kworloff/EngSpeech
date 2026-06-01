@@ -93,11 +93,21 @@ async def transcribe(ogg_bytes: bytes) -> tuple[str, list[str]]:
     return clean, unclear
 
 
-async def tts(text: str) -> bytes:
-    """
-    TTS via OpenRouter streaming audio output.
-    Returns OGG OPUS bytes for Telegram send_voice.
-    """
+async def _tts_local(text: str) -> bytes:
+    """TTS via local Chatterbox server. Returns OGG bytes."""
+    async with AsyncClient(base_url=settings.TTS_SERVER_URL) as client:
+        resp = await client.post(
+            "/api/tts",
+            json={"text": text},
+            timeout=120,
+        )
+        if not resp.is_success:
+            raise ValueError(f"local TTS {resp.status_code}: {resp.text}")
+        return resp.content
+
+
+async def _tts_openrouter(text: str) -> bytes:
+    """TTS via OpenRouter streaming audio. Returns OGG OPUS bytes."""
     audio_chunks: list[str] = []
 
     async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
@@ -144,6 +154,17 @@ async def tts(text: str) -> bytes:
 
     pcm_bytes = base64.b64decode("".join(audio_chunks))
     return _pcm_to_ogg(pcm_bytes) if pcm_bytes else b""
+
+
+async def tts(text: str) -> bytes:
+    """
+    TTS: tries local Chatterbox server first (if TTS_SERVER_URL set),
+    falls back to OpenRouter.
+    Returns OGG bytes for Telegram send_voice.
+    """
+    if settings.TTS_SERVER_URL:
+        return await _tts_local(text)
+    return await _tts_openrouter(text)
 
 
 def english_only(text: str) -> str:
