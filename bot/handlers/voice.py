@@ -3,6 +3,7 @@ from io import BytesIO
 
 from aiogram import F, Router
 from aiogram.types import BufferedInputFile, Message
+from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.keyboards.main_kb import chat_actions
@@ -31,8 +32,9 @@ async def handle_voice(message: Message, user: User, session: AsyncSession) -> N
     # STT
     try:
         recognized_text, unclear_words = await transcribe(ogg_bytes)
-    except Exception:
-        await message.answer("❌ Не удалось распознать речь. Попробуй ещё раз.")
+    except Exception as e:
+        logger.error(f"STT error: {e}")
+        await message.answer(f"❌ Не удалось распознать речь.\n<code>{e}</code>")
         return
 
     if not recognized_text:
