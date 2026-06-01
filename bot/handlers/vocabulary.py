@@ -17,7 +17,7 @@ from bot.keyboards.vocab_kb import (
 )
 from bot.states.onboarding import Vocab
 from db.models import SubscriptionPlan, User
-from services.ai_service import check_translation, lookup_word
+from services.ai_service import check_translation, generate_collection, lookup_word
 from services.vocab_service import (
     COLLECTIONS,
     delete_word,
@@ -173,6 +173,39 @@ async def cb_vocab_collection_detail(call: CallbackQuery) -> None:
         )
     except TelegramBadRequest:
         pass
+
+
+@router.callback_query(F.data.startswith("vocab:coll:gen:"))
+async def cb_vocab_collection_generate(call: CallbackQuery, user: User, session: AsyncSession) -> None:
+    await call.answer()
+    coll_id = call.data.split(":")[3]
+    coll = COLLECTIONS.get(coll_id)
+    if not coll:
+        return
+
+    await call.message.bot.send_chat_action(call.message.chat.id, "typing")
+
+    all_words = await get_all_words(session, user.id)
+    exclude = [w.word for w in all_words]
+
+    use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
+    topic_name = coll["name"].split(" ", 1)[1] if " " in coll["name"] else coll["name"]
+    generated = await generate_collection(topic_name, level=user.level, exclude_words=exclude, use_pro=use_pro)
+
+    if not generated:
+        await call.message.answer("Не удалось сгенерировать слова. Попробуй ещё раз.")
+        return
+
+    saved = await save_words(session, user.id, generated)
+
+    lines = [f"🤖 <b>Новые слова по теме {coll['name']}</b>\n"]
+    for w in generated:
+        trans = f" [{w.get('transcription', '')}]" if w.get("transcription") else ""
+        lines.append(f"• <b>{w['word']}</b>{trans} — {w.get('translation', '')}")
+
+    lines.append(f"\n✅ Добавлено в словарь: <b>{saved}</b> новых слов")
+
+    await call.message.answer("\n".join(lines), reply_markup=collection_detail_kb(coll_id))
 
 
 @router.callback_query(F.data.startswith("vocab:coll:add:"))

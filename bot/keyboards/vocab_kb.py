@@ -42,6 +42,10 @@ def collection_detail_kb(coll_id: str) -> InlineKeyboardMarkup:
             text="✅ Добавить все слова в словарь",
             callback_data=f"vocab:coll:add:{coll_id}",
         )],
+        [InlineKeyboardButton(
+            text="🤖 Ещё 10 слов по теме (AI)",
+            callback_data=f"vocab:coll:gen:{coll_id}",
+        )],
         [InlineKeyboardButton(text="← Назад", callback_data="vocab:collections")],
     ])
 

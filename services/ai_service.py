@@ -158,6 +158,42 @@ For "correct: true", feedback should briefly confirm (e.g. "Точно", "Вер
 For "correct: false", feedback should hint at the correct meaning."""
 
 
+GENERATE_COLLECTION_PROMPT = """Generate exactly 10 useful English vocabulary items for a language learner at level {level} on the topic: "{topic}".
+
+Return ONLY a valid JSON array, no markdown, no extra text:
+[
+  {{"word": "word or phrase", "translation": "перевод на русский", "transcription": "IPA", "example": "short natural example sentence"}},
+  ...
+]
+
+Rules:
+- Words must be practical and commonly used in real "{topic}" contexts
+- Match vocabulary difficulty to level {level}
+- Do NOT include any of these already-known words: {exclude}
+- Each word must be distinct and useful (no basic words like "a", "the", "is")
+- Keep examples short and natural (max 10 words)"""
+
+
+async def generate_collection(topic: str, level: str, exclude_words: list[str], use_pro: bool = False) -> list[dict]:
+    """Generate 10 fresh vocabulary items for a topic, excluding already-known words."""
+    model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
+    exclude_str = ", ".join(exclude_words[:60]) if exclude_words else "none"
+    system = GENERATE_COLLECTION_PROMPT.format(topic=topic, level=level, exclude=exclude_str)
+    try:
+        raw = (await _post_completion(
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": "Generate."}],
+            model=model,
+            timeout=25,
+        )).strip()
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
+                raw = raw[4:]
+        return json.loads(raw)
+    except Exception:
+        return []
+
+
 LOOKUP_WORD_PROMPT = """Look up this English word or phrase for a language learner at level {level}.
 
 Return ONLY valid JSON, no markdown, no extra text:
