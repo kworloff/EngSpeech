@@ -9,6 +9,7 @@ import logging
 import os
 
 from aiogram import Bot, Dispatcher, F
+from aiogram.client.default import DefaultBotProperties
 from aiogram.filters import CommandStart
 from aiogram.types import Message
 
@@ -73,7 +74,7 @@ async def user_message(message: Message, bot: Bot) -> None:
 
 async def main() -> None:
     logging.basicConfig(level=logging.INFO)
-    bot = Bot(token=SUPPORT_BOT_TOKEN, parse_mode="HTML")
+    bot = Bot(token=SUPPORT_BOT_TOKEN, default=DefaultBotProperties(parse_mode="HTML"))
     await dp.start_polling(bot)
 
 
