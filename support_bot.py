@@ -56,9 +56,14 @@ async def admin_reply(message: Message, bot: Bot) -> None:
 
     try:
         await bot.send_message(original_id, f"💬 <b>Поддержка:</b>\n\n{message.text or message.caption or ''}")
-        await message.react([{"type": "emoji", "emoji": "✅"}])
     except Exception:
         await message.answer("⚠️ Не удалось доставить ответ пользователю.")
+        return
+
+    try:
+        await message.react([{"type": "emoji", "emoji": "✅"}])
+    except Exception:
+        pass
 
 
 @dp.message(F.chat.type == "private")
