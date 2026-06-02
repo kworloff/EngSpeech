@@ -5,8 +5,10 @@
 """
 
 import asyncio
+import json
 import logging
 import os
+from pathlib import Path
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
@@ -16,10 +18,26 @@ from aiogram.types import Message
 SUPPORT_BOT_TOKEN = os.getenv("SUPPORT_BOT_TOKEN", "")
 ADMIN_ID = 2004663709
 
-# message_id пересланного сообщения -> user_id отправителя
-forwarded: dict[int, int] = {}
+MAPPING_FILE = Path(__file__).parent / "support_mapping.json"
 
 dp = Dispatcher()
+
+
+def load_mapping() -> dict[int, int]:
+    if MAPPING_FILE.exists():
+        try:
+            data = json.loads(MAPPING_FILE.read_text())
+            return {int(k): int(v) for k, v in data.items()}
+        except Exception:
+            pass
+    return {}
+
+
+def save_mapping(mapping: dict[int, int]) -> None:
+    MAPPING_FILE.write_text(json.dumps(mapping))
+
+
+forwarded: dict[int, int] = load_mapping()
 
 
 @dp.message(CommandStart())
@@ -66,6 +84,7 @@ async def user_message(message: Message, bot: Bot) -> None:
             return
 
         forwarded[sent.message_id] = user.id
+        save_mapping(forwarded)
         await message.answer("✅ Сообщение передано. Мы ответим вам в ближайшее время.")
     except Exception as e:
         logging.error("Failed to forward message: %s", e)
