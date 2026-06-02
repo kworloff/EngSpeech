@@ -3,7 +3,7 @@ from aiogram.filters import CommandObject, CommandStart
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.keyboards.main_kb import level_picker, main_menu, onboarding_start, upgrade_inline
+from bot.keyboards.main_kb import info_kb, level_picker, main_menu, onboarding_start, upgrade_inline
 from db.models import CefrLevel, User
 from services.funnel_service import log_event
 from services.xp_service import get_progress, initial_xp_for_level, progress_bar
@@ -154,6 +154,15 @@ async def menu_chat(message: Message, user: User) -> None:
     )
 
 
+
+
+@router.message(F.text == "ℹ️ Помощь")
+async def menu_info(message: Message) -> None:
+    await message.answer(
+        "ℹ️ <b>Информация</b>\n\n"
+        "Здесь вы найдёте документы и поддержку.",
+        reply_markup=info_kb(),
+    )
 
 
 @router.message(F.text == "💎 Тарифы")

@@ -1,6 +1,6 @@
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton
 
-MENU_BUTTONS = {"💬 Чат", "📚 Словарь", "💎 Тарифы", "👤 Профиль", "🎯 Уроки", "📅 Задания", "🎭 Сценарии"}
+MENU_BUTTONS = {"💬 Чат", "📚 Словарь", "💎 Тарифы", "👤 Профиль", "🎯 Уроки", "📅 Задания", "🎭 Сценарии", "ℹ️ Помощь"}
 
 
 def main_menu() -> ReplyKeyboardMarkup:
@@ -10,10 +10,19 @@ def main_menu() -> ReplyKeyboardMarkup:
             [KeyboardButton(text="🎯 Уроки"), KeyboardButton(text="🎭 Сценарии")],
             [KeyboardButton(text="📚 Словарь"), KeyboardButton(text="📅 Задания")],
             [KeyboardButton(text="👤 Профиль"), KeyboardButton(text="💎 Тарифы")],
+            [KeyboardButton(text="ℹ️ Помощь")],
         ],
         resize_keyboard=True,
         input_field_placeholder="Напиши что-нибудь по-английски...",
     )
+
+
+def info_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📄 Политика конфиденциальности", url="https://telegra.ph/Politika-konfidencialnosti-04-01-26")],
+        [InlineKeyboardButton(text="📋 Пользовательское соглашение", url="https://telegra.ph/Polzovatelskoe-soglashenie-04-01-19")],
+        [InlineKeyboardButton(text="🆘 Написать в поддержку", url="https://t.me/EngSpeech_support_bot")],
+    ])
 
 
 def onboarding_start() -> InlineKeyboardMarkup:
