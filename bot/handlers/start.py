@@ -66,14 +66,18 @@ async def cmd_start(
 
     if user.level == CefrLevel.UNKNOWN:
         await message.answer(
-            "👋 <b>Добро пожаловать в EngSpeech</b>\n"
+            "👋 <b>Добро пожаловать в EngSpeech</b> 🇬🇧\n"
             "\n"
-            "Твой личный AI-репетитор английского языка.\n\n"
+            "Твой AI-репетитор английского языка.\n\n"
             "🗣  Разговорная практика с живым диалогом\n"
             "✍️  Исправление ошибок в реальном времени\n"
             "📚  Умный словарь с интервальным повторением\n"
-            "📈  Отслеживание прогресса по уровням CEFR\n\n"
-            "\n"
+            "📈  Уровни A1 → C2\n\n"
+            "Поддержка: @EngSpeech_support_bot\n\n"
+            "Используя бота, вы соглашаетесь с "
+            "<a href=\"https://telegra.ph/Polzovatelskoe-soglashenie-04-01-19\">Пользовательским соглашением</a>"
+            " и "
+            "<a href=\"https://telegra.ph/Politika-konfidencialnosti-04-01-26\">Политикой конфиденциальности</a>.\n\n"
             "Для начала определим твой уровень:",
             reply_markup=onboarding_start(),
         )
