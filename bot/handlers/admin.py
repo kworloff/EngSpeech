@@ -20,7 +20,7 @@ from core.config import settings
 from bot.filters.admin import IsAdmin
 from db.models import FunnelEvent, Promocode, SubscriptionPlan, User
 from db.session import async_session_maker
-from services.ai_service import get_openrouter_balance
+from services.ai_service import get_openai_balance, get_openrouter_balance
 from services.token_service import add_tokens
 from services.promo_service import (
     PromoError,
@@ -58,6 +58,7 @@ def main_menu() -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="🎟 Промокоды", callback_data="adm:promo_menu")],
         [InlineKeyboardButton(text="📢 Рассылка", callback_data="adm:broadcast")],
         [InlineKeyboardButton(text="💰 Баланс OpenRouter", callback_data="adm:billing")],
+        [InlineKeyboardButton(text="🤖 Баланс OpenAI", callback_data="adm:billing_openai")],
     ])
 
 
@@ -144,6 +145,26 @@ async def show_billing(call: CallbackQuery) -> None:
             f"Куплено: ${balance['credits']:.2f}\n\n"
             f"Статус: {status}"
         )
+    except Exception as e:
+        text = f"❌ Не удалось получить баланс:\n<code>{e}</code>"
+    await call.message.edit_text(text, reply_markup=back_btn())
+
+
+@router.callback_query(F.data == "adm:billing_openai")
+async def show_billing_openai(call: CallbackQuery) -> None:
+    try:
+        data = await get_openai_balance()
+        balance = data["balance"]
+        currency = data["currency"]
+        status = "✅ OK" if balance > 1.0 else "⚠️ Низкий баланс!"
+        text = (
+            f"🤖 <b>OpenAI — баланс</b>\n\n"
+            f"Остаток: <b>${balance:.2f} {currency}</b>\n\n"
+            f"Статус: {status}\n"
+            f"<i>Используется для: Whisper pronunciation (7.1)</i>"
+        )
+    except ValueError:
+        text = "⚠️ <b>OpenAI API ключ не задан</b>\n\nДобавь <code>OPENAI_API_KEY</code> в .env на сервере."
     except Exception as e:
         text = f"❌ Не удалось получить баланс:\n<code>{e}</code>"
     await call.message.edit_text(text, reply_markup=back_btn())

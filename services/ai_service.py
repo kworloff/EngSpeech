@@ -902,6 +902,27 @@ async def analyze_image(image_base64: str, mime_type: str = "image/jpeg", level:
         return f"😕 Не удалось проанализировать изображение. Попробуй ещё раз.", []
 
 
+async def get_openai_balance() -> dict:
+    """Returns {'balance': float, 'currency': str} or raises on error."""
+    if not settings.OPENAI_API_KEY:
+        raise ValueError("OPENAI_API_KEY not set")
+    async with AsyncClient(base_url="https://api.openai.com") as client:
+        response = await client.get(
+            "/v1/organization/balance",
+            headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"},
+            timeout=10,
+        )
+        response.raise_for_status()
+        data = response.json()
+        available = data.get("available", [])
+        if available:
+            amount = available[0].get("amount", 0.0)
+            currency = available[0].get("currency", "usd").upper()
+        else:
+            amount, currency = 0.0, "USD"
+        return {"balance": amount, "currency": currency}
+
+
 async def get_openrouter_balance() -> dict:
     """Returns {'credits': float, 'usage': float, 'remaining': float} or raises on error."""
     async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
