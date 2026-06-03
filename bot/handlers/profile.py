@@ -48,8 +48,8 @@ def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False,
             style="primary",
         )],
         [InlineKeyboardButton(
-            text="📋 Скопировать",
-            switch_inline_query_current_chat=ref_link,
+            text="📋 Скопировать ссылку",
+            callback_data="profile:copy_ref",
         )],
         [InlineKeyboardButton(
             text="🪙 Купить токены",
@@ -192,6 +192,17 @@ async def menu_profile(message: Message, user: User, session: AsyncSession) -> N
     await message.answer(
         text,
         reply_markup=_profile_kb(ref_link, is_admin=user.id == ADMIN_ID, is_premium=is_premium, notify_on=notify_on, has_level=has_level, is_paid=is_paid),
+        disable_web_page_preview=True,
+    )
+
+
+@router.callback_query(F.data == "profile:copy_ref")
+async def cb_copy_ref(call: CallbackQuery, user: User) -> None:
+    await call.answer()
+    ref_link = f"https://t.me/{BOT_USERNAME}?start=ref_{user.id}"
+    await call.message.answer(
+        f"🔗 Твоя реферальная ссылка:\n\n<code>{ref_link}</code>\n\n"
+        f"<i>Нажми на ссылку чтобы скопировать</i>",
         disable_web_page_preview=True,
     )
 
