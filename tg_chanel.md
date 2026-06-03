@@ -29,12 +29,12 @@
 ```
 🎤 Слово дня: **overthink**
 
-_[ˌoʊvərˈθɪŋk]_ — думать слишком долго, накручивать
+__[ˌoʊvərˈθɪŋk]__ — думать слишком долго, накручивать
 
 Это не «думать много» — это когда голова гоняет одну мысль по кругу и парализует.
 
-💬 _"Stop overthinking and just ship it."_
-💬 _"I tend to overthink every email before sending."_
+💬 __"Stop overthinking and just ship it."__
+💬 __"I tend to overthink every email before sending."__
 
 📌 Антоним в контексте: **act on instinct**
 
@@ -50,13 +50,13 @@ _[ˌoʊvərˈθɪŋk]_ — думать слишком долго, накруч�
 ```
 💀 **Ошибка №1 на любом собеседовании**
 
-❌ _"I am agree with you"_
+❌ __"I am agree with you"__
 ✅ **"I agree with you"**
 
 Почему так? **Agree** — это глагол, не прилагательное.
 "Am agree" — как сказать "am want". Логика ломается.
 
-❌ _"I am not agree"_
+❌ __"I am not agree"__
 ✅ **"I don't agree"** / **"I disagree"**
 
 Запомни: **agree, disagree, approve, suggest** — глаголы без "am/is/are" перед ними.
@@ -77,8 +77,8 @@ _[ˌoʊvərˈθɪŋk]_ — думать слишком долго, накруч�
 
 Сейчас значит: просто сделай и выпусти. Перестань перфекционить.
 
-🔥 _"It's good enough. Ship it."_
-🔥 _"We've been polishing this for 3 weeks — just ship it."_
+🔥 __"It's good enough. Ship it."__
+🔥 __"We've been polishing this for 3 weeks — just ship it."__
 🔥 **"Ship it mindset"** — культура быстрого запуска без страха
 
 Противоположность: **analysis paralysis** (когда думаешь вместо того, чтобы делать)
@@ -98,10 +98,10 @@ _[ˌoʊvərˈθɪŋk]_ — думать слишком долго, накруч�
 
 Как правильно?
 
-A) _She has went to the meeting_
-B) _She went to the meeting yesterday_
-C) _She has gone to the meeting yesterday_
-D) _She did went to the meeting_
+A) __She has went to the meeting__
+B) __She went to the meeting yesterday__
+C) __She has gone to the meeting yesterday__
+D) __She did went to the meeting__
 
 ⏰ Ответ через 2 часа
 
@@ -119,12 +119,12 @@ D) _She did went to the meeting_
 ```
 🎤 Слово дня: **procrastinate**
 
-_[prəˈkræstɪneɪt]_ — откладывать на потом, тянуть резину
+__[prəˈkræstɪneɪt]__ — откладывать на потом, тянуть резину
 
 Это не просто «опаздывать» — это сознательное откладывание несмотря на понимание последствий.
 
-💬 _"I've been procrastinating on that PR for a week."_
-💬 _"Stop procrastinating and open your English app."_
+💬 __"I've been procrastinating on that PR for a week."__
+💬 __"Stop procrastinating and open your English app."__
 
 📌 Существительное: **procrastination**
 📌 Тот, кто откладывает: **procrastinator**
@@ -141,7 +141,7 @@ _[prəˈkræstɪneɪt]_ — откладывать на потом, тянуть
 ```
 💀 **"Make a photo"** — классика
 
-❌ _"Let me make a photo of this"_
+❌ __"Let me make a photo of this"__
 ✅ **"Let me take a photo of this"**
 
 Логика по-русски: сделать фото. Логика по-английски: взять/поймать момент.
@@ -153,8 +153,8 @@ _[prəˈkræstɪneɪt]_ — откладывать на потом, тянуть
 
 Запомни: **take** — это про действия которые ты «берёшь» (время, момент, шанс).
 
-💬 _"Can you take a photo of us?"_
-💬 _"I need to take a break."_
+💬 __"Can you take a photo of us?"__
+💬 __"I need to take a break."__
 
 Практикуйся в @engspeech_bot
 ```
@@ -169,11 +169,11 @@ _[prəˈkræstɪneɪt]_ — откладывать на потом, тянуть
 Все знают ghosting в романтике. Но слово давно переехало в профессиональный контекст.
 
 👻 Ghosting на работе:
-— Рекрутер прошёл интервью и пропал → _"The recruiter ghosted me after the final round."_
-— Клиент перестал отвечать → _"The client has been ghosting us for two weeks."_
-— Коллега не отвечает на Slack → _"Why is he ghosting the whole team?"_
+— Рекрутер прошёл интервью и пропал → __"The recruiter ghosted me after the final round."__
+— Клиент перестал отвечать → __"The client has been ghosting us for two weeks."__
+— Коллега не отвечает на Slack → __"Why is he ghosting the whole team?"__
 
-🔄 Обратное: _"I've been ghosting my inbox"_ = игнорирую входящие
+🔄 Обратное: __"I've been ghosting my inbox"__ = игнорирую входящие
 
 Антоним: **circle back** (вернуться к теме)
 
@@ -187,7 +187,7 @@ _[prəˈkræstɪneɪt]_ — откладывать на потом, тянуть
 ```
 🚀 **История: с B1 до оффера в немецкий стартап за 5 месяцев**
 
-_Денис, 27, бэкенд-разработчик из Екатеринбурга._
+__Денис, 27, бэкенд-разработчик из Екатеринбурга.__
 
 Месяц 1: тест в боте показал B1. Говорил медленно, боялся собеседований.
 Месяц 2–3: каждый день 15 минут — чат с ботом на темы из работы.
@@ -199,7 +199,7 @@ _Денис, 27, бэкенд-разработчик из Екатеринбур
 → Бот исправлял ошибки сразу, не накапливал плохие привычки
 → Словарь вырос с 400 до 1300+ слов
 
-_"Главное — не ждать 'нужного уровня'. Его не будет. Просто начни говорить о своей работе."_
+__"Главное — не ждать 'нужного уровня'. Его не будет. Просто начни говорить о своей работе."__
 
 Практикуйся в @engspeech_bot
 ```
@@ -211,20 +211,20 @@ _"Главное — не ждать 'нужного уровня'. Его не 
 ```
 🎤 Слово дня: **bandwidth**
 
-_[ˈbændwɪdθ]_ — в IT: пропускная способность
+__[ˈbændwɪdθ]__ — в IT: пропускная способность
 Но в разговорном: **время и ресурс человека**
 
-💬 _"I don't have the bandwidth for this right now."_
+💬 __"I don't have the bandwidth for this right now."__
    = У меня сейчас нет ресурса на это
 
-💬 _"Do you have bandwidth to review this PR?"_
+💬 __"Do you have bandwidth to review this PR?"__
    = Есть время/силы глянуть пиар?
 
-💬 _"We're stretched thin — no one has bandwidth."_
+💬 __"We're stretched thin — no one has bandwidth."__
    = Все загружены под завязку
 
 Звучит органично в удалённых командах и переписке с иностранными коллегами.
-Использовать вместо _"I'm busy"_ — звучит профессиональнее.
+Использовать вместо __"I'm busy"__ — звучит профессиональнее.
 
 Практикуйся в @engspeech_bot
 ```
@@ -236,7 +236,7 @@ _[ˈbændwɪdθ]_ — в IT: пропускная способность
 ```
 💀 **"Explain me this"** — почему конструкция не работает
 
-❌ _"Can you explain me this function?"_
+❌ __"Can you explain me this function?"__
 ✅ **"Can you explain this function to me?"**
 ✅ **"Can you walk me through this?"**
 
@@ -244,10 +244,10 @@ _[ˈbændwɪdθ]_ — в IT: пропускная способность
 Без него конструкция разваливается — одна из самых заметных ошибок для носителей.
 
 Тот же паттерн:
-❌ _"Describe me your experience"_
+❌ __"Describe me your experience"__
 ✅ **"Describe your experience to me"**
 
-❌ _"Suggest me something"_
+❌ __"Suggest me something"__
 ✅ **"Suggest something to me"**
 
 Глаголы где нужен **to**: explain, describe, suggest, propose, announce, introduce
@@ -266,9 +266,9 @@ _[ˈbændwɪdθ]_ — в IT: пропускная способность
 
 **lowkey** = немного, тихо, как бы / **highkey** = очень, явно, без стеснения
 
-💬 _"I'm lowkey obsessed with this track."_ — немного подсел
-💬 _"He's highkey stressed about the deadline."_ — явно нервничает
-💬 _"Lowkey don't want to go to this meeting."_ — честно, не хочу
+💬 __"I'm lowkey obsessed with this track."__ — немного подсел
+💬 __"He's highkey stressed about the deadline."__ — явно нервничает
+💬 __"Lowkey don't want to go to this meeting."__ — честно, не хочу
 
 Разница от "a bit" / "very":
 — lowkey/highkey добавляют оттенок честности, как будто признаёшься в чём-то
@@ -286,7 +286,7 @@ _[ˈbændwɪdθ]_ — в IT: пропускная способность
 ```
 📊 **Три варианта. Один правильный.**
 
-_"I ___ in this company for 3 years."_
+__"I ___ in this company for 3 years."__
 
 A) work
 B) am working
@@ -310,13 +310,13 @@ C) have been working
 ```
 🎤 Слово дня: **heads-up**
 
-_[ˈhedz ʌp]_ — предупреждение, уведомление заранее
+__[ˈhedz ʌp]__ — предупреждение, уведомление заранее
 
-💬 _"Just a heads-up — the client meeting moved to 4 PM."_
-💬 _"Thanks for the heads-up!"_ (= спасибо что предупредил)
-💬 _"Give me a heads-up before you deploy."_ (= предупреди меня)
+💬 __"Just a heads-up — the client meeting moved to 4 PM."__
+💬 __"Thanks for the heads-up!"__ (= спасибо что предупредил)
+💬 __"Give me a heads-up before you deploy."__ (= предупреди меня)
 
-📌 Как глагол: _"heads-up me if anything changes"_ (разговорно)
+📌 Как глагол: __"heads-up me if anything changes"__ (разговорно)
 
 Встречается в каждом втором Slack-сообщении в англоязычных командах.
 Знаешь слово — сразу чувствуешь себя увереннее в переписке.
@@ -331,17 +331,17 @@ _[ˈhedz ʌp]_ — предупреждение, уведомление зара
 ```
 💀 **"I feel myself good"** — никогда больше
 
-❌ _"I feel myself good today"_
+❌ __"I feel myself good today"__
 ✅ **"I feel good today"**
 
 В английском **feel** + прилагательное описывает состояние без возвратного местоимения.
 
-_"Feel myself"_ в этом контексте звучит очень странно для носителей — совсем другое значение. 😅
+__"Feel myself"__ в этом контексте звучит очень странно для носителей — совсем другое значение. 😅
 
-❌ _"I feel myself tired"_
+❌ __"I feel myself tired"__
 ✅ **"I feel tired"**
 
-❌ _"She found herself a new job"_ ← это ПРАВИЛЬНО (нашла себе работу)
+❌ __"She found herself a new job"__ ← это ПРАВИЛЬНО (нашла себе работу)
 ✅ Исключение: find yourself, hurt yourself — там myself нужен
 
 Итого: **feel, look, seem, sound, taste, smell** — без myself.
@@ -359,9 +359,9 @@ _"Feel myself"_ в этом контексте звучит очень стра�
 **no cap** = без преувеличения, честно, серьёзно говорю
 **cap** = ложь, преувеличение
 
-💬 _"That presentation was the best I've ever seen, no cap."_
-💬 _"No cap, I studied for this interview for a month."_
-💬 _"Stop capping — you didn't actually read the docs."_
+💬 __"That presentation was the best I've ever seen, no cap."__
+💬 __"No cap, I studied for this interview for a month."__
+💬 __"Stop capping — you didn't actually read the docs."__
 
 Откуда: хип-хоп культура, TikTok, теперь везде
 
@@ -380,13 +380,13 @@ _"Feel myself"_ в этом контексте звучит очень стра�
 ```
 🎤 Фраза дня: **Could you elaborate on that?**
 
-_[ɪˈlæbəreɪt]_ — объяснить подробнее, развернуть мысль
+__[ɪˈlæbəreɪt]__ — объяснить подробнее, развернуть мысль
 
-Звучит нейтрально и профессионально. Используй вместо _"What do you mean?"_ или вечного _"Sorry?"_
+Звучит нейтрально и профессионально. Используй вместо __"What do you mean?"__ или вечного __"Sorry?"__
 
-💬 _"Could you elaborate on that point?"_
-💬 _"I'd love for you to elaborate on your vision."_
-💬 _"Can you elaborate a bit?"_
+💬 __"Could you elaborate on that point?"__
+💬 __"I'd love for you to elaborate on your vision."__
+💬 __"Can you elaborate a bit?"__
 
 📌 По уровню формальности:
 — формально: **"Could you elaborate on that?"**
@@ -405,10 +405,10 @@ _[ɪˈlæbəreɪt]_ — объяснить подробнее, разверну�
 ```
 💀 **"Listen music"** — миллион человек так говорят
 
-❌ _"I like to listen music"_
+❌ __"I like to listen music"__
 ✅ **"I like to listen to music"**
 
-❌ _"She's listening the podcast"_
+❌ __"She's listening the podcast"__
 ✅ **"She's listening to the podcast"**
 
 **Listen** всегда с предлогом **to**.
@@ -430,13 +430,13 @@ _[ɪˈlæbəreɪt]_ — объяснить подробнее, разверну�
 ```
 🎤 Слово дня: **scope creep**
 
-_[skəʊp kriːp]_ — расползание задачи / незаметное расширение объёма работ
+__[skəʊp kriːp]__ — расползание задачи / незаметное расширение объёма работ
 
 Когда началось с «поправь кнопку», а закончилось редизайном всего продукта.
 
-💬 _"We're way over budget because of scope creep."_
-💬 _"The client keeps adding features — classic scope creep."_
-💬 _"We need to push back on scope creep."_
+💬 __"We're way over budget because of scope creep."__
+💬 __"The client keeps adding features — classic scope creep."__
+💬 __"We need to push back on scope creep."__
 
 📌 **Push back on** = отказывать, не соглашаться (профессионально)
 
@@ -454,15 +454,15 @@ _[skəʊp kriːp]_ — расползание задачи / незаметно�
 
 В интернет-английском **"I'm dead"** = я умираю со смеху / это слишком смешно
 
-💬 _"This bug report is hilarious, I'm dead 💀"_
-💬 _"His reaction to the PR comments — I'm dead."_
+💬 __"This bug report is hilarious, I'm dead 💀"__
+💬 __"His reaction to the PR comments — I'm dead."__
 
 Родственные выражения:
 — **"I'm dying"** — то же самое
 — **"This is killing me"** — очень смешно / очень сложно (контекстно)
 — 💀 как реакция = I'm dead
 
-Важно: тон определяет всё. _"This project is killing me"_ = устал, а не смешно.
+Важно: тон определяет всё. __"This project is killing me"__ = устал, а не смешно.
 
 ✅ Юзать в: неформальный чат, мемы, реакции в команде
 ❌ Не юзать в: клиентская переписка, HR-встречи
@@ -479,10 +479,10 @@ _[skəʊp kriːp]_ — расползание задачи / незаметно�
 
 Нужно сказать что задержишь дедлайн. Как напишешь?
 
-A) _"Sorry, I don't finish on time."_
-B) _"I'm afraid I won't be able to meet the deadline."_
-C) _"Unfortunately I can't do it."_
-D) _"I will be late with the task."_
+A) __"Sorry, I don't finish on time."__
+B) __"I'm afraid I won't be able to meet the deadline."__
+C) __"Unfortunately I can't do it."__
+D) __"I will be late with the task."__
 
 ⏰ Ответ через 2 часа
 
@@ -502,14 +502,14 @@ D) _"I will be late with the task."_
 ```
 🎤 Слово дня: **bottleneck**
 
-_[ˈbɒtlnek]_ — узкое место, бутылочное горлышко
+__[ˈbɒtlnek]__ — узкое место, бутылочное горлышко
 
 В IT — компонент который тормозит всю систему.
 В бизнесе — человек или процесс который блокирует поток.
 
-💬 _"The database is a bottleneck in our architecture."_
-💬 _"John is the bottleneck — everything waits for his approval."_
-💬 _"We need to identify and remove the bottleneck."_
+💬 __"The database is a bottleneck in our architecture."__
+💬 __"John is the bottleneck — everything waits for his approval."__
+💬 __"We need to identify and remove the bottleneck."__
 
 📌 Глагол: **to bottleneck** (реже, но встречается)
 
@@ -526,16 +526,16 @@ _[ˈbɒtlnek]_ — узкое место, бутылочное горлышко
 ```
 💀 **"Go to home"** vs **"Go home"** — казалось бы мелочь
 
-❌ _"I'm going to home"_
+❌ __"I'm going to home"__
 ✅ **"I'm going home"**
 
-❌ _"Let's go to home after the meeting"_
+❌ __"Let's go to home after the meeting"__
 ✅ **"Let's go home after the meeting"**
 
 **Home, here, there, somewhere, abroad, downtown** — наречия места.
 После них предлог не нужен.
 
-❌ _"I work at home"_ — технически можно, но звучит формально
+❌ __"I work at home"__ — технически можно, но звучит формально
 ✅ **"I work from home"** — так говорят все в 2024
 
 Правило: если после глагола движения стоит here/there/home/abroad — предлог убираем.
@@ -552,13 +552,13 @@ _[ˈbɒtlnek]_ — узкое место, бутылочное горлышко
 
 **tea** = gossip = инсайд, слухи, закулисная информация
 
-💬 _"Spill the tea — what happened at the all-hands?"_
+💬 __"Spill the tea — what happened at the all-hands?"__
    = Рассказывай что там было
 
-💬 _"The tea is that they're merging the two teams."_
+💬 __"The tea is that they're merging the two teams."__
    = Инсайд в том что...
 
-💬 _"That's the tea."_ = Вот как оно есть на самом деле
+💬 __"That's the tea."__ = Вот как оно есть на самом деле
 
 📌 **Spill** = рассказать (буквально "пролить чай")
 📌 **Hot tea** = свежие горячие новости
@@ -579,9 +579,9 @@ _[ˈbɒtlnek]_ — узкое место, бутылочное горлышко
 
 Универсальная фраза-спасение на любом митинге.
 
-💬 _"Let's circle back on this in the next sprint."_
-💬 _"Good point — let's circle back after we hear from the client."_
-💬 _"I'll circle back with you once I have more data."_
+💬 __"Let's circle back on this in the next sprint."__
+💬 __"Good point — let's circle back after we hear from the client."__
+💬 __"I'll circle back with you once I have more data."__
 
 📌 Синонимы:
 — **"Let's revisit this later"**
@@ -600,10 +600,10 @@ _[ˈbɒtlnek]_ — узкое место, бутылочное горлышко
 ```
 💀 **"Do a mistake"** — ошибка в слове «ошибка»
 
-❌ _"I did a mistake in the config"_
+❌ __"I did a mistake in the config"__
 ✅ **"I made a mistake in the config"**
 
-❌ _"Don't do mistakes"_
+❌ __"Don't do mistakes"__
 ✅ **"Don't make mistakes"**
 
 **Make a mistake** — фиксированное словосочетание. Не do, не create, не produce.
@@ -633,13 +633,13 @@ _[ˈbɒtlnek]_ — узкое место, бутылочное горлышко
 ```
 🎤 Слово дня: **pivot**
 
-_[ˈpɪvət]_ — изменить направление, развернуться
+__[ˈpɪvət]__ — изменить направление, развернуться
 
 Из баскетбола — перешло в стартапы, потом везде.
 
-💬 _"We pivoted from B2C to B2B last year."_ = изменили бизнес-модель
-💬 _"The project is pivoting — new requirements from the client."_
-💬 _"Time to pivot our approach."_ = пора изменить подход
+💬 __"We pivoted from B2C to B2B last year."__ = изменили бизнес-модель
+💬 __"The project is pivoting — new requirements from the client."__
+💬 __"Time to pivot our approach."__ = пора изменить подход
 
 📌 Существительное: **"a pivot"** = разворот стратегии
 📌 **"Pivot table"** — сводная таблица (Excel/Sheets)
@@ -656,19 +656,19 @@ _[ˈpɪvət]_ — изменить направление, развернуть�
 ```
 💀 **"Open the computer"** — компьютер не дверь
 
-❌ _"Can you open the computer?"_
+❌ __"Can you open the computer?"__
 ✅ **"Can you turn on / boot up the computer?"**
 
-❌ _"Open the program"_
+❌ __"Open the program"__
 ✅ **"Open the app"** / **"Launch the program"**
 
 Тонкость: **open** в компьютере есть, но только для файлов и приложений.
 Саму технику — **turn on**.
 
-❌ _"Close the computer"_
+❌ __"Close the computer"__
 ✅ **"Shut down / turn off the computer"**
 
-❌ _"The internet doesn't work"_
+❌ __"The internet doesn't work"__
 ✅ **"The internet is down"** / **"I have no connection"**
 
 Мелочи, которые делают речь заметно естественнее.
@@ -683,10 +683,10 @@ _[ˈpɪvət]_ — изменить направление, развернуть�
 ```
 📊 **Какое предложение правильное?**
 
-A) _"He suggested me to apply for the job"_
-B) _"He suggested that I apply for the job"_
-C) _"He suggested me applying for the job"_
-D) _"He suggested to me to apply for the job"_
+A) __"He suggested me to apply for the job"__
+B) __"He suggested that I apply for the job"__
+C) __"He suggested me applying for the job"__
+D) __"He suggested to me to apply for the job"__
 
 ⏰ Ответ через 2 часа
 
@@ -706,18 +706,18 @@ D) _"He suggested to me to apply for the job"_
 ```
 🚀 **История: удалёнка в британской компании — реальный опыт**
 
-_Марина, 31, product manager, Тбилиси._
+__Марина, 31, product manager, Тбилиси.__
 
 Проблема: нанялась в UK-стартап, английский был C1 письменно — но на созвонах терялась.
 Боялась small talk, не знала как перебить, молчала вместо того чтобы высказаться.
 
 **Что сделала:**
 → 3 недели каждый вечер разговорные сценарии в боте: митинги, фидбек, переговоры
-→ Отдельно учила фразы для прерывания: _"Can I jump in here?", "Just to add to that..."_
+→ Отдельно учила фразы для прерывания: __"Can I jump in here?", "Just to add to that..."__
 → Словарь вырос на 600 слов за месяц — именно рабочих
 
 **Результат через 6 недель:**
-_"Я стала говорить первой на митингах. Не потому что стала умнее — просто перестала бояться пауз."_
+__"Я стала говорить первой на митингах. Не потому что стала умнее — просто перестала бояться пауз."__
 
 Самое частое слово которое она теперь слышит от коллег: **"Great point."**
 
@@ -749,7 +749,7 @@ _"Я стала говорить первой на митингах. Не пот
 
 Именно для этого существует бот — AI-собеседник который говорит на твоём уровне, исправляет ошибки в моменте и не осуждает.
 
-_10–15 минут в день меняют речь за 2–3 месяца. Проверено._
+__10–15 минут в день меняют речь за 2–3 месяца. Проверено.__
 
 → @engspeech_bot — начни прямо сейчас.
 
