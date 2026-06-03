@@ -156,7 +156,8 @@ async def menu_lessons(message: Message, user: User) -> None:
 async def _start_lesson(target, user: User, session: AsyncSession, state: FSMContext, topic: str) -> None:
     """target = Message or CallbackQuery.message"""
     await target.bot.send_chat_action(target.chat.id, "typing")
-    lesson = await generate_lesson(topic, user.level)
+    use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
+    lesson = await generate_lesson(topic, user.level, use_pro=use_pro)
     if not lesson:
         await target.answer("Не получилось сгенерировать урок. Попробуй ещё раз.")
         return

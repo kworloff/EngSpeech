@@ -17,6 +17,13 @@ Generate a structured JSON lesson with:
   - "choice": multiple choice (4 options)
   - "translate": translate Russian to English
 
+STRICT RULES for exercises:
+1. Difficulty MUST match level {level}. For B1+ use complex grammar structures, not basic vocabulary like colors or common nouns.
+2. For "fill" type: the prompt MUST NOT contain the answer, its translation, or any part of the answer word. The blank (___)  must replace a grammar element (auxiliary verb, preposition, tense form, article) — not just a random noun. Hints should explain the GRAMMAR RULE, not translate the missing word.
+3. For "choice" type: all 4 options must be plausible — wrong options should be common grammar mistakes, not obviously incorrect words.
+4. For "translate" type: use sentences that require applying the topic's grammar rule, not simple word substitution.
+5. NEVER put the answer or a translation hint inside the prompt text itself (e.g. never write "I see a ___ (flower)" or "_lowr_").
+
 Return ONLY valid JSON, no markdown, no other text:
 
 {{
@@ -27,14 +34,14 @@ Return ONLY valid JSON, no markdown, no other text:
     {{"en": "She has never been to Japan.", "ru": "Она никогда не была в Японии."}}
   ],
   "exercises": [
-    {{"type": "fill", "prompt": "I ___ never been to Paris.", "answer": "have", "hint": "Present Perfect с I"}},
-    {{"type": "choice", "prompt": "She ___ in London since 2020.", "options": ["lives", "has lived", "lived", "is living"], "correct": 1, "hint": "since + Present Perfect"}},
-    {{"type": "translate", "prompt": "Я ещё не закончил работу", "answer": "I haven't finished the work yet", "hint": "yet = ещё не"}},
+    {{"type": "fill", "prompt": "I ___ never been to Paris.", "answer": "have", "hint": "Present Perfect с I/you/we/they"}},
+    {{"type": "choice", "prompt": "She ___ in London since 2020.", "options": ["lives", "has lived", "lived", "is living"], "correct": 1, "hint": "since требует Present Perfect"}},
+    {{"type": "translate", "prompt": "Я ещё не закончил работу", "answer": "I haven't finished the work yet", "hint": "yet ставится в конец"}},
     ...
   ]
 }}
 
-Exercises must be at level {level} difficulty and laser-focused on the topic. Hints in Russian, brief."""
+Exercises must be at level {level} difficulty and laser-focused on the grammar/vocabulary rule of the topic."""
 
 
 CHECK_LESSON_ANSWER_PROMPT = """You are checking a student's answer to an English grammar exercise. The student is being graded on grammar completeness, not just on the topic-specific part.
@@ -62,15 +69,16 @@ Examples:
 - Expected "She doesn't speak French", got "She no speak French" → {"correct": false, "feedback": "Нужен вспомогательный глагол 'doesn't'."}"""
 
 
-async def generate_lesson(topic: str, level: str) -> dict | None:
+async def generate_lesson(topic: str, level: str, use_pro: bool = False) -> dict | None:
     system = LESSON_PROMPT.format(topic=topic, level=level)
+    model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
     try:
         async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
             response = await client.post(
                 "/chat/completions",
                 headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
                 json={
-                    "model": settings.OPENROUTER_MODEL_FREE,
+                    "model": model,
                     "messages": [
                         {"role": "system", "content": system},
                         {"role": "user", "content": f"Generate the lesson on: {topic}"},
