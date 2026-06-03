@@ -461,7 +461,6 @@ async def cb_sbp_buy(call: CallbackQuery, user: User) -> None:
 
     tx_id = tx.get("transactionId", "")
     pay_url = tx.get("redirect", "")
-    expires = tx.get("expiresIn", "15 мин")
 
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🏦 Оплатить через СБП", url=pay_url)],
@@ -475,7 +474,7 @@ async def cb_sbp_buy(call: CallbackQuery, user: User) -> None:
         f"🏦 <b>Платёж создан</b>\n\n"
         f"Тариф: <b>{cfg['label']}</b>\n"
         f"Сумма: <b>{amount} ₽</b>\n"
-        f"Действует: <b>{expires}</b>\n\n"
+        f"Действует: <b>15 минут</b>\n\n"
         "Нажми кнопку ниже для оплаты, затем «✅ Я оплатил».",
         reply_markup=kb,
     )
