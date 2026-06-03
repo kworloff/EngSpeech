@@ -460,13 +460,20 @@ async def cb_sbp_buy(call: CallbackQuery, user: User) -> None:
         return
 
     tx_id = tx.get("transactionId", "")
-    pay_url = tx.get("url", "")
+    pay_url = tx.get("url") or tx.get("redirect") or tx.get("payUrl") or tx.get("pay_url") or ""
     raw_expires = tx.get("expiresIn", "")
     try:
         h, m, _ = raw_expires.split(":")
         expires = f"{int(h) * 60 + int(m)} мин"
     except Exception:
         expires = "15 мин"
+
+    if not pay_url:
+        await call.message.answer(
+            f"❌ Не удалось получить ссылку на оплату.\n\n"
+            f"Ответ Platega: <code>{tx}</code>"
+        )
+        return
 
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🏦 Оплатить через СБП", url=pay_url)],
