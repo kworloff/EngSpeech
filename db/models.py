@@ -142,6 +142,21 @@ class FunnelEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class PronunciationSession(Base):
+    __tablename__ = "pronunciation_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    accuracy: Mapped[float] = mapped_column(Float)
+    fluency: Mapped[float] = mapped_column(Float)
+    overall: Mapped[float] = mapped_column(Float)
+    wpm: Mapped[float] = mapped_column(Float)
+    word_count: Mapped[int] = mapped_column(Integer)
+    duration: Mapped[float] = mapped_column(Float)
+    problem_words: Mapped[list] = mapped_column(JSONB, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class GiftCode(Base):
     __tablename__ = "gift_codes"
 

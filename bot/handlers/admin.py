@@ -13,6 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from datetime import datetime, timedelta, timezone
 
+from bot.middlewares.maintenance_middleware import MAINTENANCE_KEY, is_maintenance
+from services.context_store import _r
+
 from core.config import settings
 from bot.filters.admin import IsAdmin
 from db.models import FunnelEvent, Promocode, SubscriptionPlan, User
@@ -664,3 +667,129 @@ async def cmd_funnel(message: Message, session: AsyncSession) -> None:
         footer.append(f"   {label}: <b>{cnt}</b>")
 
     await message.answer("\n\n".join(lines) + "\n\n" + "\n".join(footer))
+
+
+# ── Maintenance mode ──────────────────────────────────────────────────────────
+
+@router.message(Command("maintenance"), IsAdmin())
+async def cmd_maintenance(message: Message) -> None:
+    if await is_maintenance():
+        await message.answer(
+            "⚠️ Бот уже в режиме обслуживания.\n"
+            "Используй /maintenance_off чтобы вернуть в работу."
+        )
+        return
+
+    # Записываем timestamp начала в Redis
+    started_at = datetime.now(timezone.utc).timestamp()
+    await _r().set(MAINTENANCE_KEY, str(started_at))
+
+    # Рассылка всем пользователям
+    async with async_session_maker() as session:
+        result = await session.execute(select(User.id))
+        user_ids = [row[0] for row in result.fetchall()]
+
+    sent, failed = 0, 0
+    for uid in user_ids:
+        if uid == message.from_user.id:
+            continue
+        try:
+            await message.bot.send_message(
+                uid,
+                "🔧 <b>Бот на техническом обслуживании</b>\n\n"
+                "Мы проводим обновление — скоро всё будет готово!\n\n"
+                "⏸ Время твоей подписки <b>заморожено</b> и не сгорает пока бот недоступен.\n"
+                "Мы уведомим тебя как только всё заработает.",
+            )
+            sent += 1
+        except Exception:
+            failed += 1
+
+    await message.answer(
+        f"🔧 <b>Режим обслуживания включён</b>\n\n"
+        f"📢 Уведомлено: {sent} пользователей (ошибок: {failed})\n"
+        f"⏸ Подписки заморожены с {datetime.now(timezone.utc).strftime('%H:%M UTC')}\n\n"
+        f"Для завершения: /maintenance_off"
+    )
+
+
+@router.message(Command("maintenance_off"), IsAdmin())
+async def cmd_maintenance_off(message: Message) -> None:
+    if not await is_maintenance():
+        await message.answer("ℹ️ Бот уже работает в обычном режиме.")
+        return
+
+    # Считаем длительность простоя
+    started_raw = await _r().get(MAINTENANCE_KEY)
+    await _r().delete(MAINTENANCE_KEY)
+
+    freeze_seconds = 0
+    if started_raw:
+        try:
+            started_at = float(started_raw)
+            freeze_seconds = int(datetime.now(timezone.utc).timestamp() - started_at)
+        except ValueError:
+            pass
+
+    # Продлеваем подписки всем у кого она активна
+    extended_count = 0
+    if freeze_seconds > 0:
+        async with async_session_maker() as session:
+            now = datetime.now(timezone.utc)
+            result = await session.execute(
+                select(User).where(
+                    User.subscription != SubscriptionPlan.FREE,
+                    User.subscription_until > now,
+                )
+            )
+            users_with_sub = result.scalars().all()
+            for u in users_with_sub:
+                until = u.subscription_until
+                if until.tzinfo is None:
+                    until = until.replace(tzinfo=timezone.utc)
+                u.subscription_until = until + timedelta(seconds=freeze_seconds)
+                extended_count += 1
+            await session.commit()
+
+    # Рассылка о восстановлении
+    async with async_session_maker() as session:
+        result = await session.execute(select(User.id))
+        user_ids = [row[0] for row in result.fetchall()]
+
+    downtime_str = _format_duration(freeze_seconds)
+    sent, failed = 0, 0
+    for uid in user_ids:
+        if uid == message.from_user.id:
+            continue
+        try:
+            sub_note = (
+                f"\n⏱ Подписка продлена на <b>{downtime_str}</b> — компенсация за простой."
+                if extended_count > 0 else ""
+            )
+            await message.bot.send_message(
+                uid,
+                f"✅ <b>Бот снова работает!</b>\n\n"
+                f"Обновление успешно завершено. Добро пожаловать обратно 🚀"
+                f"{sub_note}",
+            )
+            sent += 1
+        except Exception:
+            failed += 1
+
+    await message.answer(
+        f"✅ <b>Режим обслуживания отключён</b>\n\n"
+        f"⏱ Простой: <b>{downtime_str}</b>\n"
+        f"📅 Продлено подписок: <b>{extended_count}</b>\n"
+        f"📢 Уведомлено: {sent} пользователей (ошибок: {failed})"
+    )
+
+
+def _format_duration(seconds: int) -> str:
+    if seconds < 60:
+        return f"{seconds} сек"
+    minutes = seconds // 60
+    if minutes < 60:
+        return f"{minutes} мин"
+    hours = minutes // 60
+    mins = minutes % 60
+    return f"{hours} ч {mins} мин" if mins else f"{hours} ч"

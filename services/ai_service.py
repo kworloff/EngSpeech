@@ -735,6 +735,173 @@ async def scenario_chat(
     )
 
 
+CONTENT_VOCAB_PROMPT = """You are an English vocabulary teacher. Extract useful vocabulary from the given English text for a learner at level {level}.
+
+Focus on:
+- Phrasal verbs and idioms
+- Topic-specific vocabulary the student is unlikely to know
+- Advanced or interesting words worth learning
+
+Do NOT include these already-known words: {exclude}
+
+Return ONLY a valid JSON array of 5–8 items, no markdown:
+[
+  {{"word": "word or phrase", "translation": "перевод на русский", "transcription": "IPA", "example": "short sentence from or inspired by the text"}}
+]
+
+If the text has fewer than 5 useful unknown words, return what you find (minimum 1)."""
+
+
+CONTENT_QUIZ_PROMPT = """You are an English teacher creating a comprehension quiz based on the given text.
+
+Student level: {level}
+
+Create exactly 5 questions testing understanding of the text content and vocabulary.
+
+Mix types:
+- "choice": 4-option multiple choice about the content (2–3 questions)
+- "fill": fill-in-the-blank using a phrase from the text (1–2 questions)
+- "translate": key phrase from the text, student translates Ru→En (1 question)
+
+Return ONLY valid JSON, no markdown:
+{{
+  "title": "тема контента по-русски (3-5 слов)",
+  "exercises": [
+    {{"type": "choice", "prompt": "question about content", "options": ["A", "B", "C", "D"], "correct": 0, "hint": "краткая подсказка по-русски"}},
+    {{"type": "fill", "prompt": "sentence with ___ from the text", "answer": "word", "hint": ""}},
+    {{"type": "translate", "prompt": "Русская фраза для перевода", "answer": "English answer", "hint": "context hint"}}
+  ]
+}}"""
+
+
+async def extract_content_vocab(
+    text: str,
+    level: str,
+    known_words: list[str],
+    use_pro: bool = False,
+) -> list[dict]:
+    """Extract unknown vocabulary from content text."""
+    model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
+    exclude_str = ", ".join(known_words[:80]) if known_words else "none"
+    system = CONTENT_VOCAB_PROMPT.format(level=level, exclude=exclude_str)
+    try:
+        raw = (await _post_completion(
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": text}],
+            model=model,
+            timeout=30,
+        )).strip()
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
+                raw = raw[4:]
+        return json.loads(raw)
+    except Exception:
+        return []
+
+
+async def generate_content_quiz(text: str, level: str, use_pro: bool = False) -> dict | None:
+    """Generate comprehension quiz from content text."""
+    model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
+    system = CONTENT_QUIZ_PROMPT.format(level=level)
+    try:
+        raw = (await _post_completion(
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": text[:3000]}],
+            model=model,
+            timeout=40,
+        )).strip()
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
+                raw = raw[4:]
+        data = json.loads(raw)
+        if not isinstance(data.get("exercises"), list) or len(data["exercises"]) < 3:
+            return None
+        return data
+    except Exception:
+        return None
+
+
+IMAGE_ANALYSIS_PROMPT = """You are an English learning assistant. The user sent an image containing English text.
+
+Your tasks:
+1. Extract ALL English text from the image (menu, signs, labels, captions — everything)
+2. Translate the full text to Russian
+3. Pick 3–5 useful vocabulary items worth learning from this text
+
+Reply strictly in Russian using this Telegram HTML format:
+
+📝 <b>Текст на изображении:</b>
+<blockquote>{extracted English text, preserve structure}</blockquote>
+
+🇷🇺 <b>Перевод:</b>
+{full Russian translation}
+
+📚 <b>Полезные слова:</b>
+• <b>word</b> [transcription] — перевод: пример использования
+(repeat for each word)
+
+If there is no English text in the image, reply:
+"😕 На изображении не найдено текста на английском языке."
+
+Keep the vocabulary section to max 5 items most useful for the user's level."""
+
+
+async def analyze_image(image_base64: str, mime_type: str = "image/jpeg", level: str = "B1") -> tuple[str, list[dict]]:
+    """Analyze image with vision model. Returns (formatted_text, vocab_list)."""
+    system = IMAGE_ANALYSIS_PROMPT
+    try:
+        async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
+            response = await client.post(
+                "/chat/completions",
+                headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
+                json={
+                    "model": settings.OPENROUTER_MODEL_VISION,
+                    "messages": [
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": [
+                            {"type": "text", "text": f"User level: {level}. Analyze this image."},
+                            {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{image_base64}"}},
+                        ]},
+                    ],
+                },
+                timeout=45,
+            )
+            response.raise_for_status()
+        text = _fix_formatting(response.json()["choices"][0]["message"]["content"])
+
+        # Извлекаем слова из секции "Полезные слова" для сохранения в словарь
+        vocab: list[dict] = []
+        in_vocab = False
+        for line in text.splitlines():
+            if "Полезные слова" in line:
+                in_vocab = True
+                continue
+            if in_vocab and line.strip().startswith("•"):
+                # Парсим "• word [transcription] — перевод: пример"
+                try:
+                    parts = line.lstrip("• ").split(" — ")
+                    word_part = parts[0].strip()
+                    rest = parts[1] if len(parts) > 1 else ""
+                    # word [transcription]
+                    import re as _re2
+                    m = _re2.match(r'<b>(.+?)</b>\s*\[(.+?)\]', word_part)
+                    if not m:
+                        m = _re2.match(r'(.+?)\s*\[(.+?)\]', word_part)
+                    if m:
+                        word = m.group(1).strip()
+                        transcription = m.group(2).strip()
+                        translation = rest.split(":")[0].strip() if ":" in rest else rest.strip()
+                        example = rest.split(":", 1)[1].strip() if ":" in rest else ""
+                        vocab.append({"word": word, "translation": translation,
+                                      "transcription": transcription, "example": example})
+                except Exception:
+                    pass
+
+        return text, vocab
+    except Exception as e:
+        return f"😕 Не удалось проанализировать изображение. Попробуй ещё раз.", []
+
+
 async def get_openrouter_balance() -> dict:
     """Returns {'credits': float, 'usage': float, 'remaining': float} or raises on error."""
     async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:

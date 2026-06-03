@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     OPENROUTER_MODEL_PRO: str = "openai/gpt-5.4-nano"
     OPENROUTER_MODEL_STT: str = "openai/gpt-audio-mini"
     OPENROUTER_MODEL_TTS: str = "openai/gpt-audio-mini"
+    OPENROUTER_MODEL_VISION: str = "openai/gpt-4o-mini"
 
     FREE_TEXT_LIMIT: int = 5
     FREE_VOICE_LIMIT: int = 5
@@ -23,6 +24,8 @@ class Settings(BaseSettings):
 
     CRYPTO_BOT_TOKEN: str = ""
     SUPPORT_BOT_TOKEN: str = ""
+
+    OPENAI_API_KEY: str = ""  # for Whisper verbose_json pronunciation scoring
 
     BILLING_ALERT_THRESHOLD: float = 5.0  # USD, alert when balance drops below this
 

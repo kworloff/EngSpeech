@@ -31,3 +31,11 @@ class DailyQuiz(StatesGroup):
 
 class Scenario(StatesGroup):
     waiting_custom_topic = State()
+
+
+class ContentLesson(StatesGroup):
+    waiting_url = State()
+
+
+class Tools(StatesGroup):
+    waiting_image = State()

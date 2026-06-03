@@ -1,3 +1,4 @@
+import asyncio
 import random
 
 from aiogram import F, Router
@@ -11,13 +12,22 @@ from aiogram.types import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.states.onboarding import Lesson
+from bot.states.onboarding import ContentLesson, Lesson
 from db.models import SubscriptionPlan, User
+from sqlalchemy import select
+
+from services.ai_service import extract_content_vocab, generate_content_quiz
+from services.content_service import fetch_content
 from services.funnel_service import log_event
 from services.lesson_service import check_lesson_answer, generate_lesson
+from services.token_service import TOKEN_COSTS, deduct_tokens
+from services.vocab_service import save_words
 from services.xp_service import award_xp
 
 router = Router()
+
+
+_CONTENT_LESSON_COST = TOKEN_COSTS["content_lesson"]
 
 
 def _menu_kb(weak_topics: list[str]) -> InlineKeyboardMarkup:
@@ -41,10 +51,43 @@ def _menu_kb(weak_topics: list[str]) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 
+def _content_paywall_kb(has_tokens: bool) -> InlineKeyboardMarkup:
+    buttons = []
+    if has_tokens:
+        buttons.append([InlineKeyboardButton(
+            text=f"🪙 Потратить {_CONTENT_LESSON_COST} токенов",
+            callback_data="lesson:content:tokens",
+            style="primary",
+        )])
+    buttons.append([InlineKeyboardButton(
+        text="💎 Обновить тариф",
+        callback_data="profile:plans",
+    )])
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def _content_quiz_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(
+            text="📝 Пройти квиз по контенту",
+            callback_data="lesson:content:start_quiz",
+            style="success",
+        )],
+        [InlineKeyboardButton(text="📋 К урокам", callback_data="lesson:menu")],
+    ])
+
+
+import re as _re
+
+def _strip_option_prefix(opt: str) -> str:
+    """Убирает 'A. ', 'A) ', 'A: ' и подобные префиксы которые AI иногда добавляет."""
+    return _re.sub(r'^[A-Da-d][.):\s]\s*', '', opt).strip()
+
+
 def _choice_kb(options: list[str], correct: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(
-            text=f"{chr(65 + i)}  {opt}",
+            text=f"{chr(65 + i)}  {_strip_option_prefix(opt)}",
             callback_data=f"lesson:choice:{i}:{correct}",
         )]
         for i, opt in enumerate(options)
@@ -65,6 +108,27 @@ def _finish_kb(topic: str) -> InlineKeyboardMarkup:
             InlineKeyboardButton(text="📋 К темам", callback_data="lesson:menu"),
         ]
     ])
+
+
+def _real_english_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(
+            text="🔗 Урок из своего контента",
+            callback_data="lesson:content",
+            style="primary",
+        )],
+    ])
+
+
+@router.message(F.text == "🌍 Реальный English")
+async def menu_real_english(message: Message, user: User) -> None:
+    await message.answer(
+        "🌍 <b>Реальный English</b>\n\n"
+        "Учись на контенте который тебе интересен — YouTube, статьи, подкасты.\n"
+        "Бот вытащит незнакомые слова и сделает квиз по содержанию.\n\n"
+        "<i>Скоро: Shadowing Mode, Daily Check-in и другие фичи.</i>",
+        reply_markup=_real_english_kb(),
+    )
 
 
 @router.message(F.text == "🎯 Уроки")
@@ -369,3 +433,213 @@ async def handle_lesson_answer(
         topic=topic,
     )
     await _process_result(message, state, user, session, correct, feedback, expected)
+
+
+# ── Content Lesson (8.1) ──────────────────────────────────────────────────────
+
+def _is_pro_or_premium(user: User) -> bool:
+    return user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
+
+
+@router.callback_query(F.data == "lesson:content")
+async def cb_content_entry(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
+    try:
+        await call.answer()
+    except Exception:
+        pass
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+
+    if _is_pro_or_premium(user):
+        await state.set_state(ContentLesson.waiting_url)
+        await call.message.answer(
+            "🔗 <b>Урок из своего контента</b>\n\n"
+            "Пришли ссылку на YouTube-видео или статью на английском — "
+            "вытащу незнакомые слова и сделаю квиз по содержанию.\n\n"
+            "<i>Поддерживается: YouTube, любые статьи на английском</i>"
+        )
+        return
+
+    has_tokens = user.tokens >= _CONTENT_LESSON_COST
+    await call.message.answer(
+        f"🔒 <b>Урок из своего контента</b> — функция Pro и Premium.\n\n"
+        f"Или потрать <b>{_CONTENT_LESSON_COST} токенов</b> (у тебя: {user.tokens} 🪙)",
+        reply_markup=_content_paywall_kb(has_tokens),
+    )
+
+
+@router.callback_query(F.data == "lesson:content:tokens")
+async def cb_content_tokens(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
+    try:
+        await call.answer()
+    except Exception:
+        pass
+
+    ok = await deduct_tokens(session, user, "content_lesson")
+    if not ok:
+        await call.answer(f"Недостаточно токенов. Нужно {_CONTENT_LESSON_COST} 🪙", show_alert=True)
+        return
+    await session.commit()
+
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+
+    await state.set_state(ContentLesson.waiting_url)
+    await call.message.answer(
+        "🔗 <b>Урок из своего контента</b>\n\n"
+        f"Списано <b>{_CONTENT_LESSON_COST} токенов</b>. Баланс: {user.tokens} 🪙\n\n"
+        "Пришли ссылку на YouTube-видео или статью на английском."
+    )
+
+
+async def _process_content_url(
+    target: Message,
+    url: str,
+    user: User,
+    session: AsyncSession,
+    state: FSMContext,
+) -> None:
+    """Общая логика обработки URL контента — используется и при первом запросе, и при retry."""
+    await state.clear()
+    wait_msg = await target.answer("⏳ Загружаю контент...")
+    await target.bot.send_chat_action(target.chat.id, "typing")
+
+    text, source_type = await fetch_content(url)
+    if not text:
+        await wait_msg.delete()
+        retry_kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🔄 Попробовать ещё раз", callback_data="lesson:content:retry", style="primary")],
+            [InlineKeyboardButton(text="📋 К урокам", callback_data="lesson:menu")],
+        ])
+        await state.update_data(last_url=url)
+        await state.set_state(ContentLesson.waiting_url)
+        await target.answer(
+            "😕 Не удалось получить текст по этой ссылке.\n\n"
+            "Убедись что:\n"
+            "• Видео на YouTube имеет английские субтитры\n"
+            "• Статья открыта публично\n\n"
+            "Или пришли другую ссылку прямо сейчас.",
+            reply_markup=retry_kb,
+        )
+        return
+
+    from db.models import Word
+    use_pro = _is_pro_or_premium(user)
+    result = await session.execute(select(Word.word).where(Word.user_id == user.id))
+    known_words = [row[0] for row in result.all()]
+
+    vocab, quiz = await asyncio.gather(
+        extract_content_vocab(text, user.level, known_words, use_pro=use_pro),
+        generate_content_quiz(text, user.level, use_pro=use_pro),
+    )
+
+    await wait_msg.delete()
+
+    source_label = "YouTube" if source_type == "youtube" else "статьи"
+
+    saved_count = 0
+    if vocab:
+        saved_count = await save_words(session, user.id, vocab)
+
+    if vocab:
+        words_text = "\n".join(
+            f"• <b>{w['word']}</b> [{w.get('transcription', '')}] — {w['translation']}"
+            for w in vocab
+        )
+        await target.answer(
+            f"📚 <b>Слова из {source_label}</b>\n\n"
+            f"{words_text}\n\n"
+            f"{'✅ Добавлено в словарь: ' + str(saved_count) if saved_count else '📖 Все слова уже в твоём словаре'}"
+        )
+    else:
+        await target.answer(f"📚 Новых незнакомых слов из {source_label} не найдено.")
+
+    if quiz:
+        await state.update_data(content_quiz=quiz, content_source=source_label)
+        title = quiz.get("title", "контент")
+        await target.answer(
+            f"🎯 Готов квиз по теме <b>«{title}»</b> — 5 вопросов на понимание.\n"
+            f"Проверим как хорошо ты усвоил материал?",
+            reply_markup=_content_quiz_kb(),
+        )
+    else:
+        await target.answer("😕 Не получилось составить квиз по этому контенту.")
+
+
+@router.message(ContentLesson.waiting_url, F.text & ~F.text.startswith("/"))
+async def handle_content_url(
+    message: Message,
+    user: User,
+    session: AsyncSession,
+    state: FSMContext,
+) -> None:
+    url = message.text.strip()
+    if not url.startswith("http"):
+        await message.answer("Пришли корректную ссылку, начинающуюся с http:// или https://")
+        return
+    await _process_content_url(message, url, user, session, state)
+
+
+@router.callback_query(F.data == "lesson:content:retry")
+async def cb_content_retry(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
+    try:
+        await call.answer()
+    except Exception:
+        pass
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+
+    data = await state.get_data()
+    last_url = data.get("last_url", "")
+
+    if last_url:
+        await _process_content_url(call.message, last_url, user, session, state)
+    else:
+        await state.set_state(ContentLesson.waiting_url)
+        await call.message.answer("Пришли ссылку на YouTube-видео или статью 👇")
+
+
+@router.callback_query(F.data == "lesson:content:start_quiz")
+async def cb_content_start_quiz(
+    call: CallbackQuery,
+    user: User,
+    session: AsyncSession,
+    state: FSMContext,
+) -> None:
+    try:
+        await call.answer()
+    except Exception:
+        pass
+
+    data = await state.get_data()
+    quiz = data.get("content_quiz")
+    if not quiz:
+        await call.answer("Квиз устарел. Загрузи контент снова.", show_alert=True)
+        return
+
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+
+    title = quiz.get("title", "контент")
+    await state.set_state(Lesson.in_progress)
+    await state.update_data(
+        topic=title,
+        lesson={"exercises": quiz["exercises"]},
+        idx=0,
+        correct=0,
+        is_content_quiz=True,
+    )
+
+    await call.message.answer(
+        f"🎯 <b>{title}</b>\n\n"
+        f"<i>5 вопросов по содержанию. Поехали 👇</i>"
+    )
+    await _send_exercise(call.message, state)

@@ -9,9 +9,10 @@ from loguru import logger
 
 from core.config import settings
 from bot.filters.admin import ADMIN_ID
-from bot.handlers import start, chat, voice, admin, test, vocabulary, promo, share, profile, lessons, payment, analytics, daily, scenarios, gift
+from bot.handlers import start, chat, voice, admin, test, vocabulary, promo, share, profile, lessons, payment, analytics, daily, scenarios, gift, tools
 from bot.middlewares.user_middleware import UserMiddleware
 from bot.middlewares.limits_middleware import LimitsMiddleware
+from bot.middlewares.maintenance_middleware import MaintenanceMiddleware
 from services.ai_service import get_openrouter_balance
 from services.scheduler import due_cards_loop, streak_reminder_loop, subscription_expiry_loop, weekly_report_loop
 
@@ -53,8 +54,10 @@ async def main() -> None:
     storage = RedisStorage.from_url(settings.REDIS_URL)
     dp = Dispatcher(storage=storage)
 
+    dp.message.middleware(MaintenanceMiddleware())
     dp.message.middleware(UserMiddleware())
     dp.message.middleware(LimitsMiddleware())
+    dp.callback_query.middleware(MaintenanceMiddleware())
     dp.callback_query.middleware(UserMiddleware())
 
     dp.include_router(payment.router)
@@ -67,6 +70,7 @@ async def main() -> None:
     dp.include_router(analytics.router)
     dp.include_router(daily.router)
     dp.include_router(lessons.router)
+    dp.include_router(tools.router)
     dp.include_router(scenarios.router)
     dp.include_router(start.router)
     dp.include_router(vocabulary.router)

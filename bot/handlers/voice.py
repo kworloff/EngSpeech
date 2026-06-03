@@ -9,10 +9,12 @@ from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.keyboards.main_kb import chat_actions
-from db.models import SubscriptionPlan, User
+from db.models import PronunciationSession, SubscriptionPlan, User
+from db.session import async_session_maker
 from services import context_store as cs
 from services.ai_service import chat, parse_chat_metrics
 from services.funnel_service import log_event
+from services.pronunciation_service import analyze_pronunciation, format_pronunciation_result
 from services.voice_service import english_only, transcribe, tts, tts_text
 from services.xp_service import award_chat_xp_scored, format_activity_notice, process_activity
 
@@ -114,3 +116,28 @@ async def handle_voice(message: Message, user: User, session: AsyncSession) -> N
             logger.error(f"TTS error: {e}")
 
     asyncio.create_task(_send_voice())
+
+    # Pronunciation scoring in background — Pro/Premium only
+    if use_pro:
+        async def _send_pronunciation() -> None:
+            try:
+                scores = await analyze_pronunciation(ogg_bytes)
+                if not scores:
+                    return
+                await message.answer(format_pronunciation_result(scores))
+                async with async_session_maker() as db:
+                    db.add(PronunciationSession(
+                        user_id=user.id,
+                        accuracy=scores["accuracy"],
+                        fluency=scores["fluency"],
+                        overall=scores["overall"],
+                        wpm=scores["wpm"],
+                        word_count=scores["word_count"],
+                        duration=scores["duration"],
+                        problem_words=scores["problem_words"],
+                    ))
+                    await db.commit()
+            except Exception as e:
+                logger.error(f"Pronunciation scoring error: {e}")
+
+        asyncio.create_task(_send_pronunciation())
