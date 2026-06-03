@@ -1,3 +1,4 @@
+from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Request
@@ -120,6 +121,36 @@ async def dashboard(
     )).all():
         method_breakdown[row.method] = {"total": float(row.total or 0), "cnt": row.cnt}
 
+    # Build 30-day date labels
+    days_30 = [(today_midnight - timedelta(days=i)).date() for i in range(29, -1, -1)]
+    day_labels = [d.strftime("%d.%m") for d in days_30]
+
+    # New users per day (last 30 days)
+    new_per_day_rows = (await session.execute(
+        select(func.date(User.created_at).label("day"), func.count(User.id).label("cnt"))
+        .where(User.created_at >= thirty_days_ago)
+        .group_by(func.date(User.created_at))
+    )).all()
+    new_per_day = defaultdict(int, {str(r.day): r.cnt for r in new_per_day_rows})
+
+    # DAU per day (last 30 days)
+    dau_per_day_rows = (await session.execute(
+        select(func.date(User.last_active).label("day"), func.count(User.id).label("cnt"))
+        .where(User.last_active >= thirty_days_ago)
+        .group_by(func.date(User.last_active))
+    )).all()
+    dau_per_day = defaultdict(int, {str(r.day): r.cnt for r in dau_per_day_rows})
+
+    # Revenue per day RUB (last 30 days)
+    rev_per_day = defaultdict(float)
+    for row in revenue_rows:
+        if row.method != "stars":
+            rev_per_day[row.day.strftime("%Y-%m-%d")] += float(row.total or 0)
+
+    chart_new_users = [new_per_day[str(d)] for d in days_30]
+    chart_dau       = [dau_per_day[str(d)] for d in days_30]
+    chart_revenue   = [round(rev_per_day[d.strftime("%Y-%m-%d")], 2) for d in days_30]
+
     return templates.TemplateResponse(
         "dashboard.html",
         {
@@ -140,5 +171,9 @@ async def dashboard(
             "revenue_rows": revenue_rows,
             "total_revenue_rub": total_revenue_rub,
             "method_breakdown": method_breakdown,
+            "day_labels": day_labels,
+            "chart_new_users": chart_new_users,
+            "chart_dau": chart_dau,
+            "chart_revenue": chart_revenue,
         },
     )

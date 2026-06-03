@@ -71,6 +71,121 @@
   </div>
 </div>
 
+<!-- Charts -->
+<div class="two-col" style="margin-bottom:8px;">
+  <div class="card">
+    <div class="card-title" style="margin-bottom:14px;">Активность за 30 дней</div>
+    <canvas id="activityChart" height="110"></canvas>
+  </div>
+  <div class="card">
+    <div class="card-title" style="margin-bottom:14px;">Доходы RUB за 30 дней</div>
+    <canvas id="revenueChart" height="110"></canvas>
+  </div>
+</div>
+
+<div class="two-col" style="margin-bottom:8px;">
+  <div class="card" style="display:flex;flex-direction:column;align-items:center;">
+    <div class="card-title" style="margin-bottom:14px;align-self:flex-start;">Тарифы</div>
+    <canvas id="plansChart" style="max-height:200px;max-width:200px;"></canvas>
+  </div>
+  <div class="card" style="display:flex;flex-direction:column;justify-content:center;gap:10px;">
+    <div class="card-title">Легенда</div>
+    <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+      <div><span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:#64748b;margin-right:8px;"></span>Free — {{ plan_counts.get('free',0) }}</div>
+      <div><span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:#3b82f6;margin-right:8px;"></span>Basic — {{ plan_counts.get('basic',0) }}</div>
+      <div><span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:#00E599;margin-right:8px;"></span>Pro — {{ plan_counts.get('pro',0) }}</div>
+      <div><span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:#a855f7;margin-right:8px;"></span>Premium — {{ plan_counts.get('premium',0) }}</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const ACCENT = '#00E599';
+const MUTED  = '#94a3b8';
+const SURFACE2 = '#334155';
+Chart.defaults.color = MUTED;
+Chart.defaults.borderColor = SURFACE2;
+
+const labels = {{ day_labels | tojson }};
+
+// Activity chart
+new Chart(document.getElementById('activityChart'), {
+  type: 'line',
+  data: {
+    labels,
+    datasets: [
+      {
+        label: 'Новые',
+        data: {{ chart_new_users | tojson }},
+        borderColor: ACCENT,
+        backgroundColor: 'rgba(0,229,153,0.08)',
+        tension: 0.3, fill: true, pointRadius: 2,
+      },
+      {
+        label: 'DAU',
+        data: {{ chart_dau | tojson }},
+        borderColor: '#3b82f6',
+        backgroundColor: 'rgba(59,130,246,0.08)',
+        tension: 0.3, fill: true, pointRadius: 2,
+      },
+    ]
+  },
+  options: {
+    plugins: { legend: { labels: { boxWidth: 12, font: { size: 12 } } } },
+    scales: {
+      x: { ticks: { maxTicksLimit: 8, font: { size: 11 } } },
+      y: { beginAtZero: true, ticks: { precision: 0, font: { size: 11 } } },
+    },
+  }
+});
+
+// Revenue chart
+new Chart(document.getElementById('revenueChart'), {
+  type: 'bar',
+  data: {
+    labels,
+    datasets: [{
+      label: '₽',
+      data: {{ chart_revenue | tojson }},
+      backgroundColor: 'rgba(0,229,153,0.5)',
+      borderColor: ACCENT,
+      borderWidth: 1,
+      borderRadius: 3,
+    }]
+  },
+  options: {
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { maxTicksLimit: 8, font: { size: 11 } } },
+      y: { beginAtZero: true, ticks: { font: { size: 11 } } },
+    },
+  }
+});
+
+// Plans donut
+new Chart(document.getElementById('plansChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Free', 'Basic', 'Pro', 'Premium'],
+    datasets: [{
+      data: [
+        {{ plan_counts.get('free', 0) }},
+        {{ plan_counts.get('basic', 0) }},
+        {{ plan_counts.get('pro', 0) }},
+        {{ plan_counts.get('premium', 0) }},
+      ],
+      backgroundColor: ['#64748b', '#3b82f6', '#00E599', '#a855f7'],
+      borderWidth: 0,
+      hoverOffset: 6,
+    }]
+  },
+  options: {
+    cutout: '65%',
+    plugins: { legend: { display: false } },
+  }
+});
+</script>
+
 <!-- Top XP & Top Streak -->
 <div class="two-col" style="margin-top: 8px;">
   <div>
