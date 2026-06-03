@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — EngSpeech CRM{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+
+<!-- Row 1: 4 main KPIs -->
+<div class="stats-grid">
+  <div class="card">
+    <div class="card-title">Всего пользователей</div>
+    <div class="card-value">{{ total_users | int }}</div>
+    <div class="card-sub">за всё время</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Платных</div>
+    <div class="card-value text-accent">{{ paid_users | int }}</div>
+    <div class="card-sub">basic / pro / premium</div>
+  </div>
+  <div class="card">
+    <div class="card-title">DAU</div>
+    <div class="card-value">{{ dau | int }}</div>
+    <div class="card-sub">активны сегодня</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Новые сегодня</div>
+    <div class="card-value">{{ new_today | int }}</div>
+    <div class="card-sub">зарегистрировались</div>
+  </div>
+</div>
+
+<!-- Row 2: WAU / New 7d / New 30d -->
+<div class="stats-grid-3">
+  <div class="card">
+    <div class="card-title">WAU</div>
+    <div class="card-value">{{ wau | int }}</div>
+    <div class="card-sub">активны за 7 дней</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Новые за 7 дней</div>
+    <div class="card-value">{{ new_7d | int }}</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Новые за 30 дней</div>
+    <div class="card-value">{{ new_30d | int }}</div>
+  </div>
+</div>
+
+<!-- Plan breakdown -->
+<div class="section-title">Распределение по тарифам</div>
+<div class="stats-grid">
+  <div class="card">
+    <div class="card-title"><span class="badge badge-free">FREE</span></div>
+    <div class="card-value">{{ plan_counts.get('free', 0) }}</div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span class="badge badge-basic">BASIC</span></div>
+    <div class="card-value">{{ plan_counts.get('basic', 0) }}</div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span class="badge badge-pro">PRO</span></div>
+    <div class="card-value">{{ plan_counts.get('pro', 0) }}</div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span class="badge badge-premium">PREMIUM</span></div>
+    <div class="card-value">{{ plan_counts.get('premium', 0) }}</div>
+  </div>
+</div>
+
+<!-- Top XP & Top Streak -->
+<div class="two-col" style="margin-top: 8px;">
+  <div>
+    <div class="section-title">🏆 Топ по XP</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Пользователь</th>
+            <th>Уровень</th>
+            <th>XP</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in top_xp %}
+          <tr>
+            <td class="text-muted">{{ loop.index }}</td>
+            <td>
+              <a href="/crm/users/{{ u.id }}">{{ u.first_name }}</a>
+              {% if u.username %}<span class="text-muted"> @{{ u.username }}</span>{% endif %}
+            </td>
+            <td><span class="badge badge-pro">{{ u.level }}</span></td>
+            <td class="text-accent mono">{{ u.xp }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-muted">Нет данных</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-title">🔥 Топ по стрику</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Пользователь</th>
+            <th>Стрик</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in top_streak %}
+          <tr>
+            <td class="text-muted">{{ loop.index }}</td>
+            <td>
+              <a href="/crm/users/{{ u.id }}">{{ u.first_name }}</a>
+              {% if u.username %}<span class="text-muted"> @{{ u.username }}</span>{% endif %}
+            </td>
+            <td style="color: var(--warning);">🔥 {{ u.streak }} дней</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" class="text-muted">Нет данных</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Funnel events -->
+{% if funnel %}
+<div class="section-title" style="margin-top:28px;">📈 Воронка событий</div>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Событие</th>
+        <th>Кол-во</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for event, count in funnel.items() %}
+      <tr>
+        <td class="mono">{{ event }}</td>
+        <td>{{ count }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% endblock %}

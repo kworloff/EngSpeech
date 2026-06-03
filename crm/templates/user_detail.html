@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}{{ user.first_name }} — EngSpeech CRM{% endblock %}
+{% block page_title %}
+  <a href="/crm/users" style="color: var(--muted); font-size:14px; font-weight:400;">← Пользователи</a>
+  &nbsp; {{ user.first_name }}
+{% endblock %}
+
+{% block content %}
+
+<div class="two-col">
+  <!-- Left: Profile info -->
+  <div>
+    <div class="card">
+      <div style="display:flex; align-items:center; gap:14px; margin-bottom:20px;">
+        <div style="width:52px;height:52px;border-radius:50%;background:var(--accent);color:#0f172a;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;flex-shrink:0;">
+          {{ user.first_name[0] | upper }}
+        </div>
+        <div>
+          <div style="font-size:18px; font-weight:700;">{{ user.first_name }}</div>
+          {% if user.username %}
+          <div class="text-muted" style="font-size:13px;">@{{ user.username }}</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <hr class="divider">
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <div>
+          <div class="card-title">Telegram ID</div>
+          <div class="mono" style="font-size:13px;">{{ user.id }}</div>
+        </div>
+        <div>
+          <div class="card-title">Уровень</div>
+          <div><span class="badge badge-free">{{ user.level }}</span></div>
+        </div>
+        <div>
+          <div class="card-title">Тариф</div>
+          <div><span class="badge badge-{{ user.subscription }}">{{ user.subscription | upper }}</span></div>
+        </div>
+        <div>
+          <div class="card-title">Подписка до</div>
+          <div style="font-size:13px;">
+            {% if user.subscription_until %}
+              {{ user.subscription_until.strftime('%d.%m.%Y %H:%M') }}
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </div>
+        </div>
+        <div>
+          <div class="card-title">XP</div>
+          <div class="text-accent mono">{{ user.xp }}</div>
+        </div>
+        <div>
+          <div class="card-title">Стрик</div>
+          <div>{% if user.streak > 0 %}🔥 {{ user.streak }} дней{% else %}<span class="text-muted">0</span>{% endif %}</div>
+        </div>
+        <div>
+          <div class="card-title">Токены</div>
+          <div class="mono">{{ user.tokens }}</div>
+        </div>
+        <div>
+          <div class="card-title">Реферал от</div>
+          <div class="mono text-muted">{{ user.referred_by or '—' }}</div>
+        </div>
+        <div>
+          <div class="card-title">Регистрация</div>
+          <div style="font-size:13px;">{{ user.created_at.strftime('%d.%m.%Y') if user.created_at else '—' }}</div>
+        </div>
+        <div>
+          <div class="card-title">Последняя активность</div>
+          <div style="font-size:13px;">{{ user.last_active.strftime('%d.%m.%Y %H:%M') if user.last_active else '—' }}</div>
+        </div>
+      </div>
+
+      {% if user.weak_topics %}
+      <hr class="divider">
+      <div class="card-title" style="margin-bottom:6px;">Слабые темы</div>
+      <div>
+        {% for t in user.weak_topics %}
+        <span class="tag">{{ t }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if user.memory %}
+      <details>
+        <summary>Memory JSON</summary>
+        <pre>{{ user.memory | tojson(indent=2) }}</pre>
+      </details>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Right: Action forms -->
+  <div style="display:flex; flex-direction:column; gap:16px;">
+
+    <!-- Change subscription -->
+    <div class="card">
+      <div class="card-title" style="font-size:13px; margin-bottom:14px;">Изменить подписку</div>
+      <form method="post" action="/crm/users/{{ user.id }}/subscription">
+        <div class="form-group">
+          <label>Тариф</label>
+          <select name="plan">
+            {% for p in plans %}
+            <option value="{{ p }}" {% if user.subscription == p %}selected{% endif %}>{{ p | upper }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Дней (0 = без изменения срока, отрицательное = сбросить)</label>
+          <input type="number" name="days" value="30" min="-9999" max="9999">
+        </div>
+        <button type="submit" class="btn btn-primary">Применить</button>
+      </form>
+    </div>
+
+    <!-- Adjust tokens -->
+    <div class="card">
+      <div class="card-title" style="font-size:13px; margin-bottom:14px;">Токены (текущий баланс: {{ user.tokens }})</div>
+      <form method="post" action="/crm/users/{{ user.id }}/tokens">
+        <div class="form-group">
+          <label>Количество (+ добавить / − списать)</label>
+          <input type="number" name="amount" value="100">
+        </div>
+        <div class="form-group">
+          <label>Причина</label>
+          <input type="text" name="reason" placeholder="Например: бонус за активность" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Применить</button>
+      </form>
+    </div>
+
+  </div>
+</div>
+
+<!-- Token transactions -->
+{% if transactions %}
+<div class="section-title" style="margin-top:28px;">История транзакций токенов</div>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Дата</th>
+        <th>Сумма</th>
+        <th>Описание</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for tx in transactions %}
+      <tr>
+        <td class="text-muted mono" style="font-size:12px;">{{ tx.created_at.strftime('%d.%m.%Y %H:%M') if tx.created_at else '—' }}</td>
+        <td class="mono {% if tx.amount > 0 %}text-success{% else %}text-danger{% endif %}">
+          {% if tx.amount > 0 %}+{% endif %}{{ tx.amount }}
+        </td>
+        <td>{{ tx.description }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% endblock %}

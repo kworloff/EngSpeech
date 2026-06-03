@@ -5,6 +5,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
     BOT_TOKEN: str
+    BOT_USERNAME: str = "engspeech_bot"
 
     DATABASE_URL: str
     REDIS_URL: str

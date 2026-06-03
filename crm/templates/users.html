@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Пользователи — EngSpeech CRM{% endblock %}
+{% block page_title %}Пользователи{% endblock %}
+{% block topbar_extra %}<span class="text-muted" style="font-size:13px;">{{ total_count }} найдено</span>{% endblock %}
+
+{% block content %}
+
+<!-- Search -->
+<form class="search-bar" method="get" action="/crm/users"
+      hx-get="/crm/users" hx-target="#users-table" hx-push-url="true" hx-trigger="change delay:300ms from:#search-input, submit">
+  <div class="form-group" style="flex:2; min-width:200px;">
+    <label for="search-input">Поиск</label>
+    <input id="search-input" name="search" type="text" placeholder="Имя, @username или ID…" value="{{ search }}">
+  </div>
+  <div class="form-group" style="min-width:140px;">
+    <label for="plan-select">Тариф</label>
+    <select id="plan-select" name="plan">
+      <option value="">Все тарифы</option>
+      {% for p in plans %}
+      <option value="{{ p }}" {% if plan == p %}selected{% endif %}>{{ p | upper }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button type="submit" class="btn btn-primary" style="margin-bottom:0; align-self:flex-end;">Найти</button>
+</form>
+
+<!-- Table -->
+<div id="users-table">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Имя</th>
+          <th>Username</th>
+          <th>Уровень</th>
+          <th>Тариф</th>
+          <th>XP</th>
+          <th>Стрик</th>
+          <th>Регистрация</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td class="mono text-muted">{{ u.id }}</td>
+          <td>{{ u.first_name }}</td>
+          <td>{% if u.username %}<span class="text-muted">@{{ u.username }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+          <td><span class="badge badge-free">{{ u.level }}</span></td>
+          <td><span class="badge badge-{{ u.subscription }}">{{ u.subscription | upper }}</span></td>
+          <td class="text-accent mono">{{ u.xp }}</td>
+          <td>{% if u.streak > 0 %}🔥 {{ u.streak }}{% else %}<span class="text-muted">0</span>{% endif %}</td>
+          <td class="text-muted">{{ u.created_at.strftime('%d.%m.%Y') if u.created_at else '—' }}</td>
+          <td><a href="/crm/users/{{ u.id }}" class="btn btn-secondary btn-sm">Открыть</a></td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="9" class="text-muted" style="text-align:center; padding:24px;">Пользователи не найдены</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  {% if total_pages > 1 %}
+  <div class="pagination">
+    {% if page > 1 %}
+    <a href="/crm/users?search={{ search }}&plan={{ plan }}&page={{ page - 1 }}">&laquo; Назад</a>
+    {% endif %}
+
+    {% for p in range([1, page - 2]|max, [total_pages + 1, page + 3]|min) %}
+    {% if p == page %}
+    <span class="current">{{ p }}</span>
+    {% else %}
+    <a href="/crm/users?search={{ search }}&plan={{ plan }}&page={{ p }}">{{ p }}</a>
+    {% endif %}
+    {% endfor %}
+
+    {% if page < total_pages %}
+    <a href="/crm/users?search={{ search }}&plan={{ plan }}&page={{ page + 1 }}">Вперёд &raquo;</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}

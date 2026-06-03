@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Рассылка — EngSpeech CRM{% endblock %}
+{% block page_title %}Рассылка{% endblock %}
+
+{% block content %}
+
+{% if result %}
+<div class="alert {% if result.failed == 0 %}alert-success{% else %}alert-warning{% endif %}" style="font-size:14px;">
+  Рассылка завершена.
+  Отправлено: <strong>{{ result.sent }}</strong>,
+  Ошибок: <strong>{{ result.failed }}</strong>,
+  Всего получателей: <strong>{{ result.total }}</strong>
+  (сегмент: <strong>{{ result.segment }}</strong>).
+</div>
+{% endif %}
+
+<div class="card" style="max-width:640px;">
+  <div class="card-title" style="font-size:13px; margin-bottom:16px;">Отправить сообщение</div>
+
+  <div class="alert alert-warning mb-2" style="font-size:13px;">
+    ⚠️ Это действие разошлёт сообщение всем пользователям выбранного сегмента.
+    Убедитесь в правильности текста перед отправкой.
+  </div>
+
+  <form method="post" action="/crm/broadcast/send">
+    <div class="form-group">
+      <label>Сегмент получателей</label>
+      <select name="segment">
+        <option value="all">Все пользователи</option>
+        <option value="basic">Basic</option>
+        <option value="pro">Pro</option>
+        <option value="premium">Premium</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Текст сообщения (поддерживается HTML: &lt;b&gt;, &lt;i&gt;, &lt;a&gt;, &lt;code&gt; и т.д.)</label>
+      <textarea name="text" rows="8" placeholder="Введите текст рассылки...&#10;&#10;Поддерживается HTML-разметка Telegram:&#10;&lt;b&gt;жирный&lt;/b&gt;, &lt;i&gt;курсив&lt;/i&gt;, &lt;a href=&quot;...&quot;&gt;ссылка&lt;/a&gt;" required></textarea>
+    </div>
+    <button type="submit" class="btn btn-danger" onclick="return confirm('Вы уверены? Сообщение будет отправлено всем пользователям выбранного сегмента.')">
+      📢 Отправить рассылку
+    </button>
+  </form>
+</div>
+
+{% endblock %}

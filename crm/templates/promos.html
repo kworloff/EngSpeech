@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Промокоды — EngSpeech CRM{% endblock %}
+{% block page_title %}Промокоды{% endblock %}
+
+{% block content %}
+
+{% if error %}
+<div class="alert alert-danger">{{ error }}</div>
+{% endif %}
+
+<!-- Create form -->
+<div class="card mb-2">
+  <div class="card-title" style="font-size:13px; margin-bottom:16px;">Создать промокод</div>
+  <form method="post" action="/crm/promos/create" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(160px,1fr)); gap:12px; align-items:end;">
+    <div class="form-group mb-0">
+      <label>Код</label>
+      <input type="text" name="code" placeholder="PROMO2024" required>
+    </div>
+    <div class="form-group mb-0">
+      <label>Тариф</label>
+      <select name="plan" required>
+        {% for p in plans %}
+        <option value="{{ p }}">{{ p | upper }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group mb-0">
+      <label>Дней подписки</label>
+      <input type="number" name="days" value="30" min="1" required>
+    </div>
+    <div class="form-group mb-0">
+      <label>Макс. активаций</label>
+      <input type="number" name="max_activations" value="100" min="1" required>
+    </div>
+    <div class="form-group mb-0">
+      <label>Действует дней</label>
+      <input type="number" name="valid_days" value="30" min="1" required>
+    </div>
+    <div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Создать</button>
+    </div>
+  </form>
+</div>
+
+<!-- Active promos -->
+<div class="section-title">Активные промокоды ({{ active_promos | length }})</div>
+<div class="table-wrap mb-2">
+  <table>
+    <thead>
+      <tr>
+        <th>Код</th>
+        <th>Тариф</th>
+        <th>Дней</th>
+        <th>Активации</th>
+        <th>Истекает</th>
+        <th>Создан</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for promo in active_promos %}
+      <tr>
+        <td class="mono text-accent">{{ promo.code }}</td>
+        <td><span class="badge badge-{{ promo.plan }}">{{ promo.plan | upper }}</span></td>
+        <td>{{ promo.days }}</td>
+        <td>
+          <span class="{% if promo.activations_count >= promo.max_activations %}text-danger{% else %}text-success{% endif %}">
+            {{ promo.activations_count }} / {{ promo.max_activations }}
+          </span>
+        </td>
+        <td class="text-muted mono" style="font-size:12px;">{{ promo.expires_at.strftime('%d.%m.%Y') if promo.expires_at else '—' }}</td>
+        <td class="text-muted mono" style="font-size:12px;">{{ promo.created_at.strftime('%d.%m.%Y') if promo.created_at else '—' }}</td>
+        <td>
+          <form method="post" action="/crm/promos/{{ promo.id }}/disable" style="display:inline;">
+            <button type="submit" class="btn btn-danger btn-sm">Отключить</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="text-muted" style="text-align:center; padding:24px;">Нет активных промокодов</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Archived promos -->
+{% if archived_promos %}
+<details>
+  <summary style="cursor:pointer; color:var(--muted); font-size:14px; font-weight:600; padding:8px 0; user-select:none;">
+    Архив промокодов ({{ archived_promos | length }})
+  </summary>
+  <div class="table-wrap mt-1">
+    <table>
+      <thead>
+        <tr>
+          <th>Код</th>
+          <th>Тариф</th>
+          <th>Дней</th>
+          <th>Активации</th>
+          <th>Истёк</th>
+          <th>Статус</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for promo in archived_promos %}
+        <tr>
+          <td class="mono text-muted">{{ promo.code }}</td>
+          <td><span class="badge badge-{{ promo.plan }}">{{ promo.plan | upper }}</span></td>
+          <td>{{ promo.days }}</td>
+          <td class="text-muted">{{ promo.activations_count }} / {{ promo.max_activations }}</td>
+          <td class="text-muted mono" style="font-size:12px;">{{ promo.expires_at.strftime('%d.%m.%Y') if promo.expires_at else '—' }}</td>
+          <td>
+            {% if not promo.is_active %}
+            <span class="badge" style="background:rgba(239,68,68,0.15); color:var(--danger);">Отключён</span>
+            {% elif promo.activations_count >= promo.max_activations %}
+            <span class="badge" style="background:rgba(148,163,184,0.15); color:var(--muted);">Исчерпан</span>
+            {% else %}
+            <span class="badge" style="background:rgba(245,158,11,0.15); color:var(--warning);">Истёк</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>
+{% endif %}
+
+{% endblock %}

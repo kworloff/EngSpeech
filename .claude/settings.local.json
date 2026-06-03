@@ -19,7 +19,12 @@
       "Bash(python *)",
       "Bash(bash /Users/kworloff/Desktop/Work/EngSpeech/deploy.sh)",
       "Bash(curl -s \"https://openrouter.ai/api/v1/models\")",
-      "Bash(xargs ls)"
+      "Bash(xargs ls)",
+      "Bash(git pull *)",
+      "Bash(pip3 install *)",
+      "WebFetch(domain:docs.platega.io)",
+      "Bash(ssh *)",
+      "Bash(pip3 show *)"
     ]
   }
 }
