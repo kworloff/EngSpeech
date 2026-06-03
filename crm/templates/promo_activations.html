@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}{{ promo.code }} — Активации — EngSpeech CRM{% endblock %}
+{% block page_title %}
+  <a href="/crm/promos" style="color: var(--muted); font-size:14px; font-weight:400;">← Промокоды</a>
+  &nbsp; {{ promo.code }}
+{% endblock %}
+
+{% block content %}
+
+<div class="card" style="margin-bottom:24px; max-width:640px;">
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+    <div>
+      <div class="card-title">Код</div>
+      <div class="mono text-accent" style="font-size:16px; font-weight:700;">{{ promo.code }}</div>
+    </div>
+    <div>
+      <div class="card-title">Тариф</div>
+      <div><span class="badge badge-{{ promo.plan }}">{{ promo.plan | upper }}</span></div>
+    </div>
+    <div>
+      <div class="card-title">Дней подписки</div>
+      <div class="mono">{{ promo.days }}</div>
+    </div>
+    <div>
+      <div class="card-title">Активации</div>
+      <div class="mono {% if promo.activations_count >= promo.max_activations %}text-danger{% else %}text-success{% endif %}">
+        {{ promo.activations_count }} / {{ promo.max_activations }}
+      </div>
+    </div>
+    <div>
+      <div class="card-title">Истекает</div>
+      <div style="font-size:13px;">{{ promo.expires_at.strftime('%d.%m.%Y') if promo.expires_at else '—' }}</div>
+    </div>
+    <div>
+      <div class="card-title">Статус</div>
+      <div>
+        {% if promo.is_active %}
+        <span class="badge" style="background:rgba(16,185,129,0.15); color:var(--success);">Активен</span>
+        {% else %}
+        <span class="badge" style="background:rgba(239,68,68,0.15); color:var(--danger);">Отключён</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section-title">Активации ({{ activations | length }})</div>
+
+{% if activations %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Пользователь</th>
+        <th>@username</th>
+        <th>Telegram ID</th>
+        <th>Дата активации</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for user, activated_at in activations %}
+      <tr>
+        <td><a href="/crm/users/{{ user.id }}">{{ user.first_name }}</a></td>
+        <td class="text-muted">{% if user.username %}@{{ user.username }}{% else %}—{% endif %}</td>
+        <td class="mono text-muted" style="font-size:12px;">{{ user.id }}</td>
+        <td class="text-muted mono" style="font-size:12px;">{{ activated_at.strftime('%d.%m.%Y %H:%M') if activated_at else '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card">
+  <div class="text-muted" style="text-align:center; padding:24px;">Нет активаций</div>
+</div>
+{% endif %}
+
+{% endblock %}

@@ -3,6 +3,7 @@ from typing import Any, Awaitable, Callable
 from aiogram import BaseMiddleware
 from aiogram.types import TelegramObject, User as TgUser
 
+from bot.filters.admin import ADMIN_ID
 from db.session import async_session_maker
 from services.user_service import get_or_create_user, reset_daily_limits_if_needed
 
@@ -26,6 +27,14 @@ class UserMiddleware(BaseMiddleware):
                 first_name=tg_user.first_name,
             )
             await reset_daily_limits_if_needed(session, user)
+
+            if user.is_banned and tg_user.id != ADMIN_ID:
+                if hasattr(event, "answer"):
+                    await event.answer("🚫 Ваш аккаунт заблокирован. Обратитесь в поддержку.")
+                elif hasattr(event, "message") and event.message:
+                    await event.message.answer("🚫 Ваш аккаунт заблокирован. Обратитесь в поддержку.")
+                return
+
             data["user"] = user
             data["session"] = session
             return await handler(event, data)

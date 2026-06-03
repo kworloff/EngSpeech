@@ -42,4 +42,24 @@
   </form>
 </div>
 
+{% if history %}
+<div class="section-title">История рассылок</div>
+<div class="card">
+  <table class="table">
+    <thead><tr><th>Дата</th><th>Сегмент</th><th>Отправлено</th><th>Ошибки</th><th>Текст</th></tr></thead>
+    <tbody>
+    {% for h in history %}
+    <tr>
+      <td class="text-muted">{{ h.ts[:16].replace('T',' ') }}</td>
+      <td>{{ h.segment }}</td>
+      <td class="text-success">{{ h.sent }}</td>
+      <td class="text-danger">{{ h.failed }}</td>
+      <td class="text-muted" style="max-width:200px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">{{ h.text }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
 {% endblock %}

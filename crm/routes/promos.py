@@ -5,8 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from crm.templating import templates
 from crm.auth import ADMIN_IDS
 from crm.deps import get_db, require_admin
-from db.models import SubscriptionPlan
-from services.promo_service import PromoError, create_promo, list_promos
+from db.models import Promocode, SubscriptionPlan
+from services.promo_service import PromoError, create_promo, get_promo_activations, list_promos
 
 router = APIRouter()
 
@@ -34,6 +34,22 @@ async def promos_page(
             "error": error,
         },
     )
+
+
+@router.get("/promos/{promo_id}")
+async def promo_activations(
+    promo_id: int,
+    request: Request,
+    admin: dict = Depends(require_admin),
+    session: AsyncSession = Depends(get_db),
+):
+    promo = await session.get(Promocode, promo_id)
+    if not promo:
+        return RedirectResponse("/crm/promos")
+    activations = await get_promo_activations(session, promo_id)
+    return templates.TemplateResponse("promo_activations.html", {
+        "request": request, "admin": admin, "promo": promo, "activations": activations
+    })
 
 
 @router.post("/promos/create")

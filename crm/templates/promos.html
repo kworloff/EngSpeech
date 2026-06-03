@@ -60,7 +60,7 @@
     <tbody>
       {% for promo in active_promos %}
       <tr>
-        <td class="mono text-accent">{{ promo.code }}</td>
+        <td class="mono text-accent"><a href="/crm/promos/{{ promo.id }}">{{ promo.code }}</a></td>
         <td><span class="badge badge-{{ promo.plan }}">{{ promo.plan | upper }}</span></td>
         <td>{{ promo.days }}</td>
         <td>

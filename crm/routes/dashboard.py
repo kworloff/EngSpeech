@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crm.templating import templates
 from crm.deps import get_db, require_admin
-from db.models import FunnelEvent, SubscriptionPlan, User
+from db.models import FunnelEvent, Payment, SubscriptionPlan, User
 
 router = APIRouter()
 
@@ -94,6 +94,32 @@ async def dashboard(
     ).all()
     funnel = {row.event: row.cnt for row in funnel_rows}
 
+    # Revenue last 30 days
+    revenue_rows = (await session.execute(
+        select(
+            func.date_trunc('day', Payment.created_at).label('day'),
+            Payment.method,
+            func.sum(Payment.amount).label('total'),
+            func.count(Payment.id).label('cnt'),
+        )
+        .where(Payment.created_at >= thirty_days_ago)
+        .group_by(func.date_trunc('day', Payment.created_at), Payment.method)
+        .order_by(func.date_trunc('day', Payment.created_at))
+    )).all()
+
+    # Total revenue RUB
+    total_revenue_rub = (await session.execute(
+        select(func.sum(Payment.amount)).where(Payment.currency == "RUB")
+    )).scalar() or 0.0
+
+    # Method breakdown (all time)
+    method_breakdown = {}
+    for row in (await session.execute(
+        select(Payment.method, func.sum(Payment.amount).label('total'), func.count(Payment.id).label('cnt'))
+        .group_by(Payment.method)
+    )).all():
+        method_breakdown[row.method] = {"total": float(row.total or 0), "cnt": row.cnt}
+
     return templates.TemplateResponse(
         "dashboard.html",
         {
@@ -111,5 +137,8 @@ async def dashboard(
             "top_xp": top_xp_rows,
             "top_streak": top_streak_rows,
             "funnel": funnel,
+            "revenue_rows": revenue_rows,
+            "total_revenue_rub": total_revenue_rub,
+            "method_breakdown": method_breakdown,
         },
     )

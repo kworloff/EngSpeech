@@ -142,6 +142,32 @@ async def update_subscription(
     return RedirectResponse(f"/crm/users/{user_id}", status_code=303)
 
 
+@router.post("/users/{user_id}/ban")
+async def ban_user(
+    user_id: int,
+    admin: dict = Depends(require_admin),
+    session: AsyncSession = Depends(get_db),
+):
+    user = await session.get(User, user_id)
+    if user:
+        user.is_banned = True
+        await session.commit()
+    return RedirectResponse(f"/crm/users/{user_id}", status_code=303)
+
+
+@router.post("/users/{user_id}/unban")
+async def unban_user(
+    user_id: int,
+    admin: dict = Depends(require_admin),
+    session: AsyncSession = Depends(get_db),
+):
+    user = await session.get(User, user_id)
+    if user:
+        user.is_banned = False
+        await session.commit()
+    return RedirectResponse(f"/crm/users/{user_id}", status_code=303)
+
+
 @router.post("/users/{user_id}/tokens")
 async def adjust_tokens(
     request: Request,

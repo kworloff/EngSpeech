@@ -157,4 +157,39 @@
 </div>
 {% endif %}
 
+<!-- Revenue -->
+<div class="section-title">Доходы</div>
+<div class="stats-grid-3" style="margin-bottom:16px;">
+  <div class="card">
+    <div class="card-title">Всего RUB</div>
+    <div class="card-value text-accent">{{ "%.0f"|format(total_revenue_rub) }} ₽</div>
+    <div class="card-sub">все время</div>
+  </div>
+  {% for method, data in method_breakdown.items() %}
+  <div class="card">
+    <div class="card-title">{{ method | upper }}</div>
+    <div class="card-value">{{ data.cnt }}</div>
+    <div class="card-sub">платежей · {{ "%.0f"|format(data.total) }} {{ "XTR" if method == "stars" else "₽" }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% if revenue_rows %}
+<div class="card" style="margin-bottom:24px;">
+  <div class="card-title" style="margin-bottom:12px;">Платежи за 30 дней</div>
+  <table class="table">
+    <thead><tr><th>Дата</th><th>Метод</th><th>Сумма</th><th>Кол-во</th></tr></thead>
+    <tbody>
+    {% for row in revenue_rows %}
+    <tr>
+      <td>{{ row.day.strftime('%d.%m') }}</td>
+      <td><span class="badge badge-{{ row.method }}">{{ row.method }}</span></td>
+      <td>{{ "%.0f"|format(row.total) }} {{ "XTR" if row.method == "stars" else "₽" }}</td>
+      <td>{{ row.cnt }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
 {% endblock %}

@@ -11,7 +11,7 @@ from aiogram.types import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.models import GiftCode, SubscriptionPlan, User
+from db.models import GiftCode, Payment, SubscriptionPlan, User
 from db.session import async_session_maker
 from services.crypto_service import create_invoice, get_invoice
 from services.platega_service import create_sbp_payment, get_sbp_payment
@@ -162,6 +162,7 @@ async def successful_payment(message: Message, user: User, session: AsyncSession
             return
         await add_tokens(session, user, pack["tokens"], f"purchase:{pack_key}")
         await log_event(session, user.id, "tokens_bought")
+        session.add(Payment(user_id=user.id, amount=float(pack["stars"]), currency="XTR", method="stars", plan=pack_key))
         await session.commit()
         await message.answer(
             f"✅ <b>Токены зачислены!</b>\n\n"
@@ -203,6 +204,7 @@ async def successful_payment(message: Message, user: User, session: AsyncSession
 
     await _activate_subscription(user, session, plan_key, int(days_str))
     await log_event(session, user.id, "subscription_bought")
+    session.add(Payment(user_id=user.id, amount=float(cfg["stars"]), currency="XTR", method="stars", plan=plan_key))
     await session.commit()
 
     until_str = user.subscription_until.strftime("%d.%m.%Y")
@@ -524,6 +526,7 @@ async def cb_sbp_check(call: CallbackQuery, user: User, session: AsyncSession) -
 
         await _activate_subscription(user, session, plan_key, cfg["days"])
         await log_event(session, user.id, "subscription_bought")
+        session.add(Payment(user_id=user.id, amount=float(SBP_PRICES[plan_key]), currency="RUB", method="sbp", plan=plan_key))
         await session.commit()
 
         try:
@@ -574,6 +577,7 @@ async def cb_crypto_check(call: CallbackQuery, user: User, session: AsyncSession
 
         await _activate_subscription(user, session, plan_key, cfg["days"])
         await log_event(session, user.id, "subscription_bought")
+        session.add(Payment(user_id=user.id, amount=float(CRYPTO_PRICES[plan_key]), currency="RUB", method="crypto", plan=plan_key))
         await session.commit()
 
         try:

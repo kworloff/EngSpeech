@@ -40,6 +40,7 @@ class User(Base):
     subscription: Mapped[str] = mapped_column(String(16), default=SubscriptionPlan.FREE)
     subscription_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     subscription_via_promo: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_banned: Mapped[bool] = mapped_column(Boolean, default=False)
     tokens: Mapped[int] = mapped_column(Integer, default=0)
 
     messages_today: Mapped[int] = mapped_column(Integer, default=0)
@@ -155,6 +156,18 @@ class PronunciationSession(Base):
     word_count: Mapped[int] = mapped_column(Integer)
     duration: Mapped[float] = mapped_column(Float)
     problem_words: Mapped[list] = mapped_column(JSONB, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Payment(Base):
+    __tablename__ = "payments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    amount: Mapped[float] = mapped_column(Float)
+    currency: Mapped[str] = mapped_column(String(8))   # "RUB" or "XTR"
+    method: Mapped[str] = mapped_column(String(16))    # "stars", "crypto", "sbp"
+    plan: Mapped[str] = mapped_column(String(32))      # "basic", "pro", "premium", "tokens_sm", etc.
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

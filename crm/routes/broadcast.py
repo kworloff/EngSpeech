@@ -1,4 +1,6 @@
 import asyncio
+import json
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy import select
@@ -6,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crm.templating import templates
 from crm.deps import get_db, require_admin
+from crm.redis_client import get_redis
 from core.config import settings
 from db.models import SubscriptionPlan, User
 
@@ -17,12 +20,17 @@ async def broadcast_page(
     request: Request,
     admin: dict = Depends(require_admin),
 ):
+    r = await get_redis()
+    raw_history = await r.lrange("crm:broadcasts", 0, 19)
+    history = [json.loads(h) for h in raw_history]
+
     return templates.TemplateResponse(
         "broadcast.html",
         {
             "request": request,
             "admin": admin,
             "result": None,
+            "history": history,
         },
     )
 
@@ -58,6 +66,20 @@ async def broadcast_send(
 
     await bot.session.close()
 
+    r = await get_redis()
+    entry = json.dumps({
+        "text": text[:100],
+        "segment": segment,
+        "sent": sent_count,
+        "failed": failed_count,
+        "ts": datetime.now(timezone.utc).isoformat(),
+    })
+    await r.lpush("crm:broadcasts", entry)
+    await r.ltrim("crm:broadcasts", 0, 19)
+
+    raw_history = await r.lrange("crm:broadcasts", 0, 19)
+    history = [json.loads(h) for h in raw_history]
+
     return templates.TemplateResponse(
         "broadcast.html",
         {
@@ -69,5 +91,6 @@ async def broadcast_send(
                 "total": len(user_ids),
                 "segment": segment,
             },
+            "history": history,
         },
     )
