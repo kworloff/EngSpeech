@@ -24,6 +24,7 @@ COMMANDS = [
     BotCommand(command="promo",      description="🎟 Активировать промокод"),
     BotCommand(command="clear",      description="🧹 Очистить чат"),
     BotCommand(command="gift",       description="🎁 Активировать подарочный код"),
+    BotCommand(command="crm",        description="🖥 Войти в панель управления"),
 ]
 
 

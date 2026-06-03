@@ -1,3 +1,5 @@
+import secrets
+
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
@@ -802,6 +804,18 @@ async def cmd_maintenance_off(message: Message) -> None:
         f"⏱ Простой: <b>{downtime_str}</b>\n"
         f"📅 Продлено подписок: <b>{extended_count}</b>\n"
         f"📢 Уведомлено: {sent} пользователей (ошибок: {failed})"
+    )
+
+
+@router.message(IsAdmin(), Command("crm"))
+async def cmd_crm_login(message: Message) -> None:
+    code = secrets.token_hex(3).upper()
+    r = _r()
+    await r.setex(f"crm:login:{code}", 300, str(message.from_user.id))
+    await message.answer(
+        f"🔐 <b>Код для входа в CRM</b>\n\n"
+        f"<code>{code}</code>\n\n"
+        f"Действует <b>5 минут</b>. Одноразовый.",
     )
 
 

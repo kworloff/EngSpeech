@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
 
+from crm.auth import ADMIN_IDS, create_token
+from crm.redis_client import get_redis
 from crm.templating import templates
-from crm.auth import ADMIN_IDS, create_token, verify_telegram_auth
-from core.config import settings
 
 router = APIRouter()
 
@@ -12,54 +12,28 @@ router = APIRouter()
 async def login_page(request: Request, error: str = ""):
     return templates.TemplateResponse(
         "login.html",
-        {
-            "request": request,
-            "bot_username": settings.BOT_USERNAME,
-            "error": error == "1",
-        },
+        {"request": request, "error": error},
     )
 
 
-@router.get("/auth/callback")
-async def auth_callback(
-    request: Request,
-    id: str = "",
-    first_name: str = "",
-    last_name: str = "",
-    username: str = "",
-    photo_url: str = "",
-    auth_date: str = "",
-    hash: str = "",
-):
-    data = {
-        "id": id,
-        "first_name": first_name,
-        "auth_date": auth_date,
-        "hash": hash,
-    }
-    if last_name:
-        data["last_name"] = last_name
-    if username:
-        data["username"] = username
-    if photo_url:
-        data["photo_url"] = photo_url
+@router.post("/auth/code")
+async def auth_code(request: Request, code: str = Form(...)):
+    r = await get_redis()
+    key = f"crm:login:{code.strip().upper()}"
+    user_id_raw = await r.get(key)
 
-    if not verify_telegram_auth(data):
-        return RedirectResponse("/crm/login?error=1")
+    if not user_id_raw:
+        return RedirectResponse("/crm/login?error=invalid", status_code=303)
 
-    user_id = int(id)
+    user_id = int(user_id_raw)
     if user_id not in ADMIN_IDS:
-        return RedirectResponse("/crm/login?error=1")
+        return RedirectResponse("/crm/login?error=forbidden", status_code=303)
 
-    token = create_token(user_id, username)
-    response = RedirectResponse("/crm/")
-    response.set_cookie(
-        "crm_token",
-        token,
-        httponly=True,
-        samesite="lax",
-        max_age=28800,
-    )
+    await r.delete(key)
+
+    token = create_token(user_id, "admin")
+    response = RedirectResponse("/crm/", status_code=303)
+    response.set_cookie("crm_token", token, httponly=True, samesite="lax", max_age=28800)
     return response
 
 
