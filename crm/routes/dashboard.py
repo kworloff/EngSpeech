@@ -98,14 +98,14 @@ async def dashboard(
     # Revenue last 30 days
     revenue_rows = (await session.execute(
         select(
-            func.date_trunc('day', Payment.created_at).label('day'),
+            func.date(Payment.created_at).label('day'),
             Payment.method,
             func.sum(Payment.amount).label('total'),
             func.count(Payment.id).label('cnt'),
         )
         .where(Payment.created_at >= thirty_days_ago)
-        .group_by(func.date_trunc('day', Payment.created_at), Payment.method)
-        .order_by(func.date_trunc('day', Payment.created_at))
+        .group_by(func.date(Payment.created_at), Payment.method)
+        .order_by(func.date(Payment.created_at))
     )).all()
 
     # Total revenue RUB
