@@ -11,6 +11,7 @@ from aiogram.types import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.filters.admin import ADMIN_ID
 from db.models import GiftCode, SubscriptionPlan, User
 from db.session import async_session_maker
 from services.crypto_service import create_invoice, get_invoice
@@ -45,7 +46,8 @@ PLAN_CONFIG = {
 }
 
 CRYPTO_PRICES = {"basic": "299", "pro": "499", "premium": "999"}
-SBP_PRICES = {"basic": 299, "pro": 499, "premium": 999}
+SBP_PRICES = {"basic": 10, "pro": 10, "premium": 10}  # TODO: restore 299/499/999 after testing
+_SBP_TEST_MODE = True  # TODO: set False to open for all users
 
 CRYPTO_TOKEN_PRICES = {k: v["rub"] for k, v in TOKEN_PACKS.items()}
 
@@ -424,6 +426,9 @@ def _sbp_plans_kb() -> InlineKeyboardMarkup:
 
 @router.callback_query(F.data == "sub:sbp_menu")
 async def cb_sbp_menu(call: CallbackQuery) -> None:
+    if _SBP_TEST_MODE and call.from_user.id != ADMIN_ID:
+        await call.answer("СБП временно недоступен — скоро откроем!", show_alert=True)
+        return
     await call.answer()
     await call.message.answer(
         "🏦 <b>Оплата через СБП</b>\n\n"
