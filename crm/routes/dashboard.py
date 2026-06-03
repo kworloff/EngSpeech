@@ -69,6 +69,10 @@ async def dashboard(
         )
     ).scalar() or 0
 
+    total_messages = (
+        await session.execute(select(func.sum(User.total_messages)))
+    ).scalar() or 0
+
     top_xp_rows = (
         await session.execute(
             select(User).order_by(User.xp.desc()).limit(5)
@@ -103,6 +107,7 @@ async def dashboard(
             "new_30d": new_30d,
             "dau": dau,
             "wau": wau,
+            "total_messages": total_messages,
             "top_xp": top_xp_rows,
             "top_streak": top_streak_rows,
             "funnel": funnel,

@@ -44,6 +44,7 @@ class User(Base):
 
     messages_today: Mapped[int] = mapped_column(Integer, default=0)
     voices_today: Mapped[int] = mapped_column(Integer, default=0)
+    total_messages: Mapped[int] = mapped_column(Integer, default=0)
     limits_reset_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     weak_topics: Mapped[list] = mapped_column(JSONB, default=list)

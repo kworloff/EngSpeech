@@ -189,6 +189,7 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
         context = [{"role": "assistant", "content": reply}]
         await context_store.set_context(user_id, context)
         user.messages_today += 1
+        user.total_messages += 1
         _log_today_activity(user)
         level_up = await award_xp(session, user, "topic_start")
         await session.commit()
@@ -236,6 +237,7 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
     await context_store.set_context(user_id, context)
 
     user.messages_today += 1
+    user.total_messages += 1
     _log_today_activity(user)
     level_up, was_farm, xp_earned = await award_chat_xp_scored(session, user, message.text, metrics)
     await session.commit()
