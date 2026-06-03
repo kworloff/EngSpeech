@@ -27,6 +27,9 @@ class Settings(BaseSettings):
 
     OPENAI_API_KEY: str = ""  # for Whisper verbose_json pronunciation scoring
 
+    PLATEGA_MERCHANT_ID: str = ""
+    PLATEGA_SECRET: str = ""
+
     BILLING_ALERT_THRESHOLD: float = 5.0  # USD, alert when balance drops below this
 
 

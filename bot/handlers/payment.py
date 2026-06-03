@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from db.models import GiftCode, SubscriptionPlan, User
 from db.session import async_session_maker
 from services.crypto_service import create_invoice, get_invoice
+from services.platega_service import create_sbp_payment, get_sbp_payment
 from services.funnel_service import log_event
 from services.token_service import TOKEN_PACKS, add_tokens
 
@@ -44,6 +45,7 @@ PLAN_CONFIG = {
 }
 
 CRYPTO_PRICES = {"basic": "299", "pro": "499", "premium": "999"}
+SBP_PRICES = {"basic": 299, "pro": 499, "premium": 999}
 
 CRYPTO_TOKEN_PRICES = {k: v["rub"] for k, v in TOKEN_PACKS.items()}
 
@@ -406,6 +408,126 @@ async def cb_check_tokens_crypto(call: CallbackQuery, user: User, session: Async
         )
     elif status == "expired":
         await call.answer("Инвойс истёк. Создай новый.", show_alert=True)
+    else:
+        await call.answer("Оплата ещё не прошла. Попробуй через минуту.", show_alert=True)
+
+
+# ── СБП (Platega) ──────────────────────────────────────────────────────────────
+
+def _sbp_plans_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="⭐ Basic — 299 ₽", callback_data="sbp:buy:basic")],
+        [InlineKeyboardButton(text="🚀 Pro — 499 ₽", callback_data="sbp:buy:pro", style="primary")],
+        [InlineKeyboardButton(text="💎 Premium — 999 ₽", callback_data="sbp:buy:premium", style="success")],
+    ])
+
+
+@router.callback_query(F.data == "sub:sbp_menu")
+async def cb_sbp_menu(call: CallbackQuery) -> None:
+    await call.answer()
+    await call.message.answer(
+        "🏦 <b>Оплата через СБП</b>\n\n"
+        "Моментальный перевод через Систему Быстрых Платежей.\n"
+        "Принимают все российские банки.\n\n"
+        "⭐ <b>Basic — 299 ₽</b> · 30 дней\n"
+        "🚀 <b>Pro — 499 ₽</b> · 30 дней\n"
+        "💎 <b>Premium — 999 ₽</b> · 30 дней",
+        reply_markup=_sbp_plans_kb(),
+    )
+
+
+@router.callback_query(F.data.startswith("sbp:buy:"))
+async def cb_sbp_buy(call: CallbackQuery, user: User) -> None:
+    plan_key = call.data.split(":")[2]
+    if plan_key not in PLAN_CONFIG:
+        await call.answer("Неизвестный тариф.", show_alert=True)
+        return
+
+    await call.answer()
+    await call.message.bot.send_chat_action(call.message.chat.id, "typing")
+
+    cfg = PLAN_CONFIG[plan_key]
+    amount = SBP_PRICES[plan_key]
+
+    try:
+        tx = await create_sbp_payment(
+            amount=amount,
+            description=f"EngSpeech {cfg['label']}",
+            payload=f"{plan_key}:{user.id}",
+        )
+    except Exception as e:
+        await call.message.answer(f"❌ Ошибка при создании платежа:\n<code>{e}</code>")
+        return
+
+    tx_id = tx.get("transactionId", "")
+    pay_url = tx.get("redirect", "")
+    expires = tx.get("expiresIn", "15 мин")
+
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🏦 Оплатить через СБП", url=pay_url)],
+        [InlineKeyboardButton(
+            text="✅ Я оплатил",
+            callback_data=f"sbp:check:{tx_id}:{plan_key}",
+            style="success",
+        )],
+    ])
+    await call.message.answer(
+        f"🏦 <b>Платёж создан</b>\n\n"
+        f"Тариф: <b>{cfg['label']}</b>\n"
+        f"Сумма: <b>{amount} ₽</b>\n"
+        f"Действует: <b>{expires}</b>\n\n"
+        "Нажми кнопку ниже для оплаты, затем «✅ Я оплатил».",
+        reply_markup=kb,
+    )
+
+
+@router.callback_query(F.data.startswith("sbp:check:"))
+async def cb_sbp_check(call: CallbackQuery, user: User, session: AsyncSession) -> None:
+    parts = call.data.split(":")
+    # callback_data = "sbp:check:{uuid}:{plan_key}"
+    # UUID contains hyphens but no colons, so parts[2] is the UUID, parts[3] is plan_key
+    tx_id = parts[2]
+    plan_key = parts[3]
+    cfg = PLAN_CONFIG.get(plan_key)
+    if not cfg:
+        await call.answer("Ошибка тарифа.", show_alert=True)
+        return
+
+    await call.answer("Проверяю оплату...")
+
+    try:
+        tx = await get_sbp_payment(tx_id)
+    except Exception:
+        await call.answer("Не удалось проверить. Попробуй через минуту.", show_alert=True)
+        return
+
+    status = tx.get("status", "")
+
+    if status == "CONFIRMED":
+        payload = tx.get("payload", "")
+        parts_p = payload.split(":")
+        if len(parts_p) >= 2 and int(parts_p[-1]) != user.id:
+            await call.answer("Этот платёж не твой.", show_alert=True)
+            return
+
+        await _activate_subscription(user, session, plan_key, cfg["days"])
+        await log_event(session, user.id, "subscription_bought")
+        await session.commit()
+
+        try:
+            await call.message.edit_reply_markup(reply_markup=None)
+        except Exception:
+            pass
+
+        until_str = user.subscription_until.strftime("%d.%m.%Y")
+        await call.message.answer(
+            f"✅ <b>Оплата подтверждена!</b>\n\n"
+            f"Тариф: <b>{cfg['label']}</b>\n"
+            f"Действует до: <b>{until_str}</b>\n\n"
+            "Приятного обучения! 🚀",
+        )
+    elif status == "CANCELED":
+        await call.answer("Платёж отменён. Создай новый.", show_alert=True)
     else:
         await call.answer("Оплата ещё не прошла. Попробуй через минуту.", show_alert=True)
 

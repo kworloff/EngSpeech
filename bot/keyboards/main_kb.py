@@ -75,7 +75,8 @@ def upgrade_inline() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [InlineKeyboardButton(text="🪙 Купить токены (быстро)", callback_data="tokens:menu")],
+            [InlineKeyboardButton(text="🏦 Подписка — СБП", callback_data="sub:sbp_menu", style="success")],
             [InlineKeyboardButton(text="⭐ Подписка — Stars", callback_data="sub:stars_menu", style="primary")],
-            [InlineKeyboardButton(text="💳 Подписка — крипта", callback_data="sub:crypto_menu", style="success")],
+            [InlineKeyboardButton(text="💳 Подписка — крипта", callback_data="sub:crypto_menu")],
         ]
     )

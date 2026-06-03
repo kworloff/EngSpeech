@@ -188,6 +188,6 @@ async def menu_premium(message: Message, user: User) -> None:
         "    Безлимит · GPT-5.4-nano · Персональная память\n\n"
         "💎  <b>Premium · 999 ₽ / мес</b>\n"
         "    Всё из Pro + Аналитика + Приоритетный ответ\n\n"
-        "<i>Принимаем Telegram Stars и криптовалюту</i>\n",
+        "<i>Принимаем СБП, Telegram Stars и криптовалюту</i>\n",
         reply_markup=upgrade_inline(),
     )
