@@ -3,7 +3,8 @@
 **Канал:** @engspeech  
 **Бот:** @engspeech_bot  
 **Tone:** tech-friendly, без академизма, юмор + польза  
-**Аудитория:** 18–34, IT / фриланс / удалёнка, уровень B1–C1
+**Аудитория:** 18–34, IT / фриланс / удалёнка, уровень B1–C1  
+**Разметка постов:** Telegram MarkdownV2 — `*жирный*`, `_курсив_`, `` `код` ``
 
 ---
 
@@ -26,20 +27,20 @@
 ### Пост 1 — 🎤 Слово дня
 
 ```
-🎤 Слово дня: <b>overthink</b>
+🎤 Слово дня: *overthink*
 
-<i>[ˌoʊvərˈθɪŋk]</i> — думать слишком долго, накручивать
+_\[ˌoʊvərˈθɪŋk\]_ — думать слишком долго, накручивать
 
-Это не «думать много» — это когда голова гоняет одну мысль по кругу и парализует.
+Это не «думать много» — это когда голова гоняет одну мысль по кругу и парализует\.
 
-💬 <i>"Stop overthinking and just ship it."</i>
-💬 <i>"I tend to overthink every email before sending."</i>
+💬 _"Stop overthinking and just ship it\."_
+💬 _"I tend to overthink every email before sending\."_
 
-📌 Антоним в контексте: <b>act on instinct</b>
+📌 Антоним в контексте: *act on instinct*
 
-Звучит в стендапах, дейли-ретро, в переписке с командой — везде.
+Звучит в стендапах, дейли\-ретро, в переписке с командой — везде\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -47,22 +48,22 @@
 ### Пост 2 — 💀 Разбор ошибки
 
 ```
-💀 <b>Ошибка №1 на любом собеседовании</b>
+💀 *Ошибка №1 на любом собеседовании*
 
-❌ <i>"I am agree with you"</i>
-✅ <b>"I agree with you"</b>
+❌ _"I am agree with you"_
+✅ *"I agree with you"*
 
-Почему так? <b>Agree</b> — это глагол, не прилагательное.
-"Am agree" — как сказать "am want". Логика ломается.
+Почему так? *Agree* — это глагол, не прилагательное\.
+"Am agree" — как сказать "am want"\. Логика ломается\.
 
-❌ <i>"I am not agree"</i>
-✅ <b>"I don't agree"</b> / <b>"I disagree"</b>
+❌ _"I am not agree"_
+✅ *"I don't agree"* / *"I disagree"*
 
-Запомни: <b>agree, disagree, approve, suggest</b> — глаголы без "am/is/are" перед ними.
+Запомни: *agree, disagree, approve, suggest* — глаголы без "am/is/are" перед ними\.
 
-Одна из самых частых ошибок на интервью — и одна из самых лёгких для исправления.
+Одна из самых частых ошибок на интервью — и одна из самых лёгких для исправления\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -70,22 +71,22 @@
 ### Пост 3 — 🌶 Slang
 
 ```
-🌶 <b>"Ship it"</b> — не про корабль
+🌶 *"Ship it"* — не про корабль
 
-В IT <b>ship it</b> = выкатить фичу в прод. Но вышло за пределы разработки.
+В IT *ship it* = выкатить фичу в прод\. Но вышло за пределы разработки\.
 
-Сейчас значит: просто сделай и выпусти. Перестань перфекционить.
+Сейчас значит: просто сделай и выпусти\. Перестань перфекционить\.
 
-🔥 <i>"It's good enough. Ship it."</i>
-🔥 <i>"We've been polishing this for 3 weeks — just ship it."</i>
-🔥 <b>"Ship it mindset"</b> — культура быстрого запуска без страха
+🔥 _"It's good enough\. Ship it\."_
+🔥 _"We've been polishing this for 3 weeks — just ship it\."_
+🔥 *"Ship it mindset"* — культура быстрого запуска без страха
 
-Противоположность: <b>analysis paralysis</b> (когда думаешь вместо того, чтобы делать)
+Противоположность: *analysis paralysis* \(когда думаешь вместо того, чтобы делать\)
 
 ✅ Юзай в: митинги, продуктовые обсуждения, чат с командой
 ❌ Не юзай в: письма клиентам, формальные документы
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -93,20 +94,20 @@
 ### Пост 4 — 📊 Mini-quiz
 
 ```
-📊 <b>Quick quiz — одна секунда, проверь себя</b>
+📊 *Quick quiz — одна секунда, проверь себя*
 
 Как правильно?
 
-A) <i>She has went to the meeting</i>
-B) <i>She went to the meeting yesterday</i>
-C) <i>She has gone to the meeting yesterday</i>
-D) <i>She did went to the meeting</i>
+A\) _She has went to the meeting_
+B\) _She went to the meeting yesterday_
+C\) _She has gone to the meeting yesterday_
+D\) _She did went to the meeting_
 
 ⏰ Ответ через 2 часа
 
-Разбор всех вариантов + объяснение <b>Present Perfect vs Past Simple</b> — в боте.
+Разбор всех вариантов \+ объяснение *Present Perfect vs Past Simple* — в боте\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 *(Ответ: B — Past Simple с yesterday, Present Perfect не сочетается с конкретным временем в прошлом)*
@@ -116,21 +117,21 @@ D) <i>She did went to the meeting</i>
 ### Пост 5 — 🎤 Слово дня
 
 ```
-🎤 Слово дня: <b>procrastinate</b>
+🎤 Слово дня: *procrastinate*
 
-<i>[prəˈkræstɪneɪt]</i> — откладывать на потом, тянуть резину
+_\[prəˈkræstɪneɪt\]_ — откладывать на потом, тянуть резину
 
-Это не просто «опаздывать» — это сознательное откладывание несмотря на понимание последствий.
+Это не просто «опаздывать» — это сознательное откладывание несмотря на понимание последствий\.
 
-💬 <i>"I've been procrastinating on that PR for a week."</i>
-💬 <i>"Stop procrastinating and open your English app."</i>
+💬 _"I've been procrastinating on that PR for a week\."_
+💬 _"Stop procrastinating and open your English app\."_
 
-📌 Существительное: <b>procrastination</b>
-📌 Тот, кто откладывает: <b>procrastinator</b>
+📌 Существительное: *procrastination*
+📌 Тот, кто откладывает: *procrastinator*
 
-Слово знают все носители. Если скажешь его в разговоре — сразу +1 к доверию.
+Слово знают все носители\. Если скажешь его в разговоре — сразу \+1 к доверию\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -138,24 +139,24 @@ D) <i>She did went to the meeting</i>
 ### Пост 6 — 💀 Разбор ошибки
 
 ```
-💀 <b>"Make a photo"</b> — классика
+💀 *"Make a photo"* — классика
 
-❌ <i>"Let me make a photo of this"</i>
-✅ <b>"Let me take a photo of this"</b>
+❌ _"Let me make a photo of this"_
+✅ *"Let me take a photo of this"*
 
-Логика по-русски: сделать фото. Логика по-английски: взять/поймать момент.
+Логика по\-русски: сделать фото\. Логика по\-английски: взять/поймать момент\.
 
 Так же работает:
-❌ make a shower → ✅ <b>take a shower</b>
-❌ make a walk → ✅ <b>take a walk</b> / go for a walk
-❌ make a rest → ✅ <b>take a rest</b> / have a rest
+❌ make a shower → ✅ *take a shower*
+❌ make a walk → ✅ *take a walk* / go for a walk
+❌ make a rest → ✅ *take a rest* / have a rest
 
-Запомни: <b>take</b> — это про действия которые ты «берёшь» (время, момент, шанс).
+Запомни: *take* — это про действия которые ты «берёшь» \(время, момент, шанс\)\.
 
-💬 <i>"Can you take a photo of us?"</i>
-💬 <i>"I need to take a break."</i>
+💬 _"Can you take a photo of us?"_
+💬 _"I need to take a break\."_
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -163,20 +164,20 @@ D) <i>She did went to the meeting</i>
 ### Пост 7 — 🌶 Slang
 
 ```
-🌶 <b>Ghosting</b> — не только про дейтинг
+🌶 *Ghosting* — не только про дейтинг
 
-Все знают ghosting в романтике. Но слово давно переехало в профессиональный контекст.
+Все знают ghosting в романтике\. Но слово давно переехало в профессиональный контекст\.
 
 👻 Ghosting на работе:
-— Рекрутер прошёл интервью и пропал → <i>"The recruiter ghosted me after the final round."</i>
-— Клиент перестал отвечать → <i>"The client has been ghosting us for two weeks."</i>
-— Коллега не отвечает на Slack → <i>"Why is he ghosting the whole team?"</i>
+— Рекрутер прошёл интервью и пропал → _"The recruiter ghosted me after the final round\."_
+— Клиент перестал отвечать → _"The client has been ghosting us for two weeks\."_
+— Коллега не отвечает на Slack → _"Why is he ghosting the whole team?"_
 
-🔄 Обратное: <i>"I've been ghosting my inbox"</i> = игнорирую входящие
+🔄 Обратное: _"I've been ghosting my inbox"_ = игнорирую входящие
 
-Антоним: <b>circle back</b> (вернуться к теме)
+Антоним: *circle back* \(вернуться к теме\)
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -184,23 +185,23 @@ D) <i>She did went to the meeting</i>
 ### Пост 8 — 🚀 Use-case
 
 ```
-🚀 <b>История: с B1 до оффера в немецкий стартап за 5 месяцев</b>
+🚀 *История: с B1 до оффера в немецкий стартап за 5 месяцев*
 
-<i>Денис, 27, бэкенд-разработчик из Екатеринбурга.</i>
+_Денис, 27, бэкенд\-разработчик из Екатеринбурга\._
 
-Месяц 1: тест в боте показал B1. Говорил медленно, боялся собеседований.
-Месяц 2–3: каждый день 15 минут — чат с ботом на темы из работы (архитектура, деплой, PR-ревью).
-Месяц 4: прошёл mock interview в сценарии «IT-собеседование» — понял что застреваю на behavioural questions.
-Месяц 5: 3 реальных интервью → оффер.
+Месяц 1: тест в боте показал B1\. Говорил медленно, боялся собеседований\.
+Месяц 2–3: каждый день 15 минут — чат с ботом на темы из работы\.
+Месяц 4: прошёл mock interview — понял что застреваю на behavioural questions\.
+Месяц 5: 3 реальных интервью → оффер\.
 
-<b>Что сработало:</b>
-→ Говорил на темы которые уже знал на русском — мозг не тратил ресурс на содержание
+*Что сработало:*
+→ Говорил на темы которые уже знал на русском
 → Бот исправлял ошибки сразу, не накапливал плохие привычки
-→ Словарь вырос с 400 до 1300+ слов
+→ Словарь вырос с 400 до 1300\+ слов
 
-<i>"Главное — не ждать 'нужного уровня'. Его не будет. Просто начни говорить о своей работе."</i>
+_"Главное — не ждать 'нужного уровня'\. Его не будет\. Просто начни говорить о своей работе\."_
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -208,24 +209,24 @@ D) <i>She did went to the meeting</i>
 ### Пост 9 — 🎤 Слово дня
 
 ```
-🎤 Слово дня: <b>bandwidth</b>
+🎤 Слово дня: *bandwidth*
 
-<i>[ˈbændwɪdθ]</i> — в IT: пропускная способность
-Но в разговорном: <b>время и ресурс человека</b>
+_\[ˈbændwɪdθ\]_ — в IT: пропускная способность
+Но в разговорном: *время и ресурс человека*
 
-💬 <i>"I don't have the bandwidth for this right now."</i>
+💬 _"I don't have the bandwidth for this right now\."_
    = У меня сейчас нет ресурса на это
 
-💬 <i>"Do you have bandwidth to review this PR?"</i>
+💬 _"Do you have bandwidth to review this PR?"_
    = Есть время/силы глянуть пиар?
 
-💬 <i>"We're stretched thin — no one has bandwidth."</i>
+💬 _"We're stretched thin — no one has bandwidth\."_
    = Все загружены под завязку
 
-Звучит органично в удалённых командах и переписке с иностранными коллегами.
-Использовать вместо <i>"I'm busy"</i> — звучит профессиональнее.
+Звучит органично в удалённых командах и переписке с иностранными коллегами\.
+Использовать вместо _"I'm busy"_ — звучит профессиональнее\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -233,27 +234,27 @@ D) <i>She did went to the meeting</i>
 ### Пост 10 — 💀 Разбор ошибки
 
 ```
-💀 <b>"Explain me this"</b> — почему конструкция не работает
+💀 *"Explain me this"* — почему конструкция не работает
 
-❌ <i>"Can you explain me this function?"</i>
-✅ <b>"Can you explain this function to me?"</b>
-✅ <b>"Can you walk me through this?"</b>
+❌ _"Can you explain me this function?"_
+✅ *"Can you explain this function to me?"*
+✅ *"Can you walk me through this?"*
 
-<b>Explain</b> требует предлога <b>to</b> перед человеком.
-Без него конструкция разваливается — это одна из самых заметных ошибок для носителей.
+*Explain* требует предлога *to* перед человеком\.
+Без него конструкция разваливается — одна из самых заметных ошибок для носителей\.
 
 Тот же паттерн:
-❌ <i>"Describe me your experience"</i>
-✅ <b>"Describe your experience to me"</b>
+❌ _"Describe me your experience"_
+✅ *"Describe your experience to me"*
 
-❌ <i>"Suggest me something"</i>
-✅ <b>"Suggest something to me"</b> / "Give me a suggestion"
+❌ _"Suggest me something"_
+✅ *"Suggest something to me"*
 
-Глаголы где нужен <b>to</b>: explain, describe, suggest, propose, announce, introduce
+Глаголы где нужен *to*: explain, describe, suggest, propose, announce, introduce
 
-Запомни один раз — и больше не придётся думать об этом.
+Запомни один раз — и больше не придётся думать об этом\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -261,21 +262,21 @@ D) <i>She did went to the meeting</i>
 ### Пост 11 — 🌶 Slang
 
 ```
-🌶 <b>Lowkey</b> vs <b>Highkey</b> — два слова которые делают речь живой
+🌶 *Lowkey* vs *Highkey* — два слова которые делают речь живой
 
-<b>lowkey</b> = немного, тихо, как бы / <b>highkey</b> = очень, явно, без стеснения
+*lowkey* = немного, тихо, как бы / *highkey* = очень, явно, без стеснения
 
-💬 <i>"I'm lowkey obsessed with this track."</i> — немного подсел
-💬 <i>"He's highkey stressed about the deadline."</i> — явно нервничает
-💬 <i>"Lowkey don't want to go to this meeting."</i> — честно, не хочу
+💬 _"I'm lowkey obsessed with this track\."_ — немного подсел
+💬 _"He's highkey stressed about the deadline\."_ — явно нервничает
+💬 _"Lowkey don't want to go to this meeting\."_ — честно, не хочу
 
 Разница от "a bit" / "very":
-— lowkey/highkey добавляют оттенок честности, как будто признаёшься в чём-то
+— lowkey/highkey добавляют оттенок честности, как будто признаёшься в чём\-то
 — звучит живо в мессенджерах, созвонах, small talk
 
 ❌ Не юзать в: презентации, официальные письма, резюме
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -283,21 +284,21 @@ D) <i>She did went to the meeting</i>
 ### Пост 12 — 📊 Mini-quiz
 
 ```
-📊 <b>Три варианта. Один правильный.</b>
+📊 *Три варианта\. Один правильный\.*
 
-<i>"I ___ in this company for 3 years."</i>
+_"I \_\_\_ in this company for 3 years\."_
 
-A) work
-B) am working
-C) have been working
+A\) work
+B\) am working
+C\) have been working
 
 ⏰ Ответ через 2 часа
 
-Подсказка: ты всё ещё работаешь там. Это важно.
+Подсказка: ты всё ещё работаешь там\. Это важно\.
 
-Объяснение <b>Present Perfect Continuous</b> и когда он нужен — в боте.
+Объяснение *Present Perfect Continuous* и когда он нужен — в боте\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 *(Ответ: C — Present Perfect Continuous, действие началось в прошлом и продолжается сейчас)*
@@ -307,20 +308,20 @@ C) have been working
 ### Пост 13 — 🎤 Слово дня
 
 ```
-🎤 Слово дня: <b>heads-up</b>
+🎤 Слово дня: *heads\-up*
 
-<i>[ˈhedz ʌp]</i> — предупреждение, уведомление заранее
+_\[ˈhedz ʌp\]_ — предупреждение, уведомление заранее
 
-💬 <i>"Just a heads-up — the client meeting moved to 4 PM."</i>
-💬 <i>"Thanks for the heads-up!"</i> (= спасибо что предупредил)
-💬 <i>"Give me a heads-up before you deploy."</i> (= предупреди меня)
+💬 _"Just a heads\-up — the client meeting moved to 4 PM\."_
+💬 _"Thanks for the heads\-up\!"_ \(= спасибо что предупредил\)
+💬 _"Give me a heads\-up before you deploy\."_ \(= предупреди меня\)
 
-📌 Как глагол: <i>"heads-up me if anything changes"</i> (разговорно)
+📌 Как глагол: _"heads\-up me if anything changes"_ \(разговорно\)
 
-Встречается в каждом втором Slack-сообщении в англоязычных командах.
-Знаешь слово — сразу чувствуешь себя увереннее в переписке.
+Встречается в каждом втором Slack\-сообщении в англоязычных командах\.
+Знаешь слово — сразу чувствуешь себя увереннее в переписке\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -328,24 +329,24 @@ C) have been working
 ### Пост 14 — 💀 Разбор ошибки
 
 ```
-💀 <b>"I feel myself good"</b> — никогда больше
+💀 *"I feel myself good"* — никогда больше
 
-❌ <i>"I feel myself good today"</i>
-✅ <b>"I feel good today"</b>
+❌ _"I feel myself good today"_
+✅ *"I feel good today"*
 
-В английском <b>feel</b> + прилагательное описывает состояние без возвратного местоимения.
+В английском *feel* \+ прилагательное описывает состояние без возвратного местоимения\.
 
-<i>"Feel myself"</i> в этом контексте звучит очень странно для носителей — совсем другое значение. 😅
+_"Feel myself"_ в этом контексте звучит очень странно для носителей — совсем другое значение\. 😅
 
-❌ <i>"I feel myself tired"</i>
-✅ <b>"I feel tired"</b>
+❌ _"I feel myself tired"_
+✅ *"I feel tired"*
 
-❌ <i>"She found herself a new job"</i> ← это ПРАВИЛЬНО (нашла себе работу)
+❌ _"She found herself a new job"_ ← это ПРАВИЛЬНО \(нашла себе работу\)
 ✅ Исключение: find yourself, hurt yourself — там myself нужен
 
-Итого: <b>feel, look, seem, sound, taste, smell</b> — без myself.
+Итого: *feel, look, seem, sound, taste, smell* — без myself\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -353,23 +354,23 @@ C) have been working
 ### Пост 15 — 🌶 Slang
 
 ```
-🌶 <b>No cap</b> — одно из самых частых слов Gen Z
+🌶 *No cap* — одно из самых частых слов Gen Z
 
-<b>no cap</b> = без преувеличения, честно, серьёзно говорю
-<b>cap</b> = ложь, преувеличение
+*no cap* = без преувеличения, честно, серьёзно говорю
+*cap* = ложь, преувеличение
 
-💬 <i>"That presentation was the best I've ever seen, no cap."</i>
-💬 <i>"No cap, I studied for this interview for a month."</i>
-💬 <i>"Stop capping — you didn't actually read the docs."</i>
+💬 _"That presentation was the best I've ever seen, no cap\."_
+💬 _"No cap, I studied for this interview for a month\."_
+💬 _"Stop capping — you didn't actually read the docs\."_
 
-Откуда: хип-хоп культура, TikTok, теперь везде
+Откуда: хип\-хоп культура, TikTok, теперь везде
 
-Эквивалент: <b>"for real", "honestly", "I'm not joking"</b>
+Эквивалент: *"for real", "honestly", "I'm not joking"*
 
 ✅ Юзать в: неформальный чат, созвон с молодой командой
 ❌ Не юзать в: стендап с клиентом из Германии 😅
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -377,24 +378,24 @@ C) have been working
 ### Пост 16 — 🎤 Фраза дня
 
 ```
-🎤 Фраза дня: <b>Could you elaborate on that?</b>
+🎤 Фраза дня: *Could you elaborate on that?*
 
-<i>[ɪˈlæbəreɪt]</i> — объяснить подробнее, развернуть мысль
+_\[ɪˈlæbəreɪt\]_ — объяснить подробнее, развернуть мысль
 
-Звучит нейтрально и профессионально. Используй вместо <i>"What do you mean?"</i> или вечного <i>"Sorry?"</i>
+Звучит нейтрально и профессионально\. Используй вместо _"What do you mean?"_ или вечного _"Sorry?"_
 
-💬 <i>"Could you elaborate on that point?"</i>
-💬 <i>"I'd love for you to elaborate on your vision."</i>
-💬 <i>"Can you elaborate a bit?"</i>
+💬 _"Could you elaborate on that point?"_
+💬 _"I'd love for you to elaborate on your vision\."_
+💬 _"Can you elaborate a bit?"_
 
 📌 По уровню формальности:
-— формально: <b>"Could you elaborate on that?"</b>
-— нейтрально: <b>"Can you elaborate?"</b>
-— дружески: <b>"Tell me more about that"</b>
+— формально: *"Could you elaborate on that?"*
+— нейтрально: *"Can you elaborate?"*
+— дружески: *"Tell me more about that"*
 
-Особенно полезна на интервью когда не расслышал или не понял — выглядишь профессионально.
+Особенно полезна на интервью когда не расслышал или не понял — выглядишь профессионально\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -402,24 +403,24 @@ C) have been working
 ### Пост 17 — 💀 Разбор ошибки
 
 ```
-💀 <b>"Listen music"</b> — миллион человек так говорят
+💀 *"Listen music"* — миллион человек так говорят
 
-❌ <i>"I like to listen music"</i>
-✅ <b>"I like to listen to music"</b>
+❌ _"I like to listen music"_
+✅ *"I like to listen to music"*
 
-❌ <i>"She's listening the podcast"</i>
-✅ <b>"She's listening to the podcast"</b>
+❌ _"She's listening the podcast"_
+✅ *"She's listening to the podcast"*
 
-<b>Listen</b> всегда с предлогом <b>to</b>.
+*Listen* всегда с предлогом *to*\.
 
 По аналогии:
-❌ "talk someone" → ✅ <b>talk to someone</b>
-❌ "reply someone" → ✅ <b>reply to someone</b>
-❌ "belong someone" → ✅ <b>belong to someone</b>
+❌ "talk someone" → ✅ *talk to someone*
+❌ "reply someone" → ✅ *reply to someone*
+❌ "belong someone" → ✅ *belong to someone*
 
-Запомни набор: <b>listen to, talk to, reply to, belong to, apply to</b> — все с to.
+Запомни набор: *listen to, talk to, reply to, belong to, apply to* — все с to\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -427,21 +428,21 @@ C) have been working
 ### Пост 18 — 🎤 Слово дня
 
 ```
-🎤 Слово дня: <b>scope creep</b>
+🎤 Слово дня: *scope creep*
 
-<i>[skəʊp kriːp]</i> — расползание задачи / незаметное расширение объёма работ
+_\[skəʊp kriːp\]_ — расползание задачи / незаметное расширение объёма работ
 
-Когда началось с «поправь кнопку», а закончилось редизайном всего продукта.
+Когда началось с «поправь кнопку», а закончилось редизайном всего продукта\.
 
-💬 <i>"We're way over budget because of scope creep."</i>
-💬 <i>"The client keeps adding features — classic scope creep."</i>
-💬 <i>"We need to push back on scope creep."</i>
+💬 _"We're way over budget because of scope creep\."_
+💬 _"The client keeps adding features — classic scope creep\."_
+💬 _"We need to push back on scope creep\."_
 
-📌 <b>Push back on</b> = отказывать, не соглашаться (профессионально)
+📌 *Push back on* = отказывать, не соглашаться \(профессионально\)
 
-Знание этого термина на переговорах с иностранными заказчиками = сразу видно что ты в теме.
+Знание этого термина на переговорах с иностранными заказчиками = сразу видно что ты в теме\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -449,24 +450,24 @@ C) have been working
 ### Пост 19 — 🌶 Slang
 
 ```
-🌶 <b>"I'm dead"</b> — не звони скорую
+🌶 *"I'm dead"* — не звони скорую
 
-В интернет-английском <b>"I'm dead"</b> = я умираю со смеху / это слишком смешно
+В интернет\-английском *"I'm dead"* = я умираю со смеху / это слишком смешно
 
-💬 <i>"This bug report is hilarious, I'm dead 💀"</i>
-💬 <i>"His reaction to the PR comments — I'm dead."</i>
+💬 _"This bug report is hilarious, I'm dead 💀"_
+💬 _"His reaction to the PR comments — I'm dead\."_
 
 Родственные выражения:
-— <b>"I'm dying"</b> — то же самое
-— <b>"This is killing me"</b> — очень смешно / очень сложно (контекстно)
+— *"I'm dying"* — то же самое
+— *"This is killing me"* — очень смешно / очень сложно \(контекстно\)
 — 💀 как реакция = I'm dead
 
-Важно: тон определяет всё. <i>"This project is killing me"</i> = устал, а не смешно.
+Важно: тон определяет всё\. _"This project is killing me"_ = устал, а не смешно\.
 
 ✅ Юзать в: неформальный чат, мемы, реакции в команде
-❌ Не юзать в: клиентская переписка, HR-встречи
+❌ Не юзать в: клиентская переписка, HR\-встречи
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -474,48 +475,48 @@ C) have been working
 ### Пост 20 — 📊 Mini-quiz
 
 ```
-📊 <b>Выбери правильный вариант для письма клиенту</b>
+📊 *Выбери правильный вариант для письма клиенту*
 
-Нужно сказать что задержишь дедлайн. Как напишешь?
+Нужно сказать что задержишь дедлайн\. Как напишешь?
 
-A) <i>"Sorry, I don't finish on time."</i>
-B) <i>"I'm afraid I won't be able to meet the deadline."</i>
-C) <i>"Unfortunately I can't do it."</i>
-D) <i>"I will be late with the task."</i>
+A\) _"Sorry, I don't finish on time\."_
+B\) _"I'm afraid I won't be able to meet the deadline\."_
+C\) _"Unfortunately I can't do it\."_
+D\) _"I will be late with the task\."_
 
 ⏰ Ответ через 2 часа
 
-Намекну: один вариант звучит профессионально, остальные — слишком прямолинейно для деловой переписки.
+Намекну: один вариант звучит профессионально, остальные — слишком прямолинейно для деловой переписки\.
 
-Как писать сложные письма на английском — в боте.
+Как писать сложные письма на английском — в боте\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
-*(Ответ: B — профессиональная формулировка с I'm afraid + won't be able to = мягко и серьёзно)*
+*(Ответ: B — I'm afraid + won't be able to = мягко и серьёзно)*
 
 ---
 
 ### Пост 21 — 🎤 Слово дня
 
 ```
-🎤 Слово дня: <b>bottleneck</b>
+🎤 Слово дня: *bottleneck*
 
-<i>[ˈbɒtlnek]</i> — узкое место, бутылочное горлышко
+_\[ˈbɒtlnek\]_ — узкое место, бутылочное горлышко
 
-В IT — компонент который тормозит всю систему.
-В бизнесе — человек или процесс который блокирует поток.
+В IT — компонент который тормозит всю систему\.
+В бизнесе — человек или процесс который блокирует поток\.
 
-💬 <i>"The database is a bottleneck in our architecture."</i>
-💬 <i>"John is the bottleneck — everything waits for his approval."</i>
-💬 <i>"We need to identify and remove the bottleneck."</i>
+💬 _"The database is a bottleneck in our architecture\."_
+💬 _"John is the bottleneck — everything waits for his approval\."_
+💬 _"We need to identify and remove the bottleneck\."_
 
-📌 Глагол: <b>to bottleneck</b> (реже, но встречается)
+📌 Глагол: *to bottleneck* \(реже, но встречается\)
 
-Метафора работает одинаково в любом контексте: код, команда, продакшн.
-Скажи это слово на следующем ретро — гарантирован кивок от всей команды.
+Метафора работает одинаково в любом контексте: код, команда, продакшн\.
+Скажи это на следующем ретро — гарантирован кивок от всей команды\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -523,23 +524,23 @@ D) <i>"I will be late with the task."</i>
 ### Пост 22 — 💀 Разбор ошибки
 
 ```
-💀 <b>"Go to home"</b> vs <b>"Go home"</b> — казалось бы мелочь
+💀 *"Go to home"* vs *"Go home"* — казалось бы мелочь
 
-❌ <i>"I'm going to home"</i>
-✅ <b>"I'm going home"</b>
+❌ _"I'm going to home"_
+✅ *"I'm going home"*
 
-❌ <i>"Let's go to home after the meeting"</i>
-✅ <b>"Let's go home after the meeting"</b>
+❌ _"Let's go to home after the meeting"_
+✅ *"Let's go home after the meeting"*
 
-<b>Home, here, there, somewhere, abroad, downtown</b> — наречия места.
-После них предлог не нужен.
+*Home, here, there, somewhere, abroad, downtown* — наречия места\.
+После них предлог не нужен\.
 
-❌ <i>"I work at home"</i> — технически можно, но звучит формально
-✅ <b>"I work from home"</b> — так говорят все в 2024
+❌ _"I work at home"_ — технически можно, но звучит формально
+✅ *"I work from home"* — так говорят все в 2024
 
-Правило: если после глагола движения стоит here/there/home/abroad — предлог убираем.
+Правило: если после глагола движения стоит here/there/home/abroad — предлог убираем\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -547,24 +548,24 @@ D) <i>"I will be late with the task."</i>
 ### Пост 23 — 🌶 Slang
 
 ```
-🌶 <b>"Spill the tea"</b> — офисные инсайды по-английски
+🌶 *"Spill the tea"* — офисные инсайды по\-английски
 
-<b>tea</b> = gossip = инсайд, слухи, закулисная информация
+*tea* = gossip = инсайд, слухи, закулисная информация
 
-💬 <i>"Spill the tea — what happened at the all-hands?"</i>
+💬 _"Spill the tea — what happened at the all\-hands?"_
    = Рассказывай что там было
 
-💬 <i>"The tea is that they're merging the two teams."</i>
-   = Инсайд в том что...
+💬 _"The tea is that they're merging the two teams\."_
+   = Инсайд в том что\.\.\.
 
-💬 <i>"That's the tea."</i> = Вот как оно есть на самом деле
+💬 _"That's the tea\."_ = Вот как оно есть на самом деле
 
-📌 <b>Spill</b> = рассказать (буквально "пролить чай")
-📌 <b>Hot tea</b> = свежие горячие новости
+📌 *Spill* = рассказать \(буквально "пролить чай"\)
+📌 *Hot tea* = свежие горячие новости
 
-Юзают в неформальных командных чатах, в small talk про компанию.
+Юзают в неформальных командных чатах, в small talk про компанию\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -572,24 +573,24 @@ D) <i>"I will be late with the task."</i>
 ### Пост 24 — 🎤 Фраза дня
 
 ```
-🎤 Фраза дня: <b>Let's circle back on this</b>
+🎤 Фраза дня: *Let's circle back on this*
 
-<b>circle back</b> = вернуться к теме / обсудить позже
+*circle back* = вернуться к теме / обсудить позже
 
-Универсальная фраза-спасение на любом митинге.
+Универсальная фраза\-спасение на любом митинге\.
 
-💬 <i>"Let's circle back on this in the next sprint."</i>
-💬 <i>"Good point — let's circle back after we hear from the client."</i>
-💬 <i>"I'll circle back with you once I have more data."</i>
+💬 _"Let's circle back on this in the next sprint\."_
+💬 _"Good point — let's circle back after we hear from the client\."_
+💬 _"I'll circle back with you once I have more data\."_
 
 📌 Синонимы:
-— <b>"Let's revisit this later"</b>
-— <b>"We'll follow up on that"</b>
-— <b>"Let's park this for now"</b> (= отложим пока)
+— *"Let's revisit this later"*
+— *"We'll follow up on that"*
+— *"Let's park this for now"* \(= отложим пока\)
 
-Когда юзать: нет времени, нет ответа, тема важная но не срочная.
+Когда юзать: нет времени, нет ответа, тема важная но не срочная\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -597,32 +598,32 @@ D) <i>"I will be late with the task."</i>
 ### Пост 25 — 💀 Разбор ошибки
 
 ```
-💀 <b>"Do a mistake"</b> — ошибка в слове «ошибка»
+💀 *"Do a mistake"* — ошибка в слове «ошибка»
 
-❌ <i>"I did a mistake in the config"</i>
-✅ <b>"I made a mistake in the config"</b>
+❌ _"I did a mistake in the config"_
+✅ *"I made a mistake in the config"*
 
-❌ <i>"Don't do mistakes"</i>
-✅ <b>"Don't make mistakes"</b>
+❌ _"Don't do mistakes"_
+✅ *"Don't make mistakes"*
 
-<b>Make a mistake</b> — фиксированное словосочетание. Не do, не create, не produce.
+*Make a mistake* — фиксированное словосочетание\. Не do, не create, не produce\.
 
-Тот же паттерн с <b>make</b>:
+Тот же паттерн с *make*:
 ✅ make a decision
 ✅ make progress
 ✅ make an effort
 ✅ make an exception
 ✅ make sense
 
-И с <b>do</b>:
+И с *do*:
 ✅ do damage
 ✅ do research
 ✅ do your best
 ✅ do harm
 
-Это коллокации — они не переводятся буквально, их надо запомнить.
+Это коллокации — они не переводятся буквально, их надо запомнить\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -630,22 +631,22 @@ D) <i>"I will be late with the task."</i>
 ### Пост 26 — 🎤 Слово дня
 
 ```
-🎤 Слово дня: <b>pivot</b>
+🎤 Слово дня: *pivot*
 
-<i>[ˈpɪvət]</i> — изменить направление, развернуться
+_\[ˈpɪvət\]_ — изменить направление, развернуться
 
-Из баскетбола — перешло в стартапы, потом везде.
+Из баскетбола — перешло в стартапы, потом везде\.
 
-💬 <i>"We pivoted from B2C to B2B last year."</i> = изменили бизнес-модель
-💬 <i>"The project is pivoting — new requirements from the client."</i>
-💬 <i>"Time to pivot our approach."</i> = пора изменить подход
+💬 _"We pivoted from B2C to B2B last year\."_ = изменили бизнес\-модель
+💬 _"The project is pivoting — new requirements from the client\."_
+💬 _"Time to pivot our approach\."_ = пора изменить подход
 
-📌 Существительное: <b>"a pivot"</b> = разворот стратегии
-📌 <b>"Pivot table"</b> — сводная таблица (Excel/Sheets) — то самое слово
+📌 Существительное: *"a pivot"* = разворот стратегии
+📌 *"Pivot table"* — сводная таблица \(Excel/Sheets\)
 
-Скажи <b>pivot</b> вместо "change direction" — сразу звучишь как человек в теме.
+Скажи *pivot* вместо "change direction" — сразу звучишь как человек в теме\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -653,26 +654,26 @@ D) <i>"I will be late with the task."</i>
 ### Пост 27 — 💀 Разбор ошибки
 
 ```
-💀 <b>"Open the computer"</b> — компьютер не дверь
+💀 *"Open the computer"* — компьютер не дверь
 
-❌ <i>"Can you open the computer?"</i>
-✅ <b>"Can you turn on / boot up the computer?"</b>
+❌ _"Can you open the computer?"_
+✅ *"Can you turn on / boot up the computer?"*
 
-❌ <i>"Open the program"</i>
-✅ <b>"Open the app"</b> / <b>"Launch the program"</b>
+❌ _"Open the program"_
+✅ *"Open the app"* / *"Launch the program"*
 
-Тонкость: <b>open</b> в компьютере есть, но только для файлов и приложений.
-Саму технику — <b>turn on</b>.
+Тонкость: *open* в компьютере есть, но только для файлов и приложений\.
+Саму технику — *turn on*\.
 
-❌ <i>"Close the computer"</i>
-✅ <b>"Shut down / turn off the computer"</b>
+❌ _"Close the computer"_
+✅ *"Shut down / turn off the computer"*
 
-❌ <i>"The internet doesn't work"</i>
-✅ <b>"The internet is down"</b> / <b>"I have no connection"</b>
+❌ _"The internet doesn't work"_
+✅ *"The internet is down"* / *"I have no connection"*
 
-Мелочи, которые делают речь заметно естественнее.
+Мелочи, которые делают речь заметно естественнее\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -680,79 +681,79 @@ D) <i>"I will be late with the task."</i>
 ### Пост 28 — 📊 Mini-quiz
 
 ```
-📊 <b>Какое предложение правильное?</b>
+📊 *Какое предложение правильное?*
 
-A) <i>"He suggested me to apply for the job"</i>
-B) <i>"He suggested that I apply for the job"</i>
-C) <i>"He suggested me applying for the job"</i>
-D) <i>"He suggested to me to apply for the job"</i>
+A\) _"He suggested me to apply for the job"_
+B\) _"He suggested that I apply for the job"_
+C\) _"He suggested me applying for the job"_
+D\) _"He suggested to me to apply for the job"_
 
 ⏰ Ответ через 2 часа
 
-Подсказка: <b>suggest</b> — один из самых часто неправильно используемых глаголов среди русскоязычных.
+Подсказка: *suggest* — один из самых часто неправильно используемых глаголов среди русскоязычных\.
 
-Правило глаголов с subjunctive — в боте.
+Правило глаголов с subjunctive — в боте\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
-*(Ответ: B — suggest + that + подлежащее + bare infinitive. "Suggest me to do" — грамматически неверно.)*
+*(Ответ: B — suggest + that + подлежащее + bare infinitive)*
 
 ---
 
 ### Пост 29 — 🚀 Use-case
 
 ```
-🚀 <b>История: удалёнка в британской компании — реальный опыт</b>
+🚀 *История: удалёнка в британской компании — реальный опыт*
 
-<i>Марина, 31, product manager, Тбилиси.</i>
+_Марина, 31, product manager, Тбилиси\._
 
-Проблема: нанялась в UK-стартап, английский был C1 письменно — но на созвонах терялась.
-Боялась small talk, не знала как перебить, молчала вместо того чтобы высказаться.
+Проблема: нанялась в UK\-стартап, английский был C1 письменно — но на созвонах терялась\.
+Боялась small talk, не знала как перебить, молчала вместо того чтобы высказаться\.
 
-<b>Что сделала:</b>
+*Что сделала:*
 → 3 недели каждый вечер разговорные сценарии в боте: митинги, фидбек, переговоры
-→ Отдельно учила фразы для прерывания: <i>"Can I jump in here?", "Just to add to that..."</i>
+→ Отдельно учила фразы для прерывания: _"Can I jump in here?", "Just to add to that\.\.\."_
 → Словарь вырос на 600 слов за месяц — именно рабочих
 
-<b>Результат через 6 недель:</b>
-<i>"Я стала говорить первой на митингах. Не потому что стала умнее — просто перестала бояться пауз."</i>
+*Результат через 6 недель:*
+_"Я стала говорить первой на митингах\. Не потому что стала умнее — просто перестала бояться пауз\."_
 
-Самое частое слово которое она теперь слышит от коллег: <b>"Great point."</b>
+Самое частое слово которое она теперь слышит от коллег: *"Great point\."*
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
 
-### Пост 30 — 🎤 Финальный пост серии
+### Пост 30 — Финальный
 
 ```
-🎤 <b>30-й пост. Честный разговор.</b>
+🎤 *30\-й пост\. Честный разговор\.*
 
 За эти 30 постов ты узнал:
-— почему <b>"I am agree"</b> не работает
-— что <b>bandwidth</b> это про людей, не про интернет
-— как <b>ghosting</b> переехал в офис
-— почему объяснять надо <b>"explain to me"</b>, а не "explain me"
+— почему *"I am agree"* не работает
+— что *bandwidth* это про людей, не про интернет
+— как *ghosting* переехал в офис
+— почему объяснять надо *"explain to me"*, а не "explain me"
 — и ещё 25 вещей которые реально работают
 
-Но вот в чём дело.
+Но вот в чём дело\.
 
-<b>Читать посты ≠ говорить по-английски.</b>
+*Читать посты ≠ говорить по\-английски\.*
 
-Знание — это одно. Использование — другое.
-Разрыв между «знаю» и «могу» закрывается только практикой.
+Знание — это одно\. Использование — другое\.
+Разрыв между «знаю» и «могу» закрывается только практикой\.
 
-Каждый день. Вслух. В реальных контекстах.
+Каждый день\. Вслух\. В реальных контекстах\.
 
-Именно для этого существует бот — AI-собеседник который говорит на твоём уровне, исправляет ошибки в моменте и не осуждает.
+Именно для этого существует бот — AI\-собеседник который говорит на твоём уровне, исправляет ошибки в моменте и не осуждает\.
 
-<i>10–15 минут в день меняют речь за 2–3 месяца. Проверено.</i>
+_10–15 минут в день меняют речь за 2–3 месяца\. Проверено\._
 
-→ @engspeech_bot — начни прямо сейчас.
+→ @engspeech\_bot — начни прямо сейчас\.
 
-Практикуйся в @engspeech_bot
+Практикуйся в @engspeech\_bot
 ```
 
 ---
@@ -779,32 +780,32 @@ D) <i>"He suggested to me to apply for the job"</i>
 ## 📌 Закреплённый пост (приветствие)
 
 ```
-👋 <b>Добро пожаловать в EngSpeech!</b>
+👋 *Добро пожаловать в EngSpeech\!*
 
-Здесь — живой английский для тех, кто хочет говорить, а не сдавать экзамены.
+Здесь — живой английский для тех, кто хочет говорить, а не сдавать экзамены\.
 
 Каждый день публикуем:
 🎤 Слово или фразу которую реально используют
 💀 Разбор ошибок которые делают 90% русскоязычных
 🌶 Актуальный сленг — чтобы звучать как человек, а не как учебник
-📊 Mini-quiz — проверить себя за 30 секунд
+📊 Mini\-quiz — проверить себя за 30 секунд
 
-И главное — у нас есть <b>AI-бот для живой практики</b>.
-Не читать про английский, а говорить на нём.
+И главное — у нас есть *AI\-бот для живой практики*\.
+Не читать про английский, а говорить на нём\.
 
-🎁 <b>Подарок подписчикам канала:</b>
-3 дня Pro бесплатно → введи в боте <code>/promo WELCOME3</code>
+🎁 *Подарок подписчикам канала:*
+3 дня Pro бесплатно → введи в боте `/promo WELCOME3`
 
-→ @engspeech_bot
+→ @engspeech\_bot
 ```
 
-*(Создать промокод в боте: /admin → Промокоды → Создать → код: WELCOME3, план: pro, дней: 3, активаций: 9999, действует: 365 дней)*
+*(Создать промокод: /admin → Промокоды → Создать → код: WELCOME3, план: pro, дней: 3, активаций: 9999, действует: 365 дней)*
 
 ---
 
 ## Промокоды для канала
 
-- `WELCOME3` — 3 дня Pro, для закреплённого поста (9999 активаций, постоянный)
+- `WELCOME3` — 3 дня Pro, закреплённый пост (9999 активаций, постоянный)
 - `CHANNEL7` — 7 дней Pro, 100 активаций (обновлять еженедельно)
 
 ---
