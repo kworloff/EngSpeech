@@ -9,12 +9,12 @@ from loguru import logger
 
 from core.config import settings
 from bot.filters.admin import ADMIN_ID
-from bot.handlers import start, chat, voice, admin, test, vocabulary, promo, share, profile, lessons, payment, analytics, daily, scenarios, gift, tools
+from bot.handlers import start, chat, voice, admin, test, vocabulary, promo, share, profile, lessons, payment, analytics, daily, scenarios, gift, tools, checkin
 from bot.middlewares.user_middleware import UserMiddleware
 from bot.middlewares.limits_middleware import LimitsMiddleware
 from bot.middlewares.maintenance_middleware import MaintenanceMiddleware
 from services.ai_service import get_openrouter_balance
-from services.scheduler import due_cards_loop, streak_reminder_loop, subscription_expiry_loop, weekly_report_loop
+from services.scheduler import due_cards_loop, streak_reminder_loop, subscription_expiry_loop, weekly_report_loop, checkin_reminder_loop
 
 COMMANDS = [
     BotCommand(command="start",      description="🏠 Главное меню"),
@@ -72,6 +72,7 @@ async def main() -> None:
     dp.include_router(daily.router)
     dp.include_router(lessons.router)
     dp.include_router(tools.router)
+    dp.include_router(checkin.router)
     dp.include_router(scenarios.router)
     dp.include_router(start.router)
     dp.include_router(vocabulary.router)
@@ -87,6 +88,7 @@ async def main() -> None:
         asyncio.create_task(streak_reminder_loop(bot))
         asyncio.create_task(subscription_expiry_loop(bot))
         asyncio.create_task(weekly_report_loop(bot))
+        asyncio.create_task(checkin_reminder_loop(bot))
 
     logger.info("Bot started")
     await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())

@@ -39,3 +39,8 @@ class ContentLesson(StatesGroup):
 
 class Tools(StatesGroup):
     waiting_image = State()
+
+
+class DailyCheckin(StatesGroup):
+    setting_topic = State()
+    answering = State()

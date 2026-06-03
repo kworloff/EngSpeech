@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum as PyEnum
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -57,6 +57,10 @@ class User(Base):
     last_active: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_share_reward_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     referred_by: Mapped[int | None] = mapped_column(BigInteger, index=True)
+
+    checkin_topic: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    checkin_streak: Mapped[int] = mapped_column(Integer, default=0)
+    checkin_last_date: Mapped[date | None] = mapped_column(Date, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

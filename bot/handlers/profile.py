@@ -40,7 +40,7 @@ PLAN_LABELS = {
 }
 
 
-def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False, notify_on: bool = True, has_level: bool = True) -> InlineKeyboardMarkup:
+def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False, notify_on: bool = True, has_level: bool = True, is_paid: bool = False) -> InlineKeyboardMarkup:
     rows = [
         [InlineKeyboardButton(
             text="🔗 Поделиться ссылкой",
@@ -64,6 +64,11 @@ def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False,
             callback_data="profile:notify:toggle",
         )],
     ]
+    if is_paid or is_admin:
+        rows.append([InlineKeyboardButton(
+            text="🌅 Daily Check-in",
+            callback_data="checkin:menu",
+        )])
     if has_level:
         rows.append([InlineKeyboardButton(
             text="📸 Карточка прогресса",
@@ -181,11 +186,12 @@ async def _profile_text(user: User, session: AsyncSession) -> tuple[str, str]:
 async def menu_profile(message: Message, user: User, session: AsyncSession) -> None:
     text, ref_link = await _profile_text(user, session)
     is_premium = user.subscription == SubscriptionPlan.PREMIUM
+    is_paid = user.subscription != SubscriptionPlan.FREE
     notify_on = (user.memory or {}).get("notify_enabled", True)
     has_level = user.level not in (None, "unknown")
     await message.answer(
         text,
-        reply_markup=_profile_kb(ref_link, is_admin=user.id == ADMIN_ID, is_premium=is_premium, notify_on=notify_on, has_level=has_level),
+        reply_markup=_profile_kb(ref_link, is_admin=user.id == ADMIN_ID, is_premium=is_premium, notify_on=notify_on, has_level=has_level, is_paid=is_paid),
         disable_web_page_preview=True,
     )
 
@@ -201,6 +207,7 @@ async def cb_notify_toggle(call: CallbackQuery, user: User, session: AsyncSessio
 
     _, ref_link = await _profile_text(user, session)
     is_premium = user.subscription == SubscriptionPlan.PREMIUM
+    is_paid = user.subscription != SubscriptionPlan.FREE
     has_level = user.level not in (None, "unknown")
     try:
         await call.message.edit_reply_markup(
@@ -210,6 +217,7 @@ async def cb_notify_toggle(call: CallbackQuery, user: User, session: AsyncSessio
                 is_premium=is_premium,
                 notify_on=mem["notify_enabled"],
                 has_level=has_level,
+                is_paid=is_paid,
             )
         )
     except Exception:

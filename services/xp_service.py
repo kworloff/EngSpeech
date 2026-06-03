@@ -35,6 +35,7 @@ XP_REWARDS = {
     "daily_word": 3,
     "daily_phrase": 2,
     "daily_quiz_complete": 15,
+    "checkin_complete": 20,
 }
 
 # Штрафы

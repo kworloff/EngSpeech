@@ -5,7 +5,7 @@ from aiogram import Bot
 from loguru import logger
 from sqlalchemy import func, select
 
-from db.models import User, Word
+from db.models import SubscriptionPlan, User, Word
 from db.session import async_session_maker
 
 # Moscow = UTC+3
@@ -207,3 +207,41 @@ async def weekly_report_loop(bot: Bot) -> None:
                 await asyncio.sleep(0.05)
         except Exception as e:
             logger.warning(f"weekly_report_loop error: {e}")
+
+
+# ── Daily Check-in reminder — 9:00 MSK ───────────────────────────────────────
+
+async def checkin_reminder_loop(bot: Bot) -> None:
+    while True:
+        await _sleep_until(hour=9)
+        try:
+            today = date.today()
+            paid_plans = [SubscriptionPlan.BASIC, SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM]
+            async with async_session_maker() as session:
+                users = (await session.execute(
+                    select(User.id, User.checkin_topic, User.checkin_last_date,
+                           User.checkin_streak, User.memory)
+                    .where(
+                        User.checkin_topic.isnot(None),
+                        User.subscription.in_([p.value for p in paid_plans]),
+                    )
+                )).all()
+
+            for user_id, topic, last_date, streak, memory in users:
+                if not notify_enabled(memory):
+                    continue
+                if last_date == today:
+                    continue  # already done today
+                streak_line = ""
+                if streak > 0:
+                    days = f"{streak} {'день' if streak == 1 else 'дня' if 2 <= streak <= 4 else 'дней'}"
+                    streak_line = f"\n🔥 Стрик: {days}"
+                await _send_safe(
+                    bot, user_id,
+                    f"🌅 <b>Время для Daily Check-in!</b>\n\n"
+                    f"Тема: <b>{topic}</b>{streak_line}\n\n"
+                    f"Зайди в 👤 Профиль → 🌅 Daily Check-in и ответь на 3 вопроса.",
+                )
+                await asyncio.sleep(0.05)
+        except Exception as e:
+            logger.warning(f"checkin_reminder_loop error: {e}")
