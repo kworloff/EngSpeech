@@ -305,10 +305,10 @@
 - [x] Разбор конкретных слов с низкой уверенностью (problem_words)
 - [x] Сохранение истории в таблицу `pronunciation_sessions`
 - [x] Graceful: feature отключена если `OPENAI_API_KEY` не задан
-- [ ] Динамика оценок: график улучшения произношения по сессиям
-- [ ] Шаринг карточки с pronunciation score (6-й шаблон story-card)
-- [ ] XP за высокие оценки произношения
-- [ ] Целевой акцент на выбор пользователя: American / British / Neutral
+- [x] Динамика оценок: график улучшения произношения по сессиям (analytics:pronun, последние 10 сессий)
+- [x] Шаринг карточки с pronunciation score — реальные данные из БД (avg last 5 sessions)
+- [x] XP за высокие оценки произношения (+5 overall≥70, +15 overall≥85)
+- [x] Целевой акцент на выбор пользователя: American / British / Neutral (TTS голос меняется)
 
 ### 7.2 Shadowing Mode — повтори за ботом (Pro / Premium)
 
