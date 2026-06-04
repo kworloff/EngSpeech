@@ -143,11 +143,8 @@ async def _tts_edge(text: str, voice: str) -> bytes:
 
 async def tts(text: str, voice: str = "alloy") -> bytes:
     """
-    TTS: OpenAI tts-1 if API key available, otherwise edge-tts fallback.
-    `voice` is an OpenAI voice name (alloy/onyx/fable/nova/echo/shimmer).
+    TTS via edge-tts (free). `voice` param kept for API compatibility.
     """
-    if settings.OPENAI_API_KEY:
-        return await _tts_openai(text, voice)
     edge_voice = _EDGE_TTS_VOICES.get(voice, "en-US-GuyNeural")
     return await _tts_edge(text, edge_voice)
 
