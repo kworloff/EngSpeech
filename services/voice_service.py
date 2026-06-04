@@ -125,6 +125,20 @@ def english_only(text: str) -> str:
     return text[:idx].strip() if idx != -1 else text.strip()
 
 
+_EMOJI_RE = re.compile(
+    "["
+    "\U0001F000-\U0001FAFF"  # broad emoji block
+    "\U00002600-\U000027BF"  # misc symbols (☀ ⚡ ✅ etc.)
+    "\U0000FE00-\U0000FE0F"  # variation selectors
+    "\U0001F900-\U0001F9FF"  # supplemental symbols
+    "‍"                  # zero-width joiner
+    "]+",
+    flags=re.UNICODE,
+)
+
+
 def tts_text(text: str) -> str:
-    """Strip HTML tags from text for TTS."""
-    return re.sub(r"<[^>]+>", "", text).strip()
+    """Strip HTML tags and emoji from text for TTS."""
+    clean = re.sub(r"<[^>]+>", "", text)
+    clean = _EMOJI_RE.sub(" ", clean)
+    return re.sub(r" {2,}", " ", clean).strip()
