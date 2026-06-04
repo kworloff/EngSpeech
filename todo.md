@@ -10,7 +10,7 @@
 | Cache | Redis 7 |
 | AI Chat | OpenRouter → GPT-5.4-nano (платные) / Kimi K2.6 free (бесплатные) |
 | STT | openai/gpt-audio-mini via OpenRouter |
-| TTS | edge-tts (Microsoft Edge, бесплатно, ~2-3 сек, en-US-GuyNeural) |
+| TTS | edge-tts (Microsoft Edge, бесплатно) · голос по акценту (American/British/Neutral) |
 | Payments | Telegram Stars, CryptoBot, позже СБП |
 | Hosting | VPS 144.31.165.104 · Ubuntu 22.04 · 7.8GB RAM · 79GB |
 
@@ -76,11 +76,12 @@
 - [x] Конвертация OGG → WAV (ffmpeg) для STT
 - [x] STT через OpenRouter (openai/gpt-audio-mini, input_audio wav) → текст
 - [x] Отправить текст в GPT → получить ответ (общий контекст с текстовым чатом)
-- [x] TTS: edge-tts (Microsoft Edge, бесплатно) — голос en-US-GuyNeural, ~2-3 сек
+- [x] TTS: edge-tts (Microsoft Edge, бесплатно) — голос по акценту (American/British/Neutral)
   - MP3 → OGG OPUS через ffmpeg, текстовый ответ отправляется сразу, голос — фоново
+  - Акцент задаётся в Аналитике → меняет голос edge-tts (en-US-GuyNeural / en-GB-RyanNeural)
 - [x] Режим голосовой сессии с сохранением контекста (context_store, общий с текстом)
 - [x] Подсказки произношения: модель помечает нечёткие слова [?word?]
-- [ ] Оценка произношения по confidence (требует Whisper verbose_json — см. этап 7)
+- [x] Оценка произношения по confidence — Whisper verbose_json, avg_logprob → accuracy (см. этап 7)
 
 ### 1.5 Личный словарь (умный)
 
