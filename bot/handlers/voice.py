@@ -139,8 +139,11 @@ async def handle_voice(message: Message, user: User, session: AsyncSession) -> N
 
         async def _send_pronunciation() -> None:
             try:
+                logger.info(f"[pronun] starting analysis for user {_user_id}")
                 scores = await analyze_pronunciation(ogg_bytes)
+                logger.info(f"[pronun] scores={scores}")
                 if not scores:
+                    logger.warning(f"[pronun] no scores returned for user {_user_id}")
                     return
                 await message.answer(format_pronunciation_result(scores, target_accent=_target_accent))
                 async with async_session_maker() as db:
@@ -160,6 +163,6 @@ async def handle_voice(message: Message, user: User, session: AsyncSession) -> N
                     ))
                     await db.commit()
             except Exception as e:
-                logger.error(f"Pronunciation scoring error: {e}")
+                logger.exception(f"Pronunciation scoring error: {e}")
 
         asyncio.create_task(_send_pronunciation())
