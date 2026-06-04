@@ -8,6 +8,7 @@ from aiogram.types import BufferedInputFile, Message
 from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.filters.admin import ADMIN_ID
 from bot.keyboards.main_kb import chat_actions
 from db.models import PronunciationSession, SubscriptionPlan, User
 from db.session import async_session_maker
@@ -85,7 +86,7 @@ async def handle_voice(message: Message, user: User, session: AsyncSession) -> N
 
     await message.bot.send_chat_action(message.chat.id, "record_voice")
 
-    use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
+    use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM) or user.id == ADMIN_ID
     raw_reply = await chat(
         context,
         level=user.level,
