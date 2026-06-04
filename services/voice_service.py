@@ -125,8 +125,6 @@ def english_only(text: str) -> str:
     return text[:idx].strip() if idx != -1 else text.strip()
 
 
-def tts_text(text: str, max_sentences: int = 2) -> str:
-    """Return first N complete sentences of text, stripped of HTML tags."""
-    clean = re.sub(r"<[^>]+>", "", text).strip()
-    sentences = re.split(r"(?<=[.!?])\s+", clean)
-    return " ".join(sentences[:max_sentences]).strip()
+def tts_text(text: str) -> str:
+    """Strip HTML tags from text for TTS."""
+    return re.sub(r"<[^>]+>", "", text).strip()
