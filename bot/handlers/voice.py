@@ -14,9 +14,9 @@ from db.session import async_session_maker
 from services import context_store as cs
 from services.ai_service import chat, parse_chat_metrics
 from services.funnel_service import log_event
-from services.pronunciation_service import analyze_pronunciation, format_pronunciation_result
+from services.pronunciation_service import analyze_pronunciation, format_pronunciation_result, tts_voice_for_accent
 from services.voice_service import english_only, transcribe, tts, tts_text
-from services.xp_service import award_chat_xp_scored, format_activity_notice, process_activity
+from services.xp_service import award_chat_xp_scored, award_pronunciation_xp, format_activity_notice, process_activity
 
 router = Router()
 
@@ -115,10 +115,12 @@ async def handle_voice(message: Message, user: User, session: AsyncSession) -> N
     if level_up:
         await message.answer(f"🎉 <b>Новый уровень {level_up}!</b>")
 
-    # TTS in background — voice arrives after text, non-blocking
+    # TTS in background — use accent-based voice if set
+    tts_voice = tts_voice_for_accent(user.target_accent)
+
     async def _send_voice() -> None:
         try:
-            ogg_out = await tts(tts_text(english_only(clean_reply)))
+            ogg_out = await tts(tts_text(english_only(clean_reply)), voice=tts_voice)
             if ogg_out:
                 try:
                     await message.answer_voice(BufferedInputFile(ogg_out, filename="reply.ogg"))
@@ -131,15 +133,22 @@ async def handle_voice(message: Message, user: User, session: AsyncSession) -> N
 
     # Pronunciation scoring in background — Pro/Premium only
     if use_pro:
+        _user_id = user.id
+        _target_accent = user.target_accent
+
         async def _send_pronunciation() -> None:
             try:
                 scores = await analyze_pronunciation(ogg_bytes)
                 if not scores:
                     return
-                await message.answer(format_pronunciation_result(scores))
+                await message.answer(format_pronunciation_result(scores, target_accent=_target_accent))
                 async with async_session_maker() as db:
+                    pronun_user = await db.get(type(user), _user_id)
+                    xp_delta = 0
+                    if pronun_user:
+                        xp_delta = await award_pronunciation_xp(db, pronun_user, scores["overall"])
                     db.add(PronunciationSession(
-                        user_id=user.id,
+                        user_id=_user_id,
                         accuracy=scores["accuracy"],
                         fluency=scores["fluency"],
                         overall=scores["overall"],

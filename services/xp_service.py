@@ -36,6 +36,8 @@ XP_REWARDS = {
     "daily_phrase": 2,
     "daily_quiz_complete": 15,
     "checkin_complete": 20,
+    "pronunciation_good": 5,    # overall >= 70
+    "pronunciation_great": 15,  # overall >= 85
 }
 
 # Штрафы
@@ -306,3 +308,20 @@ def format_activity_notice(events: dict) -> str | None:
     if not parts:
         return None
     return "\n".join(parts)
+
+
+async def award_pronunciation_xp(session: "AsyncSession", user: "User", overall: float) -> int:
+    """Award XP based on pronunciation overall score. Returns XP delta (0 if nothing awarded)."""
+    if overall >= 85:
+        action = "pronunciation_great"
+    elif overall >= 70:
+        action = "pronunciation_good"
+    else:
+        return 0
+
+    delta = XP_REWARDS[action]
+    user.xp += delta
+    level_up = get_level_for_xp(user.xp)
+    if level_up != user.level:
+        user.level = level_up
+    return delta

@@ -9,8 +9,11 @@ from aiogram.types import (
     Message,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.models import SubscriptionPlan, User
+from sqlalchemy import select
+
+from db.models import PronunciationSession, SubscriptionPlan, User
 from services.story_cards import (
     render_growth,
     render_level,
@@ -56,7 +59,7 @@ def _share_kb() -> InlineKeyboardMarkup:
     ])
 
 
-def _generate(user: User, kind: str) -> bytes:
+async def _generate_async(user: User, kind: str, session: AsyncSession) -> bytes:
     prog = get_progress(user)
 
     if kind == "level":
@@ -69,13 +72,11 @@ def _generate(user: User, kind: str) -> bytes:
         )
 
     if kind == "today":
-        # placeholder derivation — заменить на реальные метрики при voice-режиме
         minutes = max(1, int(user.messages_today * 0.5))
         mistakes = max(0, int(user.messages_today * 0.4))
         return render_today(minutes=minutes, mistakes=mistakes)
 
     if kind == "growth":
-        # показываем целевой переход
         cur = user.level if user.level in LEVELS_ORDER else "A1"
         idx = LEVELS_ORDER.index(cur)
         nxt = LEVELS_ORDER[min(idx + 1, len(LEVELS_ORDER) - 1)]
@@ -92,11 +93,24 @@ def _generate(user: User, kind: str) -> bytes:
         )
 
     if kind == "pronun":
-        # placeholder: пока не считаем реально, оценка по уровню
-        base = {"A1": 62, "A2": 70, "B1": 78, "B2": 85, "C1": 91, "C2": 96}.get(user.level, 75)
-        top = max(5, 100 - base + 5)
-        encouragement = "Keep going" if base < 90 else "Native-like"
-        return render_pronunciation(score=base, top_percent=top, encouragement=encouragement)
+        rows = (await session.execute(
+            select(PronunciationSession)
+            .where(PronunciationSession.user_id == user.id)
+            .order_by(PronunciationSession.created_at.desc())
+            .limit(5)
+        )).scalars().all()
+
+        if rows:
+            score = round(sum(r.overall for r in rows) / len(rows))
+            best = round(max(r.overall for r in rows))
+            top = max(5, 100 - best + 5)
+            encouragement = "Native-like" if best >= 90 else ("Keep going" if best < 75 else "Almost there")
+        else:
+            # fallback to level-based estimate
+            score = {"A1": 62, "A2": 70, "B1": 78, "B2": 85, "C1": 91, "C2": 96}.get(user.level, 75)
+            top = max(5, 100 - score + 5)
+            encouragement = "Keep going" if score < 90 else "Native-like"
+        return render_pronunciation(score=score, top_percent=top, encouragement=encouragement)
 
     if kind == "streak":
         return render_streak(days=user.streak or 0)
@@ -129,7 +143,7 @@ async def cb_menu(call: CallbackQuery) -> None:
 
 
 @router.callback_query(F.data.startswith("story:"))
-async def cb_story(call: CallbackQuery, user: User) -> None:
+async def cb_story(call: CallbackQuery, user: User, session: AsyncSession) -> None:
     kind = call.data.split(":")[1]
     if kind == "menu":
         return  # handled above
@@ -140,7 +154,7 @@ async def cb_story(call: CallbackQuery, user: User) -> None:
         pass
 
     try:
-        png = _generate(user, kind)
+        png = await _generate_async(user, kind, session)
     except Exception as e:
         await call.message.answer(f"Не получилось сгенерировать: {e}")
         return

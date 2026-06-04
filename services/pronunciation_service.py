@@ -71,7 +71,24 @@ async def analyze_pronunciation(ogg_bytes: bytes) -> dict | None:
     }
 
 
-def format_pronunciation_result(scores: dict) -> str:
+ACCENT_LABELS = {
+    "american": "🇺🇸 American",
+    "british":  "🇬🇧 British",
+    "neutral":  "🌐 Neutral",
+}
+
+ACCENT_TTS_VOICES = {
+    "american": "en-US-GuyNeural",
+    "british":  "en-GB-RyanNeural",
+    "neutral":  "en-US-GuyNeural",
+}
+
+
+def tts_voice_for_accent(accent: str | None) -> str:
+    return ACCENT_TTS_VOICES.get(accent or "american", "en-US-GuyNeural")
+
+
+def format_pronunciation_result(scores: dict, target_accent: str | None = None) -> str:
     def _bar(score: int) -> str:
         filled = score // 10
         return "█" * filled + "░" * (10 - filled)
@@ -88,5 +105,12 @@ def format_pronunciation_result(scores: dict) -> str:
     if scores.get("problem_words"):
         words_str = ", ".join(f"<i>{w}</i>" for w in scores["problem_words"])
         lines.append(f"⚠️ Обратить внимание: {words_str}")
+    if target_accent:
+        label = ACCENT_LABELS.get(target_accent, target_accent)
+        lines.append(f"\n🎯 Целевой акцент: <b>{label}</b>")
+    if scores["overall"] >= 85:
+        lines.append("🌟 <b>+15 XP</b> — отличное произношение!")
+    elif scores["overall"] >= 70:
+        lines.append("✨ <b>+5 XP</b> — хорошее произношение!")
 
     return "\n".join(lines)
