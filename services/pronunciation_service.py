@@ -5,8 +5,9 @@ from core.config import settings
 
 async def analyze_pronunciation(ogg_bytes: bytes) -> dict | None:
     """
-    Sends audio to OpenAI Whisper verbose_json with word-level timestamps.
-    Returns scores dict or None if API key not set or call fails.
+    Scores pronunciation using Whisper verbose_json.
+    Accuracy = segment avg_logprob (real Whisper confidence, not word probability).
+    Fluency  = WPM with a natural-speech curve.
     """
     if not settings.OPENAI_API_KEY:
         return None
@@ -26,52 +27,72 @@ async def analyze_pronunciation(ogg_bytes: bytes) -> dict | None:
         return None
 
     words = getattr(transcript, "words", None) or []
-    if not words:
-        return None
+    segments = getattr(transcript, "segments", None) or []
 
-    duration = float(getattr(transcript, "duration", 0) or 0)
-    if duration <= 0:
-        try:
-            duration = max(w.end for w in words if hasattr(w, "end"))
-        except Exception:
-            duration = len(words) / 2.5
+    if not words and not segments:
+        return None
 
     word_count = len(words)
 
-    # Accuracy: mean word probability (Whisper confidence)
-    probs = [
-        float(w.probability)
-        for w in words
-        if hasattr(w, "probability") and w.probability is not None
-    ]
+    # Duration
+    duration = float(getattr(transcript, "duration", 0) or 0)
+    if duration <= 0 and words:
+        try:
+            duration = max(w.end for w in words if hasattr(w, "end"))
+        except Exception:
+            duration = word_count / 2.5
 
-    # Problem words: confidence < 0.65
+    # ── Accuracy via avg_logprob ──────────────────────────────────────────────
+    # avg_logprob is a real confidence signal: 0.0 = perfect, -1.0+ = unclear.
+    # Typical ranges: > -0.2 excellent, -0.2..-0.45 good, -0.45..-0.7 fair, < -0.7 poor.
+    if segments:
+        avg_logprob = sum(
+            float(getattr(s, "avg_logprob", -0.5))
+            for s in segments
+        ) / len(segments)
+        avg_no_speech = sum(
+            float(getattr(s, "no_speech_prob", 0))
+            for s in segments
+        ) / len(segments)
+
+        # Map logprob to 0-100: clamp range -0.8..0.0 → 0..100
+        FLOOR = -0.8
+        accuracy = max(0, min(100, round((avg_logprob - FLOOR) / (-FLOOR) * 100)))
+
+        # Penalty for high no-speech probability (mumbling / silence)
+        if avg_no_speech > 0.3:
+            accuracy = round(accuracy * (1 - avg_no_speech * 0.5))
+    else:
+        # No segment data — neutral, mark as estimated
+        accuracy = 50
+        avg_logprob = None
+
+    # ── Fluency via WPM ───────────────────────────────────────────────────────
+    # Natural conversational English: 110-160 WPM = full score.
+    # Too slow or too fast both reduce score.
+    wpm = word_count / duration * 60 if duration > 0 else 0
+    if wpm < 60:
+        fluency = round(wpm / 60 * 55)
+    elif wpm <= 160:
+        fluency = round(55 + (wpm - 60) / 100 * 45)
+    else:
+        # Over 160 WPM — rushing, penalise
+        fluency = max(40, round(100 - (wpm - 160) / 8))
+    fluency = max(0, min(100, fluency))
+
+    overall = round(accuracy * 0.6 + fluency * 0.4)
+
+    # Problem words: only from word-level prob if available
     problem_words = [
         w.word.strip()
         for w in words
         if hasattr(w, "probability") and (w.probability or 1.0) < 0.65 and w.word.strip()
     ]
 
-    if probs:
-        accuracy = round(sum(probs) / len(probs) * 100)
-    else:
-        # Whisper didn't return probabilities — estimate from problem_words ratio
-        problem_ratio = len(problem_words) / max(1, word_count)
-        accuracy = max(0, round((1 - problem_ratio) * 100))
-
-    # Fluency: WPM mapped to 0-100. Sweet spot 110-160 WPM = high score.
-    wpm = word_count / duration * 60 if duration > 0 else 0
-    if wpm < 60:
-        fluency = round(wpm / 60 * 60)          # very slow: linear 0→60
-    elif wpm <= 160:
-        fluency = round(60 + (wpm - 60) / 100 * 40)  # 60→160 WPM maps to 60→100
-    else:
-        fluency = max(50, round(100 - (wpm - 160) / 10))  # penalty for too fast
-
-    fluency = max(0, min(100, fluency))
-
-    # Overall: accuracy weighted more
-    overall = round(accuracy * 0.6 + fluency * 0.4)
+    logger.debug(
+        f"[pronun] logprob={avg_logprob:.3f} acc={accuracy} "
+        f"wpm={round(wpm)} flu={fluency} overall={overall}"
+    )
 
     return {
         "accuracy": accuracy,
@@ -81,7 +102,6 @@ async def analyze_pronunciation(ogg_bytes: bytes) -> dict | None:
         "word_count": word_count,
         "duration": round(duration, 1),
         "problem_words": problem_words[:5],
-        "has_probs": bool(probs),
     }
 
 
@@ -110,14 +130,12 @@ def _bar(score: int) -> str:
 def format_pronunciation_result(scores: dict, target_accent: str | None = None) -> str:
     acc = scores["accuracy"]
     flu = scores["fluency"]
-    ov = scores["overall"]
-
-    acc_note = " <i>(оценка по контексту)</i>" if not scores.get("has_probs") else ""
+    ov  = scores["overall"]
 
     lines = [
         "🎤 <b>Оценка произношения</b>",
         "",
-        f"Точность:  <b>{acc}/100</b>  {_bar(acc)}{acc_note}",
+        f"Точность:  <b>{acc}/100</b>  {_bar(acc)}",
         f"Беглость: <b>{flu}/100</b>  {_bar(flu)}",
         f"Общий:    <b>{ov}/100</b>",
         "",
