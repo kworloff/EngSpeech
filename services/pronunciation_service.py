@@ -89,10 +89,8 @@ async def analyze_pronunciation(ogg_bytes: bytes) -> dict | None:
         if hasattr(w, "probability") and (w.probability or 1.0) < 0.65 and w.word.strip()
     ]
 
-    logger.debug(
-        f"[pronun] logprob={avg_logprob:.3f} acc={accuracy} "
-        f"wpm={round(wpm)} flu={fluency} overall={overall}"
-    )
+    lp_str = f"{avg_logprob:.3f}" if avg_logprob is not None else "n/a"
+    logger.debug(f"[pronun] logprob={lp_str} acc={accuracy} wpm={round(wpm)} flu={fluency} overall={overall}")
 
     return {
         "accuracy": accuracy,

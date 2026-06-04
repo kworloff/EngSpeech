@@ -126,8 +126,7 @@ async def _tts_openai(text: str, voice: str) -> bytes:
         input=text,
         response_format="opus",
     )
-    ogg_bytes = b"".join([chunk async for chunk in response.aiter_bytes()])
-    return ogg_bytes
+    return response.content
 
 
 async def _tts_edge(text: str, voice: str) -> bytes:
