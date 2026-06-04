@@ -78,14 +78,14 @@ ACCENT_LABELS = {
 }
 
 ACCENT_TTS_VOICES = {
-    "american": "en-US-GuyNeural",
-    "british":  "en-GB-RyanNeural",
-    "neutral":  "en-US-GuyNeural",
+    "american": "onyx",
+    "british":  "fable",
+    "neutral":  "alloy",
 }
 
 
 def tts_voice_for_accent(accent: str | None) -> str:
-    return ACCENT_TTS_VOICES.get(accent or "american", "en-US-GuyNeural")
+    return ACCENT_TTS_VOICES.get(accent or "american", "onyx")
 
 
 def format_pronunciation_result(scores: dict, target_accent: str | None = None) -> str:

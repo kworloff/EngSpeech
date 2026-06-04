@@ -104,10 +104,33 @@ def _mp3_to_ogg(mp3_data: bytes) -> bytes:
     return proc.stdout
 
 
-async def tts(text: str, voice: str = "en-US-GuyNeural") -> bytes:
-    """
-    TTS via edge-tts (Microsoft Edge, free). Returns OGG OPUS bytes.
-    """
+# OpenAI TTS voice per accent (human-sounding, falls back to edge-tts if no key)
+OPENAI_TTS_VOICES = {
+    "american": "onyx",    # clear, authoritative male
+    "british":  "fable",   # British-accented
+    "neutral":  "alloy",   # balanced neutral
+}
+_EDGE_TTS_VOICES = {
+    "american": "en-US-GuyNeural",
+    "british":  "en-GB-RyanNeural",
+    "neutral":  "en-US-GuyNeural",
+}
+
+
+async def _tts_openai(text: str, voice: str) -> bytes:
+    from openai import AsyncOpenAI
+    client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+    response = await client.audio.speech.create(
+        model="tts-1",
+        voice=voice,
+        input=text,
+        response_format="opus",
+    )
+    ogg_bytes = b"".join([chunk async for chunk in response.aiter_bytes()])
+    return ogg_bytes
+
+
+async def _tts_edge(text: str, voice: str) -> bytes:
     import edge_tts
     communicate = edge_tts.Communicate(text, voice)
     mp3_chunks: list[bytes] = []
@@ -117,6 +140,17 @@ async def tts(text: str, voice: str = "en-US-GuyNeural") -> bytes:
     if not mp3_chunks:
         raise ValueError("edge-tts returned no audio")
     return _mp3_to_ogg(b"".join(mp3_chunks))
+
+
+async def tts(text: str, voice: str = "alloy") -> bytes:
+    """
+    TTS: OpenAI tts-1 if API key available, otherwise edge-tts fallback.
+    `voice` is an OpenAI voice name (alloy/onyx/fable/nova/echo/shimmer).
+    """
+    if settings.OPENAI_API_KEY:
+        return await _tts_openai(text, voice)
+    edge_voice = _EDGE_TTS_VOICES.get(voice, "en-US-GuyNeural")
+    return await _tts_edge(text, edge_voice)
 
 
 def english_only(text: str) -> str:
