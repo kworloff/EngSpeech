@@ -182,11 +182,11 @@ async def menu_premium(message: Message, user: User) -> None:
         "💎 <b>Тарифы EngSpeech</b>\n"
         "\n"
         f"Твой план: <b>{current_label}</b>\n\n"
-        "⭐  <b>Basic · 299 ₽ / мес</b>\n"
-        "    200 сообщений + 50 голосовых в день\n\n"
-        "🚀  <b>Pro · 499 ₽ / мес</b>\n"
+        "⭐  <b>Basic · 150 ₽ / мес</b>\n"
+        "    160 сообщений + 40 голосовых в день\n\n"
+        "🚀  <b>Pro · 250 ₽ / мес</b>\n"
         "    Безлимит · GPT-5.4-nano · Персональная память\n\n"
-        "💎  <b>Premium · 999 ₽ / мес</b>\n"
+        "💎  <b>Premium · 499 ₽ / мес</b>\n"
         "    Всё из Pro + Аналитика + Приоритетный ответ\n\n"
         "<i>Принимаем СБП, Telegram Stars и криптовалюту</i>\n",
         reply_markup=upgrade_inline(),

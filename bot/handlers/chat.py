@@ -44,7 +44,7 @@ SESSION_TIMEOUT = 30 * 60  # 30 минут → новый диалог
 
 CHAT_LIMITS = {
     SubscriptionPlan.FREE:    4,    # 75% от 5
-    SubscriptionPlan.BASIC:   150,  # 75% от 200
+    SubscriptionPlan.BASIC:   120,  # 75% от 160
     SubscriptionPlan.PRO:     None,
     SubscriptionPlan.PREMIUM: None,
 }
@@ -157,7 +157,7 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
         chat_limit = CHAT_LIMITS.get(user.subscription)
     if chat_limit is not None and user.messages_today >= chat_limit:
         remaining = (
-            settings.FREE_TEXT_LIMIT if user.subscription == SubscriptionPlan.FREE else 200
+            settings.FREE_TEXT_LIMIT if user.subscription == SubscriptionPlan.FREE else 160
         ) - user.messages_today
         await message.answer(
             "⚠️ <b>Лимит чата на сегодня исчерпан</b>\n\n"

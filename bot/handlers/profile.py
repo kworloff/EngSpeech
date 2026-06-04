@@ -255,11 +255,11 @@ async def cb_plans(call: CallbackQuery) -> None:
     from bot.keyboards.main_kb import upgrade_inline
     await call.message.answer(
         "💎 <b>Тарифы EngSpeech</b>\n\n"
-        "⭐ <b>Basic · 299 ₽ / мес</b>\n"
-        "   200 сообщений + 50 голосовых в день\n\n"
-        "🚀 <b>Pro · 499 ₽ / мес</b>\n"
+        "⭐ <b>Basic · 150 ₽ / мес</b>\n"
+        "   160 сообщений + 40 голосовых в день\n\n"
+        "🚀 <b>Pro · 250 ₽ / мес</b>\n"
         "   Безлимит · GPT-5.4-nano · Персональная память\n\n"
-        "💎 <b>Premium · 999 ₽ / мес</b>\n"
+        "💎 <b>Premium · 499 ₽ / мес</b>\n"
         "   Всё из Pro + Аналитика + Приоритетный ответ\n\n"
         "<i>Принимаем Telegram Stars и криптовалюту</i>",
         reply_markup=upgrade_inline(),

@@ -24,8 +24,20 @@ MAX_CONTEXT = 10
 SESSION_TIMEOUT = 30 * 60
 
 
+BASIC_VOICE_LIMIT = 40
+
+
 @router.message(F.voice)
 async def handle_voice(message: Message, user: User, session: AsyncSession) -> None:
+    from bot.keyboards.main_kb import upgrade_inline
+    if user.subscription == SubscriptionPlan.BASIC and user.voices_today >= BASIC_VOICE_LIMIT:
+        await message.answer(
+            f"🔇 Лимит голосовых для Basic исчерпан ({BASIC_VOICE_LIMIT}/день).\n\n"
+            "Переходи на Pro для безлимитных голосовых сообщений 👇",
+            reply_markup=upgrade_inline(),
+        )
+        return
+
     await message.bot.send_chat_action(message.chat.id, "typing")
 
     # Download OGG from Telegram

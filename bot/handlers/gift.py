@@ -20,9 +20,9 @@ from db.session import async_session_maker
 router = Router()
 
 GIFT_PLANS = {
-    "basic": {"label": "⭐ Basic — 30 дней", "stars": 150, "plan": SubscriptionPlan.BASIC, "days": 30},
-    "pro":   {"label": "🚀 Pro — 30 дней",   "stars": 250, "plan": SubscriptionPlan.PRO,   "days": 30},
-    "premium": {"label": "💎 Premium — 30 дней", "stars": 500, "plan": SubscriptionPlan.PREMIUM, "days": 30},
+    "basic": {"label": "⭐ Basic — 30 дней", "stars": 75, "plan": SubscriptionPlan.BASIC, "days": 30},
+    "pro":   {"label": "🚀 Pro — 30 дней",   "stars": 125, "plan": SubscriptionPlan.PRO,   "days": 30},
+    "premium": {"label": "💎 Premium — 30 дней", "stars": 250, "plan": SubscriptionPlan.PREMIUM, "days": 30},
 }
 
 GIFTER_BONUS_DAYS = 3
@@ -30,9 +30,9 @@ GIFTER_BONUS_DAYS = 3
 
 def _gift_plans_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="⭐ Basic — 150 ★", callback_data="gift:buy:basic")],
-        [InlineKeyboardButton(text="🚀 Pro — 250 ★",   callback_data="gift:buy:pro")],
-        [InlineKeyboardButton(text="💎 Premium — 500 ★", callback_data="gift:buy:premium")],
+        [InlineKeyboardButton(text="⭐ Basic — 75 ★", callback_data="gift:buy:basic")],
+        [InlineKeyboardButton(text="🚀 Pro — 125 ★",   callback_data="gift:buy:pro")],
+        [InlineKeyboardButton(text="💎 Premium — 250 ★", callback_data="gift:buy:premium")],
     ])
 
 
@@ -49,9 +49,9 @@ async def cb_gift_menu(call: CallbackQuery) -> None:
         "🎁 <b>Подарить подписку другу</b>\n\n"
         "Выбери тариф — сгенерируем уникальный код.\n"
         "Отправь его другу, он активирует через /gift КОД.\n\n"
-        "⭐ Basic — 150 ★ (~299 ₽) · 30 дней\n"
-        "🚀 Pro — 250 ★ (~499 ₽) · 30 дней\n"
-        "💎 Premium — 500 ★ (~999 ₽) · 30 дней",
+        "⭐ Basic — 75 ★ (~150 ₽) · 30 дней\n"
+        "🚀 Pro — 125 ★ (~250 ₽) · 30 дней\n"
+        "💎 Premium — 250 ★ (~499 ₽) · 30 дней",
         reply_markup=_gift_plans_kb(),
     )
 
