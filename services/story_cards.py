@@ -323,3 +323,25 @@ def render_streak(days: int) -> bytes:
 
     _footer(img, draw)
     return _to_png(img)
+
+
+# ── Template 6 — Shadowing Score ─────────────────────────────────────────────
+
+def render_shadowing(score: int, sessions: int, best: int) -> bytes:
+    img = _base()
+    draw = ImageDraw.Draw(img)
+    _brand(img, draw)
+
+    _tracked_label(draw, 720, "Shadowing", _font(28), MUTED, tracking=12)
+
+    f_hero = _font(340)
+    _center(draw, 790, f"{score}%", f_hero, TEXT)
+
+    _hairline(draw, 1310)
+
+    _center(draw, 1360, f"{sessions} sessions  ·  best {best}%", _font(42), MUTED)
+    encouragement = "Keep repeating!" if score < 80 else "Sounding native!"
+    _center(draw, 1430, encouragement, _font(38, bold=False), MUTED)
+
+    _footer(img, draw)
+    return _to_png(img)

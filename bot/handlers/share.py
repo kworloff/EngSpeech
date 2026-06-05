@@ -18,6 +18,7 @@ from services.story_cards import (
     render_growth,
     render_level,
     render_pronunciation,
+    render_shadowing,
     render_streak,
     render_today,
 )

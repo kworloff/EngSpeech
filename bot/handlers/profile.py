@@ -69,6 +69,10 @@ def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False,
             text="🌅 Daily Check-in",
             callback_data="checkin:menu",
         )])
+        rows.append([InlineKeyboardButton(
+            text="🎙 Shadowing Mode",
+            callback_data="shadow:menu",
+        )])
     if has_level:
         rows.append([InlineKeyboardButton(
             text="📸 Карточка прогресса",

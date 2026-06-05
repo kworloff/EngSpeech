@@ -38,6 +38,8 @@ XP_REWARDS = {
     "checkin_complete": 20,
     "pronunciation_good": 5,    # overall >= 70
     "pronunciation_great": 15,  # overall >= 85
+    "shadow_attempt": 10,       # любая попытка шэдоуинга
+    "shadow_good": 20,          # score >= 70
 }
 
 # Штрафы

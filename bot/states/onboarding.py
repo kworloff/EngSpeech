@@ -44,3 +44,7 @@ class Tools(StatesGroup):
 class DailyCheckin(StatesGroup):
     setting_topic = State()
     answering = State()
+
+
+class Shadowing(StatesGroup):
+    waiting_attempt = State()

@@ -150,6 +150,18 @@ class FunnelEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class ShadowingSession(Base):
+    __tablename__ = "shadowing_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    phrase: Mapped[str] = mapped_column(String(512))
+    attempt: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    score: Mapped[int] = mapped_column(Integer, default=0)
+    wrong_words: Mapped[list] = mapped_column(JSONB, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class PronunciationSession(Base):
     __tablename__ = "pronunciation_sessions"
 
