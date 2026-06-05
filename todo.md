@@ -314,7 +314,7 @@
 ### 7.2 Shadowing Mode — повтори за ботом (Pro / Premium)
 
 - [x] Бот произносит фразу (TTS) → пользователь повторяет голосом
-- [x] Word-level сравнение: транскрипция Whisper vs оригинал (phoneme-level — будущая задача)
+- [x] Скоринг: SequenceMatcher + Levenshtein fuzzy matching (справедливый порядковый алгоритм)
 - [x] Показывает пропущенные и замененные слова (target → what was said)
 - [x] Прогресс: история сессий в shadowing_sessions, карточка avg/best score
 - [x] Шаринг карточки Shadowing Score (render_shadowing story-card)
