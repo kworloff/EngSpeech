@@ -37,59 +37,78 @@ def _normalize(text: str) -> list[str]:
     return [w for w in text.split() if w]
 
 
+def _edit_distance(a: str, b: str) -> int:
+    """Levenshtein distance between two strings."""
+    m, n = len(a), len(b)
+    dp = list(range(n + 1))
+    for i in range(1, m + 1):
+        prev, dp[0] = dp[0], i
+        for j in range(1, n + 1):
+            temp = dp[j]
+            dp[j] = prev if a[i-1] == b[j-1] else 1 + min(prev, dp[j], dp[j-1])
+            prev = temp
+    return dp[n]
+
+
+def _word_similarity(a: str, b: str) -> float:
+    """Normalised similarity 0..1 based on edit distance."""
+    if a == b:
+        return 1.0
+    longer = max(len(a), len(b))
+    if longer == 0:
+        return 1.0
+    return 1 - _edit_distance(a, b) / longer
+
+
 def score_shadow(target: str, attempt: str) -> dict:
     """
-    Word-level comparison of target phrase vs user's transcribed attempt.
-    Returns score (0-100), wrong_words list (target→attempt pairs).
+    Sequence-aware word comparison using difflib SequenceMatcher
+    + fuzzy fallback for near-miss words.
     """
+    import difflib
+
     t_words = _normalize(target)
     a_words = _normalize(attempt)
 
     if not t_words:
         return {"score": 0, "wrong_words": [], "correct": 0, "total": 0}
 
-    # Simple greedy word matching
-    matched = set()
-    a_remaining = list(a_words)
-    correct = 0
+    # Sequence alignment — respects word order
+    matcher = difflib.SequenceMatcher(None, t_words, a_words, autojunk=False)
+    opcodes = matcher.get_opcodes()
+
+    correct = 0.0
     wrong = []
 
-    for tw in t_words:
-        if tw in a_remaining:
-            a_remaining.remove(tw)
-            correct += 1
-        else:
-            # Find closest word in attempt (character overlap)
-            best = None
-            best_score = 0
-            for aw in a_remaining:
-                sim = _similarity(tw, aw)
-                if sim > best_score:
-                    best_score = sim
-                    best = aw
-            if best and best_score >= 0.5:
-                a_remaining.remove(best)
-                wrong.append(f"{tw} → {best}")
-                correct += 0.5  # partial credit
-            else:
-                wrong.append(tw)  # missed entirely
+    for tag, i1, i2, j1, j2 in opcodes:
+        if tag == "equal":
+            correct += i2 - i1
+        elif tag == "replace":
+            t_chunk = t_words[i1:i2]
+            a_chunk = a_words[j1:j2]
+            # Pair up words and give partial credit for near-matches
+            for k in range(max(len(t_chunk), len(a_chunk))):
+                tw = t_chunk[k] if k < len(t_chunk) else None
+                aw = a_chunk[k] if k < len(a_chunk) else None
+                if tw and aw:
+                    sim = _word_similarity(tw, aw)
+                    if sim >= 0.75:
+                        correct += sim
+                    else:
+                        wrong.append(f"{tw} → {aw}")
+                elif tw:
+                    wrong.append(tw)   # missed
+        elif tag == "delete":
+            for tw in t_words[i1:i2]:
+                wrong.append(tw)   # missed
 
     score = round(correct / len(t_words) * 100)
     return {
         "score": min(100, score),
         "wrong_words": wrong[:6],
-        "correct": int(correct),
+        "correct": round(correct, 1),
         "total": len(t_words),
     }
-
-
-def _similarity(a: str, b: str) -> float:
-    """Simple character overlap ratio."""
-    if not a or not b:
-        return 0.0
-    longer = max(len(a), len(b))
-    matches = sum(ca == cb for ca, cb in zip(a, b))
-    return matches / longer
 
 
 def format_shadow_result(target: str, result: dict) -> str:
