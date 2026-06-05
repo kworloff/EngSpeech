@@ -189,7 +189,7 @@ async def msg_shadow_attempt(message: Message, user: User, session: AsyncSession
     await state.update_data(last_score=score)
 
     await message.answer(
-        f"🎤 <i>{attempt_text}</i>\n\n"
+        f"👂 <b>Ты сказал:</b> <i>{attempt_text}</i>\n\n"
         + format_shadow_result(phrase, result),
         reply_markup=_result_kb(),
     )
