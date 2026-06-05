@@ -27,7 +27,6 @@ async def generate_shadow_phrase(level: str, topic: str | None = None) -> str:
     raw = await _post_completion(
         messages=[{"role": "user", "content": prompt}],
         model=settings.OPENROUTER_MODEL_FREE,
-        max_tokens=80,
     )
     return raw.strip().strip('"').strip("'")
 
