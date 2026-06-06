@@ -1,28 +1,26 @@
 """
-TikTok viral video generator for EngSpeech.
-
-Generates viral English learning content — bold text on gradient backgrounds.
-Watermark: @engspeechtg
-Output: tiktok/video/
+EngSpeech TikTok video generator — AI-only, animated.
 
 Usage:
-    python tiktok/generate.py            # random post
-    python tiktok/generate.py --index 3  # specific post (1-based)
-    python tiktok/generate.py --all      # all posts
+    python tiktok/generate.py --topic "EMBARRASSED vs PREGNANT"
+    python tiktok/generate.py --count 5
+    python tiktok/generate.py --topics "silent letters,make vs do,rizz"
 
-Drop MP3/WAV files into tiktok/music/ for background music.
+Output: tiktok/video/<slug>/video.mp4 + caption.txt
 """
 
 import argparse
 import asyncio
+import json
 import os
 import random
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
+import httpx
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT      = Path(__file__).parent.parent
 OUT_DIR   = Path(__file__).parent / "video"
@@ -30,80 +28,53 @@ MUSIC_DIR = Path(__file__).parent / "music"
 OUT_DIR.mkdir(exist_ok=True)
 MUSIC_DIR.mkdir(exist_ok=True)
 
-FONT_PATH = "/Library/Fonts/HelveticaNeue.ttc"
+# ── Canvas ─────────────────────────────────────────────────────────────────────
 W, H = 1080, 1920
 FPS  = 30
 
-# Palette — text & accents
-WHITE  = (255, 255, 255)
-MUTED  = (160, 168, 210)       # blue-ish muted
-GREEN  = (  0, 218, 128)
-RED    = (255,  75,  75)
-YELLOW = (255, 215,  55)
-BLUE   = ( 88, 172, 255)
-ORANGE = (255, 145,  55)
-PURPLE = (188, 110, 255)
+# ── Palette ────────────────────────────────────────────────────────────────────
+WHITE       = (255, 255, 255)
+MUTED       = (160, 168, 210)
+GREEN       = (  0, 218, 128)
+RED         = (255,  75,  75)
+YELLOW      = (255, 215,  55)
+BLUE        = ( 88, 172, 255)
+ORANGE      = (255, 145,  55)
+PURPLE      = (188, 110, 255)
+BRAND_LIGHT = (138, 148, 255)
+BRAND       = ( 91,  91, 214)
+BRAND_DARK  = ( 52,  48, 168)
+BG_TOP      = (  8,   8,  28)
+BG_BOTTOM   = ( 18,  14,  62)
 
-# EngSpeech brand colors (from logo gradient)
-BRAND_LIGHT = (138, 148, 255)  # #8A94FF — top of logo gradient
-BRAND       = ( 91,  91, 214)  # #5B5BD6 — main brand indigo
-BRAND_DARK  = ( 52,  48, 168)  # #3430A8 — deep brand purple
+COLOR_MAP = {
+    "WHITE": WHITE, "GREEN": GREEN, "RED": RED, "YELLOW": YELLOW,
+    "BLUE": BLUE, "PURPLE": PURPLE, "ORANGE": ORANGE, "MUTED": MUTED,
+}
 
-# Brand background (same for all posts)
-BG_TOP    = ( 8,  8, 28)       # #08081C
-BG_BOTTOM = (18, 14, 62)       # #120E3E
+# ── Safe zones ─────────────────────────────────────────────────────────────────
+BADGE_Y     = 268
+CONTENT_TOP = 400
+CONTENT_BOT = 1340
+FOOTER_Y    = 1400
+CONTENT_W   = W - 100
 
-
-# ── Helpers ────────────────────────────────────────────────────────────────────
+# ── Fonts ──────────────────────────────────────────────────────────────────────
+_FONT_CANDIDATES = [
+    "/Library/Fonts/HelveticaNeue.ttc",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+]
 
 def _fnt(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
-    try:
-        return ImageFont.truetype(FONT_PATH, size, index=1 if bold else 0)
-    except Exception:
-        return ImageFont.load_default()
-
-
-def _gradient(top: tuple, bottom: tuple) -> Image.Image:
-    t = np.linspace(0, 1, H)
-    arr = np.zeros((H, W, 3), dtype=np.uint8)
-    for c in range(3):
-        col = (top[c] * (1 - t) + bottom[c] * t).astype(np.uint8)
-        arr[:, :, c] = col[:, None]
-    return Image.fromarray(arr)
-
-
-def _wrap(text: str, font: ImageFont.FreeTypeFont, max_w: int) -> list[str]:
-    words = text.split()
-    lines, cur = [], ""
-    for w in words:
-        test = (cur + " " + w).strip()
-        if font.getbbox(test)[2] > max_w and cur:
-            lines.append(cur)
-            cur = w
-        else:
-            cur = test
-    if cur:
-        lines.append(cur)
-    return lines or [""]
-
-
-def _ease_out(t: float) -> float:
-    return 1 - (1 - min(t, 1.0)) ** 3
-
-
-def _layout(slide_lines: list, max_w: int) -> list[tuple]:
-    """Returns list of (line, wrapped_texts, line_h) for rendering."""
-    result = []
-    for ln in slide_lines:
-        if not ln.text:
-            result.append((ln, [], ln.size))
-            continue
-        f = _fnt(ln.size, ln.bold)
-        bb = f.getbbox("Ag")
-        lh = bb[3] - bb[1] + 20
-        wrapped = _wrap(ln.text, f, max_w)
-        result.append((ln, wrapped, lh))
-    return result
+    for path in _FONT_CANDIDATES:
+        if Path(path).exists():
+            idx = 1 if bold and path.endswith(".ttc") else 0
+            try:
+                return ImageFont.truetype(path, size, index=idx)
+            except Exception:
+                continue
+    return ImageFont.load_default()
 
 
 # ── Data model ─────────────────────────────────────────────────────────────────
@@ -111,294 +82,330 @@ def _layout(slide_lines: list, max_w: int) -> list[tuple]:
 @dataclass
 class Line:
     text:  str
-    color: tuple = WHITE
+    color: tuple = field(default_factory=lambda: WHITE)
     size:  int   = 52
     bold:  bool  = False
 
 
 @dataclass
 class Slide:
-    lines:    list         # list[Line]
-    duration: float = 2.5
+    lines:    list
+    duration: float = 2.8
 
 
 @dataclass
 class Post:
-    number:     int
-    tag:        str        # badge label, e.g. "СЛОВО-ЛОВУШКА"
-    tag_color:  tuple
-    bg_top:     tuple
-    bg_bottom:  tuple
-    slides:     list       # list[Slide]
-    tts:        str        # voice-over script
-    slug:       str = ""   # output filename slug
-    caption:    str = ""   # TikTok post description
-    hashtags:   str = ""   # TikTok hashtags
+    tag:       str
+    tag_color: tuple
+    slides:    list
+    tts:       str
+    slug:      str  = "post"
+    caption:   str  = ""
+    hashtags:  str  = ""
 
 
-# ── Content helpers ────────────────────────────────────────────────────────────
-
-def _T(t, c=WHITE):  return Line(t, c, 104, bold=True)   # hero / hook
-def _B(t, c=WHITE):  return Line(t, c,  78, bold=True)   # big word
-def _M(t, c=WHITE):  return Line(t, c,  54)              # body
-def _S(t, c=MUTED):  return Line(t, c,  40)              # small/muted
-def _G():             return Line("", WHITE, 46)          # gap
+def _T(t, c=WHITE):  return Line(t, c, 108, bold=True)
+def _B(t, c=WHITE):  return Line(t, c,  82, bold=True)
+def _M(t, c=WHITE):  return Line(t, c,  56)
+def _S(t, c=MUTED):  return Line(t, c,  42)
+def _G():             return Line("",  WHITE, 48)
 
 
-# ── Posts ──────────────────────────────────────────────────────────────────────
+# ── Layout ─────────────────────────────────────────────────────────────────────
 
-POSTS: list[Post] = [
-
-    Post(
-        number=1, tag="СЛОВО-ЛОВУШКА", tag_color=RED,
-        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
-        slug="embarrassed",
-        slides=[
-            Slide([_T("EMBARRASSED"), _G(), _M("Это НЕ «беременная»")]),
-            Slide([_B("EMBARRASSED", RED), _G(),
-                   _M("= стыдно / смущённо", GREEN)]),
-            Slide([_M("«беременная» по-английски:", MUTED), _G(),
-                   _B("PREGNANT", YELLOW)]),
-            Slide([_S('"I was so embarrassed!"'), _G(),
-                   _M("= Мне было так стыдно!", GREEN)]),
-        ],
-        tts="Слово-ловушка. Embarrassed — это не беременная. Это значит стыдно или смущённо. Беременная по-английски — pregnant.",
-    ),
-
-    Post(
-        number=2, tag="ПРОИЗНОШЕНИЕ", tag_color=BLUE,
-        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
-        slug="wednesday",
-        slides=[
-            Slide([_T("WEDNESDAY"), _G(), _M("Как правильно произносить?")]),
-            Slide([_M("Многие говорят:", MUTED), _G(),
-                   _B("Вэд-нес-дэй", RED), _S("(неверно!)")]),
-            Slide([_M("Правильно:", MUTED), _G(),
-                   _B("ВЭНЗДИ", GREEN), _S("/ˈwɛnzdeɪ/")]),
-            Slide([_S("Буква D почти не слышна"), _G(),
-                   _M("Просто запомни:", MUTED), _B("ВЭНЗДИ", GREEN)]),
-        ],
-        tts="Как произносить Wednesday? Многие говорят Вэд-нес-дэй. Правильно: ВЭНЗДИ. Буква D почти не слышна.",
-    ),
-
-    Post(
-        number=3, tag="ОШИБКА", tag_color=YELLOW,
-        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
-        slug="boring_vs_bored",
-        slides=[
-            Slide([_T("I AM BORING"), _G(), _M("Что это значит?")]),
-            Slide([_B("I am BORING", RED), _G(),
-                   _M("= Я скучный человек", MUTED),
-                   _S("(ты сам — занудство)")]),
-            Slide([_B("I am BORED", GREEN), _G(),
-                   _M("= МНЕ скучно", GREEN),
-                   _S("(тебе нечего делать)")]),
-            Slide([_M("BORING", RED), _M("= скучный предмет/человек"), _G(),
-                   _M("BORED", GREEN), _M("= тебе скучно")]),
-        ],
-        tts="Ошибка! I am boring — это не мне скучно. Это значит я скучный человек. Чтобы сказать мне скучно, говори I am bored.",
-    ),
-
-    Post(
-        number=4, tag="СИНОНИМЫ", tag_color=PURPLE,
-        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
-        slug="5_ways_tired",
-        slides=[
-            Slide([_T("5 СПОСОБОВ"), _B("сказать «УСТАЛ»"), _G(),
-                   _S("сохрани — пригодится!")]),
-            Slide([_B("tired", GREEN), _M("— обычно устал")]),
-            Slide([_B("exhausted", YELLOW), _M("— полностью выжат")]),
-            Slide([_B("drained", BLUE), _M("— запас сил на нуле")]),
-            Slide([_B("worn out", ORANGE), _M("— измотан, изношен")]),
-            Slide([_B("burnt out", PURPLE), _M("— выгорел")]),
-        ],
-        tts="5 способов сказать устал. tired — просто устал. exhausted — полностью выжат. drained — силы на нуле. worn out — измотан. burnt out — выгорел.",
-    ),
-
-    Post(
-        number=5, tag="СЛЕНГ 2024", tag_color=GREEN,
-        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
-        slug="slang_2024",
-        slides=[
-            Slide([_T("СЛЕНГ"), _B("который реально используют"), _G(),
-                   _S("4 слова на сегодня")]),
-            Slide([_B("NO CAP", GREEN), _G(),
-                   _M("= без лжи, серьёзно"),
-                   _S('"No cap, this is the best!"')]),
-            Slide([_B("SLAY", YELLOW), _G(),
-                   _M("= выглядеть крутовато"),
-                   _S('"She slays every day"')]),
-            Slide([_B("RIZZ", BLUE), _G(),
-                   _M("= харизма, умение нравиться"),
-                   _S('"He has rizz"')]),
-            Slide([_B("LOWKEY", PURPLE), _G(),
-                   _M("= немного, по-тихому"),
-                   _S('"I lowkey love this song"')]),
-        ],
-        tts="Сленг 2024. No cap — без лжи, серьёзно. Slay — выглядеть крутовато. Rizz — харизма. Lowkey — немного, по-тихому.",
-    ),
-
-    Post(
-        number=6, tag="СЛОВО-ЛОВУШКА", tag_color=RED,
-        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
-        slug="magazine",
-        slides=[
-            Slide([_T("MAGAZINE"), _G(), _M("Это НЕ «магазин»")]),
-            Slide([_B("MAGAZINE", RED), _G(),
-                   _M("= журнал", GREEN)]),
-            Slide([_M("«магазин» по-английски:", MUTED), _G(),
-                   _B("SHOP / STORE", YELLOW)]),
-            Slide([_S('"She bought a magazine"'), _G(),
-                   _M("= Она купила ЖУРНАЛ", GREEN),
-                   _S("(не зашла в магазин!)")]),
-        ],
-        tts="Слово-ловушка! Magazine — это не магазин. Magazine значит журнал. Магазин по-английски — shop или store.",
-    ),
-
-    Post(
-        number=7, tag="MAKE vs DO", tag_color=BLUE,
-        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
-        slug="make_vs_do",
-        slides=[
-            Slide([_T("MAKE vs DO"), _G(), _M("В чём разница?")]),
-            Slide([_B("MAKE", YELLOW), _G(),
-                   _M("= создать что-то"),
-                   _S("make coffee · make a mistake · make money")]),
-            Slide([_B("DO", BLUE), _G(),
-                   _M("= выполнить действие"),
-                   _S("do homework · do exercise · do your best")]),
-            Slide([_M("Правильно:", MUTED), _G(),
-                   _B("make a mistake", GREEN), _G(),
-                   _B("do a mistake", RED), _S("— так не говорят!")]),
-        ],
-        tts="Make vs Do. Make — создать что-то. make coffee, make a mistake. Do — выполнить действие. do homework, do exercise. Правильно: make a mistake, не do a mistake.",
-    ),
-
-    Post(
-        number=8, tag="ПРОИЗНОШЕНИЕ", tag_color=BLUE,
-        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
-        slug="silent_letters",
-        slides=[
-            Slide([_T("SILENT"), _B("LETTERS"), _G(),
-                   _M("буквы которые не читаются")]),
-            Slide([_B("kNIGHT", GREEN), _G(),
-                   _M("k не читается"), _S("произносится: НАЙТ")]),
-            Slide([_B("dEBT", YELLOW), _G(),
-                   _M("b не читается"), _S("произносится: ДЕТ")]),
-            Slide([_B("pSYCHOLOGY", BLUE), _G(),
-                   _M("p не читается"), _S("произносится: САЙКОЛОДЖИ")]),
-            Slide([_B("iSLAND", PURPLE), _G(),
-                   _M("s не читается"), _S("произносится: АЙЛЕНД")]),
-        ],
-        tts="Буквы которые не читаются. knight — k молчит, найт. debt — b молчит, дет. psychology — p молчит. island — s молчит, айленд.",
-    ),
-
-    Post(
-        number=9, tag="СИНОНИМЫ", tag_color=PURPLE,
-        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
-        slug="instead_of_very_good",
-        slides=[
-            Slide([_T("ХВАТИТ"), _B("говорить VERY GOOD"), _G(),
-                   _S("5 лучших замен")]),
-            Slide([_B("excellent", GREEN), _M("— отлично (формально)")]),
-            Slide([_B("brilliant", YELLOW), _M("— блестяще (UK)")]),
-            Slide([_B("outstanding", BLUE), _M("— выдающийся")]),
-            Slide([_B("superb", PURPLE), _M("— превосходно")]),
-            Slide([_B("top-notch", ORANGE), _M("— высший класс")]),
-        ],
-        tts="Хватит говорить very good. Скажи: excellent — отлично. brilliant — блестяще. outstanding — выдающийся. superb — превосходно. top-notch — высший класс.",
-    ),
-
-    Post(
-        number=10, tag="ОШИБКА", tag_color=YELLOW,
-        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
-        slug="russian_english_mistakes",
-        slides=[
-            Slide([_T("ФРАЗЫ"), _B("которые звучат странно"), _G(),
-                   _M("для носителей")]),
-            Slide([_B("I want to eat", RED), _S("(звучит как заказ в ресторане)"), _G(),
-                   _B("I'm hungry", GREEN), _S("— говори вот так")]),
-            Slide([_B("How are you?", RED), _S("(шаблонно и скучно)"), _G(),
-                   _B("What's up?", GREEN), _S("— живее")]),
-            Slide([_B("I agree with you", RED), _S("(слишком формально)"), _G(),
-                   _B("Totally! / Exactly!", GREEN), _S("— по-настоящему")]),
-        ],
-        tts="Фразы которые звучат не по-настоящему. I want to eat — лучше I'm hungry. How are you — замени на What's up. I agree with you — скажи Totally или Exactly.",
-    ),
-]
+def _wrap(text: str, font: ImageFont.FreeTypeFont, max_w: int) -> list[str]:
+    words = text.split()
+    lines, cur = [], ""
+    for w in words:
+        test = (cur + " " + w).strip()
+        if font.getbbox(test)[2] > max_w and cur:
+            lines.append(cur); cur = w
+        else:
+            cur = test
+    if cur:
+        lines.append(cur)
+    return lines or [""]
 
 
-# ── Renderer ───────────────────────────────────────────────────────────────────
+def _layout(slide_lines: list, max_w: int) -> list[tuple]:
+    result = []
+    for ln in slide_lines:
+        if not ln.text:
+            result.append((ln, [], ln.size + 10))
+            continue
+        f  = _fnt(ln.size, ln.bold)
+        bb = f.getbbox("Ag")
+        lh = bb[3] - bb[1] + 22
+        result.append((ln, _wrap(ln.text, f, max_w), lh))
+    return result
 
-# TikTok safe zones (1080×1920):
-#   top ~250px  = status bar + Following/For You nav
-#   bottom ~430px = username + caption + music + bottom nav
-BADGE_Y     = 268          # tag badge top
-CONTENT_TOP = 400          # content area start (below badge)
-CONTENT_BOT = 1340         # content area end (above footer)
-FOOTER_Y    = 1400         # watermark center Y — safe above TikTok's username/caption
-CONTENT_W   = W - 100      # max text width
 
-def render_frame(post: Post, slide_idx: int, progress: float) -> np.ndarray:
-    img  = _gradient(post.bg_top, post.bg_bottom)
-    draw = ImageDraw.Draw(img)
+# ── Easing ─────────────────────────────────────────────────────────────────────
 
-    # Vignette — darken edges for cinematic look
-    arr = np.array(img, dtype=np.float32)
+def _ease_out_cubic(t: float) -> float:
+    t = max(0.0, min(1.0, t))
+    return 1 - (1 - t) ** 3
+
+def _ease_out_back(t: float, overshoot: float = 1.4) -> float:
+    t = max(0.0, min(1.0, t))
+    c3 = overshoot + 1
+    c1 = overshoot
+    return 1 + c3 * (t - 1) ** 3 + c1 * (t - 1) ** 2
+
+def _ease_in_out(t: float) -> float:
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+
+# ── Particles ──────────────────────────────────────────────────────────────────
+
+_PARTICLE_COLORS = [BRAND_LIGHT, BRAND, (200, 210, 255), (100, 80, 220)]
+
+def _make_particles(seed: int = 0, n: int = 22) -> list[dict]:
+    rng = np.random.RandomState(seed)
+    return [
+        {
+            "x":     float(rng.randint(0, W)),
+            "y":     float(rng.randint(0, H)),
+            "vy":    rng.uniform(0.4, 1.5),
+            "vx":    rng.uniform(-0.3, 0.3),
+            "r":     rng.randint(2, 7),
+            "alpha": rng.uniform(0.15, 0.55),
+            "color": _PARTICLE_COLORS[rng.randint(0, len(_PARTICLE_COLORS))],
+        }
+        for _ in range(n)
+    ]
+
+
+def _render_particles(arr: np.ndarray, particles: list[dict], frame: int) -> np.ndarray:
+    img  = Image.fromarray(arr)
+    draw = ImageDraw.Draw(img, "RGBA")
+    for p in particles:
+        x = p["x"] + p["vx"] * frame
+        y = (p["y"] - p["vy"] * frame) % H
+        r = p["r"]
+        a = int(p["alpha"] * 255)
+        c = (*p["color"], a)
+        draw.ellipse([x - r, y - r, x + r, y + r], fill=c)
+    return np.array(img.convert("RGB"))
+
+
+# ── Grain ──────────────────────────────────────────────────────────────────────
+
+def _add_grain(arr: np.ndarray, frame: int, strength: float = 6.0) -> np.ndarray:
+    rng   = np.random.RandomState(frame % 120)
+    noise = rng.randint(-int(strength), int(strength) + 1, (H, W), dtype=np.int16)
+    arr   = arr.astype(np.int16)
+    for c in range(3):
+        arr[:, :, c] += noise
+    return np.clip(arr, 0, 255).astype(np.uint8)
+
+
+# ── Glow text ──────────────────────────────────────────────────────────────────
+
+def _glow_text(base: Image.Image, x: int, y: int, text: str,
+               font: ImageFont.FreeTypeFont, color: tuple,
+               radius: int = 18, strength: float = 0.6) -> None:
+    """Render glowing text — blurred halo + sharp text on top."""
+    # Get tight bbox for the text
+    bb   = font.getbbox(text)
+    pw   = bb[2] - bb[0] + radius * 4
+    ph   = bb[3] - bb[1] + radius * 4
+    pad  = radius * 2
+
+    glow = Image.new("RGBA", (pw, ph), (0, 0, 0, 0))
+    gd   = ImageDraw.Draw(glow)
+    gd.text((pad - bb[0], pad - bb[1]), text, font=font,
+            fill=(*color, int(200 * strength)))
+    glow = glow.filter(ImageFilter.GaussianBlur(radius))
+
+    # Paste glow onto base (centered on x, y with anchor mm)
+    gx = x - pw // 2
+    gy = y - ph // 2
+    base.paste(glow, (gx, gy), mask=glow)
+
+    # Sharp text on top
+    draw = ImageDraw.Draw(base)
+    draw.text((x, y), text, font=font, fill=color, anchor="mm")
+
+
+# ── Background ─────────────────────────────────────────────────────────────────
+
+def _make_bg() -> np.ndarray:
+    t   = np.linspace(0, 1, H)
+    arr = np.zeros((H, W, 3), dtype=np.uint8)
+    for c in range(3):
+        col = (BG_TOP[c] * (1 - t) + BG_BOTTOM[c] * t).astype(np.uint8)
+        arr[:, :, c] = col[:, None]
+
+    # Vignette
     cx, cy = W / 2, H / 2
-    ys = np.arange(H)[:, None]
-    xs = np.arange(W)[None, :]
-    dist = np.sqrt(((xs - cx) / W) ** 2 + ((ys - cy) / H) ** 2)
-    vignette = np.clip(1 - dist * 1.2, 0.35, 1.0)[:, :, None]
+    ys = np.arange(H)[:, None]; xs = np.arange(W)[None, :]
+    dist    = np.sqrt(((xs - cx) / W) ** 2 + ((ys - cy) / H) ** 2)
+    vignette = np.clip(1 - dist * 1.3, 0.30, 1.0)[:, :, None]
     arr = np.clip(arr * vignette, 0, 255).astype(np.uint8)
-    img = Image.fromarray(arr)
-    draw = ImageDraw.Draw(img)
+    return arr
 
-    # Slide-in animation (slides up in first 30% of duration)
-    enter  = _ease_out(min(progress * 3.5, 1.0))
-    offset = int((1 - enter) * 80)
 
-    slide   = post.slides[slide_idx]
-    layout  = _layout(slide.lines, CONTENT_W)
+# ── Badge ──────────────────────────────────────────────────────────────────────
 
-    # Total content height
-    total_h = sum(lh * len(ws) if ws else lh for _, ws, lh in layout)
-    start_y = CONTENT_TOP + (CONTENT_BOT - CONTENT_TOP - total_h) // 2 + offset
+def _draw_badge(img: Image.Image, post: Post, frame: int, total_frames: int) -> None:
+    draw   = ImageDraw.Draw(img)
+    tf     = _fnt(40, bold=True)
+    tw     = tf.getbbox(post.tag)[2] + 68
+    th     = 72
+    tx     = (W - tw) // 2
+    ty     = BADGE_Y
 
-    # ── Tag badge ──────────────────────────────────────────────────────────────
-    tf   = _fnt(40, bold=True)
-    tw   = tf.getbbox(post.tag)[2] + 64
-    th   = 70
-    tx   = (W - tw) // 2
-    ty   = BADGE_Y
-    draw.rounded_rectangle([tx - 5, ty - 5, tx + tw + 5, ty + th + 5],
-                           radius=38, fill=BRAND_DARK)
-    draw.rounded_rectangle([tx, ty, tx + tw, ty + th], radius=34, fill=(20, 20, 55))
+    # Subtle pulse on glow
+    pulse  = 0.5 + 0.5 * np.sin(frame / total_frames * np.pi * 4)
+    glow_r = int(8 + pulse * 6)
+
+    # Outer glow
+    glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    gd   = ImageDraw.Draw(glow)
+    gd.rounded_rectangle([tx - glow_r, ty - glow_r,
+                          tx + tw + glow_r, ty + th + glow_r],
+                         radius=40, fill=(*BRAND, int(40 + pulse * 30)))
+    glow = glow.filter(ImageFilter.GaussianBlur(glow_r + 4))
+    img.paste(glow, mask=glow)
+
+    draw.rounded_rectangle([tx - 4, ty - 4, tx + tw + 4, ty + th + 4],
+                           radius=40, fill=BRAND_DARK)
+    draw.rounded_rectangle([tx, ty, tx + tw, ty + th],
+                           radius=36, fill=(16, 16, 50))
     draw.rounded_rectangle([tx + 2, ty + 2, tx + tw - 2, ty + th - 2],
-                           radius=32, outline=BRAND_LIGHT, width=2)
-    draw.text((W // 2, ty + th // 2), post.tag,
-              font=tf, fill=post.tag_color, anchor="mm")
-    draw.line([(W // 2 - 60, ty + th + 18), (W // 2 + 60, ty + th + 18)],
+                           radius=34, outline=BRAND_LIGHT, width=2)
+
+    _glow_text(img, W // 2, ty + th // 2, post.tag, tf, post.tag_color,
+               radius=10, strength=0.7)
+
+    draw = ImageDraw.Draw(img)
+    draw.line([(W // 2 - 60, ty + th + 20), (W // 2 + 60, ty + th + 20)],
               fill=BRAND, width=3)
 
-    # ── Content lines ──────────────────────────────────────────────────────────
-    y = start_y
-    for ln, wrapped, lh in layout:
+
+# ── Progress dots ──────────────────────────────────────────────────────────────
+
+def _draw_progress(draw: ImageDraw.ImageDraw, current: int, total: int) -> None:
+    dot_r  = 6
+    gap    = 22
+    width  = total * (dot_r * 2) + (total - 1) * gap
+    sx     = (W - width) // 2
+    y      = BADGE_Y - 36
+    for i in range(total):
+        x   = sx + i * (dot_r * 2 + gap) + dot_r
+        col = BRAND_LIGHT if i == current else (50, 50, 90)
+        draw.ellipse([x - dot_r, y - dot_r, x + dot_r, y + dot_r], fill=col)
+
+
+# ── Footer ─────────────────────────────────────────────────────────────────────
+
+def _draw_footer(img: Image.Image) -> None:
+    draw = ImageDraw.Draw(img)
+    draw.line([(W // 2 - 80, FOOTER_Y - 44), (W // 2 + 80, FOOTER_Y - 44)],
+              fill=BRAND, width=2)
+    _glow_text(img, W // 2, FOOTER_Y, "@engspeechtg",
+               _fnt(54, bold=True), BRAND_LIGHT, radius=12, strength=0.5)
+    draw = ImageDraw.Draw(img)
+    draw.text((W // 2, FOOTER_Y + 68), "новые слова каждый день",
+              font=_fnt(36), fill=MUTED, anchor="mm")
+
+
+# ── Main renderer ──────────────────────────────────────────────────────────────
+
+def render_frame(post: Post, particles: list[dict],
+                 slide_idx: int, frame: int, total_frames: int) -> np.ndarray:
+
+    # ── Background
+    arr = _make_bg()
+    arr = _render_particles(arr, particles, frame + slide_idx * 300)
+    arr = _add_grain(arr, frame + slide_idx * 300)
+
+    img  = Image.fromarray(arr)
+    draw = ImageDraw.Draw(img)
+
+    # ── Animation phases
+    enter_frames = int(total_frames * 0.30)   # first 30% = entrance
+    exit_frames  = int(total_frames * 0.12)   # last 12% = exit
+    hold_start   = enter_frames
+    exit_start   = total_frames - exit_frames
+
+    # Overall exit fade
+    if frame >= exit_start:
+        exit_t = (frame - exit_start) / max(exit_frames, 1)
+        exit_alpha = int((1 - _ease_in_out(exit_t)) * 255)
+    else:
+        exit_alpha = 255
+
+    # ── Slide layout
+    layout  = _layout(post.slides[slide_idx].lines, CONTENT_W)
+    total_h = sum(lh * max(len(ws), 1) for _, ws, lh in layout)
+    base_y  = CONTENT_TOP + (CONTENT_BOT - CONTENT_TOP - total_h) // 2
+
+    # ── Content lines (staggered entrance)
+    LINE_STAGGER = 10   # frames between each line starting
+    LINE_ENTER   = 18   # frames for each line to enter
+
+    y = base_y
+    for line_i, (ln, wrapped, lh) in enumerate(layout):
         if not wrapped:
             y += lh
             continue
+
+        line_start = line_i * LINE_STAGGER
+        line_prog  = (frame - line_start) / LINE_ENTER if frame >= line_start else 0
+        line_prog  = max(0.0, min(1.0, line_prog))
+
+        if line_prog <= 0:
+            y += lh * len(wrapped)
+            continue
+
+        # Entrance: slide up + fade in (hero = scale-pop, others = slide)
+        if ln.bold and ln.size >= 78:
+            enter_t = _ease_out_back(line_prog, overshoot=1.3)
+        else:
+            enter_t = _ease_out_cubic(line_prog)
+
+        alpha      = int(enter_t * exit_alpha)
+        slide_off  = int((1 - _ease_out_cubic(line_prog)) * 70)
+
+        # Subtle float after entrance (breathe effect)
+        if frame > hold_start:
+            breathe_t   = (frame - hold_start) / max(total_frames - hold_start, 1)
+            breathe_off = int(np.sin(breathe_t * np.pi * 3 + line_i) * 4)
+        else:
+            breathe_off = 0
+
         f = _fnt(ln.size, ln.bold)
         for wl in wrapped:
-            draw.text((W // 2, y + lh // 2), wl, font=f, fill=ln.color, anchor="mm")
+            draw_y = y + lh // 2 + slide_off + breathe_off
+
+            # Need glow? Only for non-white, non-muted colors
+            needs_glow = ln.color not in (WHITE, MUTED)
+
+            if needs_glow and alpha > 40:
+                # Render via glow helper
+                # Temporarily apply alpha by compositing
+                layer = img.copy()
+                _glow_text(layer, W // 2, draw_y, wl, f, ln.color,
+                           radius=16, strength=0.6)
+                # Blend layer onto img with alpha
+                img = Image.blend(img, layer, alpha / 255)
+                draw = ImageDraw.Draw(img)
+            else:
+                # Direct draw with alpha via RGBA
+                rgba_col = (*ln.color, alpha)
+                draw.text((W // 2, draw_y), wl, font=f, fill=rgba_col, anchor="mm")
+
             y += lh
 
-    # ── Footer — inside safe zone, above TikTok bottom UI ──────────────────────
-    draw.line([(W // 2 - 80, FOOTER_Y - 44), (W // 2 + 80, FOOTER_Y - 44)],
-              fill=BRAND, width=2)
-    draw.text((W // 2, FOOTER_Y), "@engspeechtg",
-              font=_fnt(54, bold=True), fill=BRAND_LIGHT, anchor="mm")
-    draw.text((W // 2, FOOTER_Y + 66), "новые слова каждый день",
-              font=_fnt(36), fill=MUTED, anchor="mm")
+    # ── Badge + progress
+    _draw_badge(img, post, frame, total_frames)
+    _draw_progress(draw, slide_idx, len(post.slides))
+
+    # ── Footer (always visible)
+    _draw_footer(img)
 
     return np.array(img)
 
@@ -412,13 +419,13 @@ async def _tts(text: str, out_path: str) -> bool:
         await comm.save(out_path)
         return os.path.exists(out_path) and os.path.getsize(out_path) > 0
     except Exception as e:
-        print(f"  TTS error: {e}")
+        print(f"  TTS: {e}")
         return False
 
 
 # ── Music ──────────────────────────────────────────────────────────────────────
 
-def _get_music_path() -> str | None:
+def _get_music() -> str | None:
     files = list(MUSIC_DIR.glob("*.mp3")) + list(MUSIC_DIR.glob("*.wav"))
     return str(random.choice(files)) if files else None
 
@@ -426,13 +433,15 @@ def _get_music_path() -> str | None:
 # ── Video composer ─────────────────────────────────────────────────────────────
 
 async def generate_video(post: Post, out_path: Path) -> None:
-    from moviepy.editor import ImageSequenceClip, AudioFileClip, CompositeAudioClip
+    from moviepy.editor import AudioFileClip, CompositeAudioClip, ImageSequenceClip
 
+    particles = _make_particles(seed=hash(post.slug) % 10000)
     frames: list[np.ndarray] = []
-    for slide_idx, slide in enumerate(post.slides):
+
+    for si, slide in enumerate(post.slides):
         n = int(FPS * slide.duration)
-        for f in range(n):
-            frames.append(render_frame(post, slide_idx, f / n))
+        for fi in range(n):
+            frames.append(render_frame(post, particles, si, fi, n))
 
     clip = ImageSequenceClip(frames, fps=FPS)
 
@@ -441,244 +450,217 @@ async def generate_video(post: Post, out_path: Path) -> None:
     tts_tmp.close()
     has_tts = await _tts(post.tts, tts_tmp.name)
 
-    audio_clips = []
+    audio = []
     if has_tts:
         try:
             tc = AudioFileClip(tts_tmp.name)
             if tc.duration > clip.duration:
                 clip = clip.set_duration(tc.duration + 0.5)
-            audio_clips.append(tc.subclip(0, min(tc.duration, clip.duration)).volumex(1.0))
+            audio.append(tc.subclip(0, min(tc.duration, clip.duration)).volumex(1.0))
         except Exception as e:
-            print(f"  TTS audio error: {e}")
+            print(f"  TTS audio: {e}")
 
-    music_path = _get_music_path()
-    if music_path:
+    music = _get_music()
+    if music:
         try:
-            mc = AudioFileClip(music_path)
+            mc = AudioFileClip(music)
             if mc.duration < clip.duration:
                 from moviepy.editor import concatenate_audioclips
                 mc = concatenate_audioclips([mc] * (int(clip.duration / mc.duration) + 1))
-            audio_clips.append(mc.subclip(0, clip.duration).volumex(0.20))
+            audio.append(mc.subclip(0, clip.duration).volumex(0.18))
         except Exception as e:
-            print(f"  Music error: {e}")
+            print(f"  Music: {e}")
 
-    if audio_clips:
-        clip = clip.set_audio(CompositeAudioClip(audio_clips))
+    if audio:
+        clip = clip.set_audio(CompositeAudioClip(audio))
 
     clip.write_videofile(str(out_path), fps=FPS, codec="libx264",
                          audio_codec="aac", logger=None,
-                         ffmpeg_params=["-crf", "22", "-preset", "fast"])
+                         ffmpeg_params=["-crf", "20", "-preset", "fast"])
 
     if os.path.exists(tts_tmp.name):
         os.unlink(tts_tmp.name)
 
-    print(f"  Saved: {out_path.name}  ({len(frames)/FPS:.1f}s)")
+    print(f"  ✓ {out_path.name}  ({len(frames)/FPS:.1f}s)")
 
 
-# ── AI post generator ──────────────────────────────────────────────────────────
+# ── AI content generator ───────────────────────────────────────────────────────
 
 _AI_SYSTEM = """\
-You are a viral TikTok content creator for English language learning (Russian-speaking audience).
-Given a topic, generate a punchy viral short-video script.
-Return ONLY valid JSON — no markdown, no commentary:
+You are a viral TikTok script writer for EngSpeech — English learning for Russian-speaking audience.
+Create punchy, viral short-video scripts that stop the scroll.
+
+Return ONLY valid JSON (no markdown, no extra text):
 {
-  "tag": "<CATEGORY>",
-  "tag_color": "<COLOR>",
-  "slug": "<short_english_slug>",
-  "tts": "<Russian voice-over, 2-4 sentences>",
-  "caption": "<TikTok post description in Russian, 2-3 sentences, engaging, with a question or hook>",
-  "hashtags": "<space-separated hashtags in Russian and English, 15-20 tags>",
+  "tag": "CATEGORY in Russian CAPS",
+  "tag_color": "COLOR_NAME",
+  "slug": "short_english_slug",
+  "tts": "Russian voice-over 2-4 sentences",
+  "caption": "TikTok post description in Russian, 2-3 sentences with emoji and engagement hook",
+  "hashtags": "15-20 hashtags mixed Russian/English",
   "slides": [
     {
+      "duration": 2.8,
       "lines": [
-        {"text": "<TEXT>", "style": "<STYLE>", "color": "<COLOR>"}
-      ],
-      "duration": 2.5
+        {"text": "TEXT", "style": "STYLE", "color": "COLOR_NAME"}
+      ]
     }
   ]
 }
-CATEGORY options (in Russian caps): СЛОВО-ЛОВУШКА, ПРОИЗНОШЕНИЕ, ОШИБКА, СИНОНИМЫ, СЛЕНГ, ГРАММАТИКА, ЛАЙФХАК
-tag_color and line color options: RED, YELLOW, GREEN, BLUE, PURPLE, ORANGE, WHITE, MUTED
-STYLE options: T (huge bold title), B (big bold word), M (medium body), S (small muted), G (empty gap line — no text needed)
-Rules:
-- 4-6 slides total
-- First slide = hook (make viewer stop scrolling)
-- Keep each slide to 2-4 lines max
-- Use colored highlights for key words (RED for wrong, GREEN for correct, YELLOW for important)
-- tts is Russian narration of the content
-- caption: engaging description with emoji, ends with a question to boost comments
-- hashtags: mix of #английский #учианглийский plus topic-specific tags\
+
+CATEGORIES: СЛОВО-ЛОВУШКА, ПРОИЗНОШЕНИЕ, ОШИБКА, СИНОНИМЫ, СЛЕНГ, ГРАММАТИКА, ЛАЙФХАК, ФРАЗОВЫЙ ГЛАГОЛ
+COLORS: WHITE, RED, GREEN, YELLOW, BLUE, PURPLE, ORANGE, MUTED
+STYLES:
+  T = huge bold title (104px) — use for the HOOK, 1 per slide max
+  B = big bold word (82px) — for key vocabulary
+  M = medium body text (56px) — explanation
+  S = small muted text (42px) — example sentence or note
+  G = empty gap line (no text field needed)
+
+RULES:
+- 4-6 slides. First slide = hook that makes someone stop scrolling
+- Slide 1: bold claim or word in T style + 1 line M
+- Slides 2-4: reveal, contrast, explain (use RED for wrong, GREEN for correct, YELLOW for key terms)
+- Last slide: memorable takeaway or example
+- Max 3 lines per slide (excluding gaps). Short text per line.
+- tts narrates the content naturally in Russian
+- caption: engaging, ends with a question to boost comments\
 """
 
-_COLOR_MAP = {
-    "WHITE": WHITE, "GREEN": GREEN, "RED": RED, "YELLOW": YELLOW,
-    "BLUE": BLUE, "PURPLE": PURPLE, "ORANGE": ORANGE, "MUTED": MUTED,
-}
-_STYLE_FN = {
-    "T": _T, "B": _B, "M": _M, "S": _S,
-}
+_RANDOM_TOPICS = [
+    "Actually vs Currently — false friends",
+    "5 ways to say you're tired",
+    "DEBT — silent letters",
+    "Make vs Do — the real difference",
+    "Slay, Rizz, No Cap — 2024 slang",
+    "EVENTUALLY vs ACTUALLY",
+    "Look UP, Look OUT, Look AFTER — phrasal verbs",
+    "Abbreviate — how NOT to say it",
+    "UPSET — it's not what you think",
+    "Say vs Tell vs Speak vs Talk",
+    "Will vs Going To — quick rule",
+    "NERVOUS vs ANGRY — Russian confusion",
+    "Top 5 interview phrases",
+    "DESPITE vs ALTHOUGH",
+    "Literally vs Figuratively",
+]
 
 
-async def generate_post_ai(topic: str) -> Post:
-    import json, httpx
-    api_key = os.getenv("OPENROUTER_API_KEY", "")
-    if not api_key:
-        # Search for .env up the directory tree
+def _load_api_key() -> str:
+    key = os.getenv("OPENROUTER_API_KEY", "")
+    if not key:
         for env_dir in [ROOT, ROOT.parent, Path.home()]:
             env_file = env_dir / ".env"
             if env_file.exists():
                 for line in env_file.read_text().splitlines():
                     if line.startswith("OPENROUTER_API_KEY="):
-                        api_key = line.split("=", 1)[1].strip().strip('"').strip("'")
+                        key = line.split("=", 1)[1].strip().strip('"\'')
                         break
-            if api_key:
+            if key:
                 break
-    if not api_key:
-        raise ValueError(
-            "OPENROUTER_API_KEY not found.\n"
-            f"Create {ROOT}/.env with:\n  OPENROUTER_API_KEY=sk-or-..."
-        )
+    if not key:
+        raise ValueError(f"OPENROUTER_API_KEY not found. Add it to {ROOT}/.env")
+    return key
 
-    async with httpx.AsyncClient(timeout=40) as client:
+
+async def generate_post_ai(topic: str, api_key: str) -> Post:
+    async with httpx.AsyncClient(timeout=45) as client:
         resp = await client.post(
             "https://openrouter.ai/api/v1/chat/completions",
             headers={"Authorization": f"Bearer {api_key}",
-                     "HTTP-Referer": "https://t.me/EngSpeechBot"},
+                     "HTTP-Referer": "https://t.me/engspeech_bot"},
             json={
-                "model": "openai/gpt-4o-mini",
+                "model": "openai/gpt-4o",
                 "messages": [
                     {"role": "system", "content": _AI_SYSTEM},
                     {"role": "user",   "content": f"Topic: {topic}"},
                 ],
                 "response_format": {"type": "json_object"},
-                "temperature": 0.85,
+                "temperature": 0.9,
             },
         )
         resp.raise_for_status()
 
-    raw = resp.json()["choices"][0]["message"]["content"]
-    d   = json.loads(raw)
+    d = json.loads(resp.json()["choices"][0]["message"]["content"])
 
+    _STYLE = {"T": _T, "B": _B, "M": _M, "S": _S}
     slides = []
     for sd in d["slides"]:
         lines = []
         for ln in sd["lines"]:
             style = ln.get("style", "M")
             text  = ln.get("text", "")
-            color = _COLOR_MAP.get(ln.get("color", "WHITE"), WHITE)
+            color = COLOR_MAP.get(ln.get("color", "WHITE"), WHITE)
             if style == "G":
                 lines.append(_G())
             else:
-                lines.append(_STYLE_FN.get(style, _M)(text, color))
-        slides.append(Slide(lines, float(sd.get("duration", 2.5))))
+                lines.append(_STYLE.get(style, _M)(text, color))
+        slides.append(Slide(lines, float(sd.get("duration", 2.8))))
 
-    tag_color = _COLOR_MAP.get(d.get("tag_color", "BLUE"), BLUE)
     return Post(
-        number=99,
-        tag=d["tag"],
-        tag_color=tag_color,
-        bg_top=BG_TOP,
-        bg_bottom=BG_BOTTOM,
-        slides=slides,
-        tts=d["tts"],
-        slug=d.get("slug", "ai_post"),
-        caption=d.get("caption", ""),
-        hashtags=d.get("hashtags", ""),
+        tag       = d["tag"],
+        tag_color = COLOR_MAP.get(d.get("tag_color", "BLUE"), BLUE),
+        slides    = slides,
+        tts       = d["tts"],
+        slug      = d.get("slug", "post"),
+        caption   = d.get("caption", ""),
+        hashtags  = d.get("hashtags", ""),
     )
 
 
-# ── Caption builder for hardcoded posts ────────────────────────────────────────
-
-_BASE_TAGS = (
-    "#английский #учианглийский #английскийязык #english #englishlearning "
-    "#учуанглийский #английскийонлайн #englishvocabulary #englishgrammar "
-    "#английскийдлярусских #изучениеанглийского"
-)
-
-_CATEGORY_TAGS = {
-    "СЛОВО-ЛОВУШКА":  "#словаловушки #falsefrends #английскиеслова #ловушки",
-    "ПРОИЗНОШЕНИЕ":   "#произношение #pronunciation #английскоепроизношение",
-    "ОШИБКА":         "#ошибкиванглийском #englishmistakes #типичныеошибки",
-    "СИНОНИМЫ":       "#синонимыанглийского #английскиесинонимы #словарныйзапас",
-    "СЛЕНГ 2024":     "#английскийсленг #сленг #englishslang #modernslang",
-    "MAKE vs DO":     "#английскаяграмматика #grammar #makevsdо",
-    "ГРАММАТИКА":     "#английскаяграмматика #grammar #englishgrammar",
-    "ЛАЙФХАК":        "#лайфхакиязык #englishhack #lifehack",
-}
-
-_CAPTION_TEMPLATES = {
-    "СЛОВО-ЛОВУШКА":  "Это слово обманывает всех русских. Проверь — ты тоже так думал? Сохраняй, чтобы не забыть!",
-    "ПРОИЗНОШЕНИЕ":   "Ты произносишь это неправильно. Без обид — большинство так говорит. Посмотри как правильно!",
-    "ОШИБКА":         "Эту ошибку делают почти все русские. Ты тоже? Расскажи в комментах!",
-    "СИНОНИМЫ":       "Перестань повторять одно и то же слово — вот что говорят носители. Какое нравится больше?",
-    "СЛЕНГ 2024":     "Этот сленг реально используют прямо сейчас. Какое слово уже знал — пиши в комменты!",
-    "MAKE vs DO":     "Эти два слова путают почти все. Запомни раз и навсегда — это проще чем кажется!",
-    "ГРАММАТИКА":     "Маленькое правило которое меняет всё. Сохраняй себе — пригодится!",
-    "ЛАЙФХАК":        "Этот лайфхак сэкономит тебе часы учёбы. Подписывайся — таких лайфхаков ещё много!",
-}
-
-
-def _build_caption(post: Post) -> str:
-    cat    = post.tag
-    desc   = _CAPTION_TEMPLATES.get(cat, "Полезно для всех кто учит английский. Сохрани и поделись!")
-    extra  = _CATEGORY_TAGS.get(cat, "")
-    tags   = f"{_BASE_TAGS} {extra}".strip()
-    return f"{desc}\n\n{tags}\n\n@engspeechtg"
-
-
-# ── Output: folder with video + caption ────────────────────────────────────────
+# ── Output ─────────────────────────────────────────────────────────────────────
 
 def _save_caption(folder: Path, post: Post) -> None:
-    caption  = post.caption  or _build_caption(post)
-    hashtags = post.hashtags or ""
-    body = caption
-    if hashtags and hashtags not in caption:
-        body = f"{caption}\n\n{hashtags}" if caption else hashtags
+    body = post.caption or ""
+    if post.hashtags and post.hashtags not in body:
+        body = f"{body}\n\n{post.hashtags}".strip()
     if "@engspeechtg" not in body:
         body += "\n\n@engspeechtg"
     (folder / "caption.txt").write_text(body, encoding="utf-8")
 
 
-async def _generate_to_folder(post: Post, folder_name: str) -> None:
+async def _render(post: Post, folder_name: str) -> None:
     folder = OUT_DIR / folder_name
     folder.mkdir(parents=True, exist_ok=True)
     await generate_video(post, folder / "video.mp4")
     _save_caption(folder, post)
-    print(f"  Caption: {folder}/caption.txt")
+    print(f"  Caption → {folder}/caption.txt")
 
 
 # ── CLI ────────────────────────────────────────────────────────────────────────
 
 async def main() -> None:
     parser = argparse.ArgumentParser(description="EngSpeech TikTok video generator")
-    parser.add_argument("--index", type=int,  help="Hardcoded post number (1-based)")
-    parser.add_argument("--all",   action="store_true", help="Generate all hardcoded posts")
-    parser.add_argument("--topic", type=str,  help='Generate via AI, e.g. --topic "POSTPONE vs DELAY"')
+    parser.add_argument("--topic",  type=str, help='Single AI topic, e.g. "MAKE vs DO"')
+    parser.add_argument("--topics", type=str, help='Comma-separated topics')
+    parser.add_argument("--count",  type=int, help="Generate N random AI topics")
     args = parser.parse_args()
 
+    api_key = _load_api_key()
+
     if args.topic:
-        print(f"Asking AI about: {args.topic} ...")
-        post = await generate_post_ai(args.topic)
-        print(f"Generating: [{post.tag}]")
-        await _generate_to_folder(post, f"ai_{post.slug}")
-        return
-
-    if args.all:
-        targets = POSTS
-    elif args.index:
-        idx = args.index - 1
-        if not 0 <= idx < len(POSTS):
-            print(f"Index out of range (1-{len(POSTS)})")
-            return
-        targets = [POSTS[idx]]
+        topics = [args.topic]
+    elif args.topics:
+        topics = [t.strip() for t in args.topics.split(",") if t.strip()]
+    elif args.count:
+        pool   = _RANDOM_TOPICS.copy()
+        random.shuffle(pool)
+        topics = pool[:args.count]
     else:
-        targets = [random.choice(POSTS)]
+        topics = [random.choice(_RANDOM_TOPICS)]
 
-    for post in targets:
-        slug = post.slug or post.tag.lower().replace(" ", "_")
-        await _generate_to_folder(post, f"post_{post.number:02d}_{slug}")
+    print(f"Generating {len(topics)} video(s) via AI...\n")
+    for topic in topics:
+        print(f"→ {topic}")
+        try:
+            post = await generate_post_ai(topic, api_key)
+            print(f"  [{post.tag}]  slug={post.slug}")
+            await _render(post, post.slug)
+        except Exception as e:
+            print(f"  ✗ Error: {e}")
+        print()
 
-    print(f"\nDone. Output in {OUT_DIR}")
+    print(f"Done. Output in {OUT_DIR}")
 
 
 if __name__ == "__main__":
