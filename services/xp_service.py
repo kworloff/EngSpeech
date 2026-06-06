@@ -40,6 +40,9 @@ XP_REWARDS = {
     "pronunciation_great": 15,  # overall >= 85
     "shadow_attempt": 10,       # любая попытка шэдоуинга
     "shadow_good": 20,          # score >= 70
+    "duel_win": 20,
+    "duel_draw": 10,
+    "duel_loss": 5,
 }
 
 # Штрафы

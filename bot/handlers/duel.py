@@ -150,12 +150,12 @@ async def _finalize_for_user(message: Message, user: User, session: AsyncSession
     # Both finished — award XP, show result
     win = winner_id(duel)
     if win == user.id:
-        xp = 20
+        action, xp = "duel_win", 20
     elif win is None:
-        xp = 10
+        action, xp = "duel_draw", 10
     else:
-        xp = 5
-    await award_xp(session, user, xp, f"duel_{duel.id}")
+        action, xp = "duel_loss", 5
+    await award_xp(session, user, action)
     await session.commit()
 
     await message.answer(_format_result(duel, user.id) + f"\n\n⭐ +{xp} XP")
@@ -174,8 +174,13 @@ async def _notify_other_side(bot, duel: Duel, just_finished_user_id: int) -> Non
             if not other:
                 return
             win = winner_id(duel)
-            xp = 20 if win == other.id else (10 if win is None else 5)
-            await award_xp(session, other, xp, f"duel_{duel.id}")
+            if win == other.id:
+                action, xp = "duel_win", 20
+            elif win is None:
+                action, xp = "duel_draw", 10
+            else:
+                action, xp = "duel_loss", 5
+            await award_xp(session, other, action)
             await session.commit()
             await bot.send_message(
                 other_id,
