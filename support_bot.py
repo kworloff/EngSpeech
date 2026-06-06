@@ -127,13 +127,20 @@ CATEGORY_PROMPTS = {
     "tech":   "🔧 <b>Техническая поддержка</b>\n\nОпиши проблему — что происходит, в каком разделе, если есть скриншот — прикрепи.",
     "collab": "🤝 <b>Сотрудничество</b>\n\nРасскажи о предложении — мы внимательно читаем каждое.",
     "ads":    "📢 <b>Реклама</b>\n\nОпиши формат, аудиторию и бюджет — ответим в ближайшее время.",
-    "review": (
-        "⭐ <b>Оставить отзыв</b>\n\n"
-        "Напиши честный отзыв о боте — что нравится, что можно улучшить.\n\n"
-        "За отзыв ты получишь <b>+1 день Pro</b> 🎁\n"
-        "<i>(не чаще одного раза в 7 дней)</i>"
-    ),
 }
+
+REVIEW_PROMPT_WITH_REWARD = (
+    "⭐ <b>Оставить отзыв</b>\n\n"
+    "Напиши честный отзыв о боте — что нравится, что можно улучшить.\n\n"
+    "За отзыв ты получишь <b>+1 день Pro</b> 🎁\n"
+    "<i>(не чаще одного раза в 7 дней)</i>"
+)
+
+REVIEW_PROMPT_NO_REWARD = (
+    "⭐ <b>Оставить отзыв</b>\n\n"
+    "Напиши честный отзыв о боте — что нравится, что можно улучшить.\n"
+    "Мы внимательно читаем каждый отзыв."
+)
 
 
 # ── Старт ─────────────────────────────────────────────────────────────────────
@@ -168,7 +175,12 @@ async def choose_category(call: CallbackQuery) -> None:
 
     await _r().setex(f"support:state:{call.from_user.id}", STATE_TTL, cat)
 
-    prompt = CATEGORY_PROMPTS[cat]
+    if cat == "review":
+        promo_enabled = (await _r().get(b"admin:review_notify_enabled")) != b"0"
+        prompt = REVIEW_PROMPT_WITH_REWARD if promo_enabled else REVIEW_PROMPT_NO_REWARD
+    else:
+        prompt = CATEGORY_PROMPTS[cat]
+
     await call.message.edit_text(
         prompt + "\n\n<i>Напиши своё сообщение ↓</i>",
         reply_markup=_back_kb(),
@@ -250,6 +262,7 @@ async def user_message(message: Message, bot: Bot) -> None:
         if cat == "review":
             reward_key = f"support:review_reward:{user.id}"
             already_rewarded = await _r().exists(reward_key)
+            promo_enabled = (await _r().get(b"admin:review_notify_enabled")) != b"0"
 
             if already_rewarded:
                 ttl = await _r().ttl(reward_key)
@@ -258,6 +271,13 @@ async def user_message(message: Message, bot: Bot) -> None:
                     "✅ <b>Отзыв получен, спасибо!</b>\n\n"
                     f"<i>Награда за отзыв уже была получена. "
                     f"Следующая доступна через {days_left} дн.</i>\n\n"
+                    "Если нужно написать ещё — выбери тему:",
+                    reply_markup=_category_kb(),
+                )
+            elif not promo_enabled:
+                await message.answer(
+                    "✅ <b>Отзыв получен, спасибо!</b>\n\n"
+                    "<i>Акция временно приостановлена — следи за обновлениями.</i>\n\n"
                     "Если нужно написать ещё — выбери тему:",
                     reply_markup=_category_kb(),
                 )
