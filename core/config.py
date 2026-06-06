@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     OPENROUTER_MODEL_PRO: str = "openai/gpt-5.4-nano"
     OPENROUTER_MODEL_STT: str = "openai/gpt-audio-mini"
     OPENROUTER_MODEL_TTS: str = "openai/gpt-audio-mini"
-    OPENROUTER_MODEL_VISION: str = "openai/gpt-4o-mini"
+    OPENROUTER_MODEL_VISION: str = "openai/gpt-4o"
 
     FREE_TEXT_LIMIT: int = 5
     FREE_VOICE_LIMIT: int = 5

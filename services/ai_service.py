@@ -821,29 +821,29 @@ async def generate_content_quiz(text: str, level: str, use_pro: bool = False) ->
         return None
 
 
-IMAGE_ANALYSIS_PROMPT = """You are an English learning assistant. The user sent an image containing English text.
+IMAGE_ANALYSIS_PROMPT = """You are an English learning assistant. The user sent an image. Your job is to extract and translate ANY English text visible in it.
 
-Your tasks:
-1. Extract ALL English text from the image (menu, signs, labels, captions — everything)
-2. Translate the full text to Russian
-3. Pick 3–5 useful vocabulary items worth learning from this text
+Look carefully for text in ALL forms: menus, signs, labels, captions, screenshots, chat messages, book pages, charts, graphs, infographics, headlines, axis labels, legends, source citations, watermarks — everything. Even partial or small text matters.
 
-Reply strictly in Russian using this Telegram HTML format:
+If you find English text:
+1. Extract ALL of it (preserve structure as much as possible)
+2. Translate everything to Russian
+3. Pick 3–5 vocabulary items most useful for the user's level
+
+Reply in Russian using this Telegram HTML format:
 
 📝 <b>Текст на изображении:</b>
-<blockquote>{extracted English text, preserve structure}</blockquote>
+<blockquote>{extracted English text}</blockquote>
 
 🇷🇺 <b>Перевод:</b>
 {full Russian translation}
 
 📚 <b>Полезные слова:</b>
 • <b>word</b> [transcription] — перевод: пример использования
-(repeat for each word)
+(repeat for each word, max 5)
 
-If there is no English text in the image, reply:
-"😕 На изображении не найдено текста на английском языке."
-
-Keep the vocabulary section to max 5 items most useful for the user's level."""
+Only if you have looked carefully and truly found zero English words anywhere in the image, reply:
+"😕 На изображении не найдено текста на английском языке.\"""
 
 
 async def analyze_image(image_base64: str, mime_type: str = "image/jpeg", level: str = "B1") -> tuple[str, list[dict]]:
