@@ -1117,3 +1117,73 @@ Keep it honest, specific, and motivating. No generic filler."""
         model=settings.OPENROUTER_MODEL_PRO,
         timeout=40,
     )
+
+
+# ── Duel ──────────────────────────────────────────────────────────────────────
+
+DUEL_PROMPT = """Generate 5 quick-fire English quiz questions for a 1v1 duel between two Russian-speaking learners at CEFR level {level}.
+
+Mix the types in this exact order:
+1. VOCAB — meaning of an English word (4 English options)
+2. GRAMMAR — fill the missing word in a sentence (4 options)
+3. TRANSLATE — pick the correct English translation of a Russian phrase (4 English options)
+4. FILL_BLANK — pick the correct word for the blank in a short English sentence (4 options)
+5. VOCAB — synonym or definition (4 English options)
+
+Hard requirements:
+- Each question MUST have exactly 4 distinct options labeled A/B/C/D.
+- Exactly one correct option. The "correct" field is the LETTER (A/B/C/D), not the text.
+- Question and options must be short (max ~60 chars each).
+- Difficulty matches level {level}. For A1/A2 use simple words; for B2+ use idiomatic/phrasal verbs.
+- Questions must be ANSWERABLE in 5–10 seconds.
+- No emoji. No markdown. Plain text.
+
+Return ONLY valid JSON, exactly this shape:
+{{
+  "questions": [
+    {{
+      "type": "vocab|grammar|translate|fill_blank",
+      "q": "question text",
+      "options": {{"A": "...", "B": "...", "C": "...", "D": "..."}},
+      "correct": "A",
+      "hint": "short Russian explanation (1 sentence)"
+    }}
+  ]
+}}"""
+
+
+async def generate_duel_questions(level: str) -> list[dict]:
+    raw = await _post_completion(
+        messages=[
+            {"role": "system", "content": DUEL_PROMPT.format(level=level)},
+            {"role": "user", "content": f"Generate 5 questions for level {level}."},
+        ],
+        model=settings.OPENROUTER_MODEL_PRO,
+        timeout=40,
+    )
+    raw = raw.strip()
+    if raw.startswith("```"):
+        raw = raw.split("```")[1]
+        if raw.startswith("json"):
+            raw = raw[4:]
+    data = json.loads(raw)
+    qs = data.get("questions") if isinstance(data, dict) else data
+    if not isinstance(qs, list) or len(qs) < 5:
+        raise ValueError("Duel question generation returned invalid shape")
+    # Validate and normalise to exactly 5
+    valid = []
+    for q in qs[:5]:
+        opts = q.get("options") or {}
+        if not all(k in opts for k in ("A", "B", "C", "D")):
+            raise ValueError("Question missing options A-D")
+        correct = (q.get("correct") or "").strip().upper()[:1]
+        if correct not in ("A", "B", "C", "D"):
+            raise ValueError("Invalid correct letter")
+        valid.append({
+            "type": q.get("type", "vocab"),
+            "q": str(q.get("q", "")).strip(),
+            "options": {k: str(opts[k]).strip() for k in ("A", "B", "C", "D")},
+            "correct": correct,
+            "hint": str(q.get("hint", "")).strip(),
+        })
+    return valid

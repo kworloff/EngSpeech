@@ -36,6 +36,18 @@ async def cmd_start(
     user: User,
     session: AsyncSession,
 ) -> None:
+    # Deep-link: дуэль (приглашение от друга)
+    if command.args and command.args.startswith("duel_"):
+        try:
+            duel_id = int(command.args[5:])
+            await log_event(session, user.id, "start")
+            await session.commit()
+            from bot.handlers.duel import open_duel_acceptance
+            await open_duel_acceptance(message, user, session, duel_id)
+            return
+        except (ValueError, TypeError):
+            pass
+
     # Привязка реферера: только новые юзеры без уровня и без существующего реферера
     if command.args and command.args.startswith("ref_") and user.referred_by is None:
         try:

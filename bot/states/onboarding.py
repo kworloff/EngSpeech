@@ -52,3 +52,7 @@ class Shadowing(StatesGroup):
 
 class Interview(StatesGroup):
     in_progress = State()
+
+
+class Duel(StatesGroup):
+    in_progress = State()

@@ -24,7 +24,32 @@
       "Bash(pip3 install *)",
       "WebFetch(domain:docs.platega.io)",
       "Bash(ssh *)",
-      "Bash(pip3 show *)"
+      "Bash(pip3 show *)",
+      "Read(//Users/kworloff/Desktop/**)",
+      "Bash(/opt/homebrew/bin/ffmpeg -y -i /Users/kworloff/Desktop/audio_2026-06-05_10-10-39.ogg -ar 16000 -ac 1 /tmp/audio_test.wav)",
+      "Bash(brew list *)",
+      "Bash(ffmpeg -version)",
+      "Bash(ffmpeg -y -i /Users/kworloff/Desktop/audio_2026-06-05_10-10-39.ogg -ar 16000 -ac 1 /tmp/shadow_test.wav)",
+      "Bash(pip install *)",
+      "Bash(ffprobe -v quiet -print_format json -show_streams /Users/kworloff/Desktop/Work/EngSpeech/tiktok/video/post_01_Слово_дня.mp4)",
+      "Bash(yt-dlp --version)",
+      "Bash(yt-dlp --extract-audio --audio-format mp3 --audio-quality 5 --no-playlist -o '/Users/kworloff/Desktop/Work/EngSpeech/tiktok/music/%\\(title\\)s.%\\(ext\\)s' https://pixabay.com/music/beats-lofi-study-112191/)",
+      "Bash(curl -L -o lofi_study.mp3 https://freemusicarchive.org/music/download/3604 -A Mozilla/5.0)",
+      "Bash(curl -L -o lofi_chill_1.mp3 https://cdn.pixabay.com/audio/2022/01/18/audio_d0ef5b7f3a.mp3)",
+      "Bash(yt-dlp --extract-audio --audio-format mp3 --audio-quality 5 --no-playlist -o '/Users/kworloff/Desktop/Work/EngSpeech/tiktok/music/%\\(title\\)s.%\\(ext\\)s' https://www.youtube.com/watch?v=5qap5aO4i9A)",
+      "Bash(yt-dlp --extract-audio --audio-format mp3 --audio-quality 5 --no-playlist -o '/Users/kworloff/Desktop/Work/EngSpeech/tiktok/music/%\\(title\\)s.%\\(ext\\)s' https://www.youtube.com/watch?v=jfKfPfyJRdk)",
+      "Bash(yt-dlp --extract-audio --audio-format mp3 --audio-quality 5 --no-playlist -o '/Users/kworloff/Desktop/Work/EngSpeech/tiktok/music/%\\(title\\)s.%\\(ext\\)s' https://www.youtube.com/watch?v=2OEL4P1Rz04)",
+      "Bash(curl -L -o lofi_1.mp3 https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3)",
+      "Bash(ffmpeg -i '/Users/kworloff/Desktop/Work/EngSpeech/tiktok/music/The Hidden Valley： Ambient Relaxing Music for Stress Relief, Sleep & Meditation.mp3' -t 180 -c:a libmp3lame -q:a 5 /Users/kworloff/Desktop/Work/EngSpeech/tiktok/music/ambient_loop.mp3 -y)",
+      "Bash(yt-dlp --extract-audio --audio-format mp3 --audio-quality 5 --no-playlist --match-filter 'duration<300' -o '/Users/kworloff/Desktop/Work/EngSpeech/tiktok/music/%\\(title\\)s.%\\(ext\\)s' https://www.youtube.com/watch?v=n61ULEU7CO0)",
+      "Bash(yt-dlp --extract-audio --audio-format mp3 --audio-quality 5 --no-playlist -o '/Users/kworloff/Desktop/Work/EngSpeech/tiktok/music/%\\(title\\)s.%\\(ext\\)s' https://www.youtube.com/watch?v=UcB9OhERhZM)",
+      "Bash(yt-dlp --extract-audio --audio-format mp3 --audio-quality 5 --remote-components ejs:github --no-playlist -o '/Users/kworloff/Desktop/Work/EngSpeech/tiktok/music/%\\(title\\)s.%\\(ext\\)s' https://www.youtube.com/watch?v=xUFQBFvwTrY)",
+      "Bash(yt-dlp --extract-audio --audio-format mp3 --audio-quality 5 --cookies-from-browser chrome --no-playlist -o '/Users/kworloff/Desktop/Work/EngSpeech/tiktok/music/%\\(title\\)s.%\\(ext\\)s' https://www.youtube.com/watch?v=lTRiuFIWV54)",
+      "Bash(yt-dlp --extract-audio --audio-format mp3 --audio-quality 5 --cookies-from-browser chrome --no-playlist -o '/Users/kworloff/Desktop/Work/EngSpeech/tiktok/music/%\\(title\\)s.%\\(ext\\)s' https://www.youtube.com/watch?v=bzOD1G5wHYs)",
+      "Bash(yt-dlp --extract-audio --audio-format mp3 --audio-quality 5 --cookies-from-browser chrome --no-playlist -o '/Users/kworloff/Desktop/Work/EngSpeech/tiktok/music/%\\(title\\)s.%\\(ext\\)s' https://www.youtube.com/watch?v=7NOSDKb0HlU)",
+      "Bash(wait)",
+      "Bash(open *)",
+      "Bash(env)"
     ]
   }
 }

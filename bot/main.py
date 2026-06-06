@@ -9,7 +9,7 @@ from loguru import logger
 
 from core.config import settings
 from bot.filters.admin import ADMIN_ID
-from bot.handlers import start, chat, voice, admin, test, vocabulary, promo, share, profile, lessons, payment, analytics, daily, scenarios, gift, tools, checkin, shadowing, interview
+from bot.handlers import start, chat, voice, admin, test, vocabulary, promo, share, profile, lessons, payment, analytics, daily, scenarios, gift, tools, checkin, shadowing, interview, duel
 from bot.middlewares.user_middleware import UserMiddleware
 from bot.middlewares.limits_middleware import LimitsMiddleware
 from bot.middlewares.maintenance_middleware import MaintenanceMiddleware
@@ -75,6 +75,7 @@ async def main() -> None:
     dp.include_router(checkin.router)
     dp.include_router(shadowing.router)
     dp.include_router(interview.router)
+    dp.include_router(duel.router)
     dp.include_router(scenarios.router)
     dp.include_router(start.router)
     dp.include_router(vocabulary.router)
