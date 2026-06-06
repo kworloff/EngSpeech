@@ -52,6 +52,7 @@ def onboarding_start() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="✅  Знаю свой уровень", callback_data="onboard:know_level", style="success")],
         [InlineKeyboardButton(text="🎯  Определить уровень тестом", callback_data="onboard:take_test", style="primary")],
+        [InlineKeyboardButton(text="📖  О боте — что я умею", callback_data="about:main")],
     ])
 
 

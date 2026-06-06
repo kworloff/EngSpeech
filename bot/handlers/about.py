@@ -2,7 +2,8 @@ from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import CallbackQuery
 
-from bot.keyboards.main_kb import about_back_kb, about_kb, info_kb
+from bot.keyboards.main_kb import about_back_kb, about_kb, info_kb, onboarding_start
+from db.models import CefrLevel, User
 
 router = Router()
 
@@ -165,17 +166,28 @@ def _key_to_text(key: str) -> str:
 
 
 @router.callback_query(F.data.startswith("about:"))
-async def cb_about(call: CallbackQuery) -> None:
+async def cb_about(call: CallbackQuery, user: User) -> None:
     section = call.data.split(":", 1)[1]
     await call.answer()
 
     if section == "back":
-        try:
-            await call.message.edit_text(
-                "ℹ️ <b>Информация</b>\n\n"
-                "Документы, поддержка и гайд по боту.",
-                reply_markup=info_kb(),
+        # If user is mid-onboarding, return to welcome screen; else to Помощь
+        if user.level == CefrLevel.UNKNOWN:
+            text = (
+                "👋 <b>Добро пожаловать в EngSpeech</b> 🇬🇧\n\n"
+                "Твой AI-репетитор английского языка.\n\n"
+                "🗣  Разговорная практика с живым диалогом\n"
+                "✍️  Исправление ошибок в реальном времени\n"
+                "📚  Умный словарь с интервальным повторением\n"
+                "📈  Уровни A1 → C2\n\n"
+                "Для начала определим твой уровень:"
             )
+            kb = onboarding_start()
+        else:
+            text = "ℹ️ <b>Информация</b>\n\nДокументы, поддержка и гайд по боту."
+            kb = info_kb()
+        try:
+            await call.message.edit_text(text, reply_markup=kb, disable_web_page_preview=True)
         except TelegramBadRequest:
             pass
         return
