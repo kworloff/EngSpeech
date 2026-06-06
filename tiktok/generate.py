@@ -132,6 +132,8 @@ class Post:
     slides:     list       # list[Slide]
     tts:        str        # voice-over script
     slug:       str = ""   # output filename slug
+    caption:    str = ""   # TikTok post description
+    hashtags:   str = ""   # TikTok hashtags
 
 
 # ── Content helpers ────────────────────────────────────────────────────────────
@@ -498,6 +500,8 @@ Return ONLY valid JSON — no markdown, no commentary:
   "tag_color": "<COLOR>",
   "slug": "<short_english_slug>",
   "tts": "<Russian voice-over, 2-4 sentences>",
+  "caption": "<TikTok post description in Russian, 2-3 sentences, engaging, with a question or hook>",
+  "hashtags": "<space-separated hashtags in Russian and English, 15-20 tags>",
   "slides": [
     {
       "lines": [
@@ -515,7 +519,9 @@ Rules:
 - First slide = hook (make viewer stop scrolling)
 - Keep each slide to 2-4 lines max
 - Use colored highlights for key words (RED for wrong, GREEN for correct, YELLOW for important)
-- tts is Russian narration of the content\
+- tts is Russian narration of the content
+- caption: engaging description with emoji, ends with a question to boost comments
+- hashtags: mix of #английский #учианглийский plus topic-specific tags\
 """
 
 _COLOR_MAP = {
@@ -590,7 +596,69 @@ async def generate_post_ai(topic: str) -> Post:
         slides=slides,
         tts=d["tts"],
         slug=d.get("slug", "ai_post"),
+        caption=d.get("caption", ""),
+        hashtags=d.get("hashtags", ""),
     )
+
+
+# ── Caption builder for hardcoded posts ────────────────────────────────────────
+
+_BASE_TAGS = (
+    "#английский #учианглийский #английскийязык #english #englishlearning "
+    "#учуанглийский #английскийонлайн #englishvocabulary #englishgrammar "
+    "#английскийдлярусских #изучениеанглийского"
+)
+
+_CATEGORY_TAGS = {
+    "СЛОВО-ЛОВУШКА":  "#словаловушки #falsefrends #английскиеслова #ловушки",
+    "ПРОИЗНОШЕНИЕ":   "#произношение #pronunciation #английскоепроизношение",
+    "ОШИБКА":         "#ошибкиванглийском #englishmistakes #типичныеошибки",
+    "СИНОНИМЫ":       "#синонимыанглийского #английскиесинонимы #словарныйзапас",
+    "СЛЕНГ 2024":     "#английскийсленг #сленг #englishslang #modernslang",
+    "MAKE vs DO":     "#английскаяграмматика #grammar #makevsdо",
+    "ГРАММАТИКА":     "#английскаяграмматика #grammar #englishgrammar",
+    "ЛАЙФХАК":        "#лайфхакиязык #englishhack #lifehack",
+}
+
+_CAPTION_TEMPLATES = {
+    "СЛОВО-ЛОВУШКА":  "Это слово обманывает всех русских. Проверь — ты тоже так думал? Сохраняй, чтобы не забыть!",
+    "ПРОИЗНОШЕНИЕ":   "Ты произносишь это неправильно. Без обид — большинство так говорит. Посмотри как правильно!",
+    "ОШИБКА":         "Эту ошибку делают почти все русские. Ты тоже? Расскажи в комментах!",
+    "СИНОНИМЫ":       "Перестань повторять одно и то же слово — вот что говорят носители. Какое нравится больше?",
+    "СЛЕНГ 2024":     "Этот сленг реально используют прямо сейчас. Какое слово уже знал — пиши в комменты!",
+    "MAKE vs DO":     "Эти два слова путают почти все. Запомни раз и навсегда — это проще чем кажется!",
+    "ГРАММАТИКА":     "Маленькое правило которое меняет всё. Сохраняй себе — пригодится!",
+    "ЛАЙФХАК":        "Этот лайфхак сэкономит тебе часы учёбы. Подписывайся — таких лайфхаков ещё много!",
+}
+
+
+def _build_caption(post: Post) -> str:
+    cat    = post.tag
+    desc   = _CAPTION_TEMPLATES.get(cat, "Полезно для всех кто учит английский. Сохрани и поделись!")
+    extra  = _CATEGORY_TAGS.get(cat, "")
+    tags   = f"{_BASE_TAGS} {extra}".strip()
+    return f"{desc}\n\n{tags}\n\n@engspeechtg"
+
+
+# ── Output: folder with video + caption ────────────────────────────────────────
+
+def _save_caption(folder: Path, post: Post) -> None:
+    caption  = post.caption  or _build_caption(post)
+    hashtags = post.hashtags or ""
+    body = caption
+    if hashtags and hashtags not in caption:
+        body = f"{caption}\n\n{hashtags}" if caption else hashtags
+    if "@engspeechtg" not in body:
+        body += "\n\n@engspeechtg"
+    (folder / "caption.txt").write_text(body, encoding="utf-8")
+
+
+async def _generate_to_folder(post: Post, folder_name: str) -> None:
+    folder = OUT_DIR / folder_name
+    folder.mkdir(parents=True, exist_ok=True)
+    await generate_video(post, folder / "video.mp4")
+    _save_caption(folder, post)
+    print(f"  Caption: {folder}/caption.txt")
 
 
 # ── CLI ────────────────────────────────────────────────────────────────────────
@@ -605,9 +673,8 @@ async def main() -> None:
     if args.topic:
         print(f"Asking AI about: {args.topic} ...")
         post = await generate_post_ai(args.topic)
-        out  = OUT_DIR / f"post_ai_{post.slug}.mp4"
         print(f"Generating: [{post.tag}]")
-        await generate_video(post, out)
+        await _generate_to_folder(post, f"ai_{post.slug}")
         return
 
     if args.all:
@@ -623,11 +690,9 @@ async def main() -> None:
 
     for post in targets:
         slug = post.slug or post.tag.lower().replace(" ", "_")
-        out  = OUT_DIR / f"post_{post.number:02d}_{slug}.mp4"
-        print(f"Generating post {post.number}: {post.tag}")
-        await generate_video(post, out)
+        await _generate_to_folder(post, f"post_{post.number:02d}_{slug}")
 
-    print(f"\nDone. Videos in {OUT_DIR}")
+    print(f"\nDone. Output in {OUT_DIR}")
 
 
 if __name__ == "__main__":
