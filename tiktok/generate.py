@@ -330,9 +330,14 @@ POSTS: list[Post] = [
 
 # ── Renderer ───────────────────────────────────────────────────────────────────
 
-CONTENT_TOP = 200
-CONTENT_BOT = 1650
-CONTENT_W   = W - 100   # max text width
+# TikTok safe zones (1080×1920):
+#   top ~250px  = status bar + Following/For You nav
+#   bottom ~430px = username + caption + music + bottom nav
+BADGE_Y     = 268          # tag badge top
+CONTENT_TOP = 400          # content area start (below badge)
+CONTENT_BOT = 1340         # content area end (above footer)
+FOOTER_Y    = 1400         # watermark center Y — safe above TikTok's username/caption
+CONTENT_W   = W - 100      # max text width
 
 def render_frame(post: Post, slide_idx: int, progress: float) -> np.ndarray:
     img  = _gradient(post.bg_top, post.bg_bottom)
@@ -360,33 +365,26 @@ def render_frame(post: Post, slide_idx: int, progress: float) -> np.ndarray:
     total_h = sum(lh * len(ws) if ws else lh for _, ws, lh in layout)
     start_y = CONTENT_TOP + (CONTENT_BOT - CONTENT_TOP - total_h) // 2 + offset
 
-    # ── Tag badge — brand blue glow border + dark fill + category text ────────
+    # ── Tag badge ──────────────────────────────────────────────────────────────
     tf   = _fnt(40, bold=True)
     tw   = tf.getbbox(post.tag)[2] + 64
     th   = 70
     tx   = (W - tw) // 2
-    ty   = 90
-    # Outer glow in brand color
+    ty   = BADGE_Y
     draw.rounded_rectangle([tx - 5, ty - 5, tx + tw + 5, ty + th + 5],
                            radius=38, fill=BRAND_DARK)
-    # Badge fill: very dark indigo (slightly lighter than bg)
-    badge_fill = (20, 20, 55)
-    draw.rounded_rectangle([tx, ty, tx + tw, ty + th], radius=34, fill=badge_fill)
-    # Brand-color thin inner border
+    draw.rounded_rectangle([tx, ty, tx + tw, ty + th], radius=34, fill=(20, 20, 55))
     draw.rounded_rectangle([tx + 2, ty + 2, tx + tw - 2, ty + th - 2],
                            radius=32, outline=BRAND_LIGHT, width=2)
     draw.text((W // 2, ty + th // 2), post.tag,
               font=tf, fill=post.tag_color, anchor="mm")
-
-    # Brand accent line below badge
-    line_y = ty + th + 18
-    draw.line([(W // 2 - 60, line_y), (W // 2 + 60, line_y)],
+    draw.line([(W // 2 - 60, ty + th + 18), (W // 2 + 60, ty + th + 18)],
               fill=BRAND, width=3)
 
     # ── Content lines ──────────────────────────────────────────────────────────
     y = start_y
     for ln, wrapped, lh in layout:
-        if not wrapped:          # gap
+        if not wrapped:
             y += lh
             continue
         f = _fnt(ln.size, ln.bold)
@@ -394,24 +392,12 @@ def render_frame(post: Post, slide_idx: int, progress: float) -> np.ndarray:
             draw.text((W // 2, y + lh // 2), wl, font=f, fill=ln.color, anchor="mm")
             y += lh
 
-    # ── Footer overlay ─────────────────────────────────────────────────────────
-    darker = np.clip(np.array(post.bg_bottom, dtype=int) - [12, 12, 18], 0, 255).astype(np.uint8)
-    img_arr = np.array(img)
-    blend   = 100   # px of gradient blend
-    for fy in range(blend):
-        a = fy / blend
-        img_arr[CONTENT_BOT + fy] = (img_arr[CONTENT_BOT + fy] * (1 - a) + darker * a).astype(np.uint8)
-    img_arr[CONTENT_BOT + blend:] = darker
-    img = Image.fromarray(img_arr)
-    draw = ImageDraw.Draw(img)
-
-    # Brand accent line above watermark
-    draw.line([(W // 2 - 80, H - 172), (W // 2 + 80, H - 172)],
+    # ── Footer — inside safe zone, above TikTok bottom UI ──────────────────────
+    draw.line([(W // 2 - 80, FOOTER_Y - 44), (W // 2 + 80, FOOTER_Y - 44)],
               fill=BRAND, width=2)
-    # Watermark in brand light color
-    draw.text((W // 2, H - 128), "@engspeechtg",
+    draw.text((W // 2, FOOTER_Y), "@engspeechtg",
               font=_fnt(54, bold=True), fill=BRAND_LIGHT, anchor="mm")
-    draw.text((W // 2, H - 64), "новые слова каждый день",
+    draw.text((W // 2, FOOTER_Y + 66), "новые слова каждый день",
               font=_fnt(36), fill=MUTED, anchor="mm")
 
     return np.array(img)
