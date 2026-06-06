@@ -25,6 +25,7 @@ from aiogram.types import (
 )
 
 SUPPORT_BOT_TOKEN = os.getenv("SUPPORT_BOT_TOKEN", "")
+MAIN_BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379")
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 ADMIN_ID = 2004663709
@@ -292,6 +293,23 @@ async def user_message(message: Message, bot: Bot) -> None:
                         "Если нужно написать ещё — выбери тему:",
                         reply_markup=_category_kb(),
                     )
+                    # Уведомление из основного бота
+                    if MAIN_BOT_TOKEN:
+                        try:
+                            main_bot = Bot(
+                                token=MAIN_BOT_TOKEN,
+                                default=DefaultBotProperties(parse_mode="HTML"),
+                            )
+                            await main_bot.send_message(
+                                user.id,
+                                "🎁 <b>+1 день Pro начислен!</b>\n\n"
+                                "Спасибо за отзыв в @EngSpeech_support_bot — "
+                                "твоя подписка Pro продлена на <b>1 день</b>.\n\n"
+                                "<i>Следующая награда доступна через 7 дней.</i>",
+                            )
+                            await main_bot.session.close()
+                        except Exception as e:
+                            logging.warning("Main bot notify error: %s", e)
                 else:
                     await message.answer(
                         "✅ <b>Отзыв получен, спасибо!</b>\n\n"
