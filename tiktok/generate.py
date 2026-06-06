@@ -487,13 +487,128 @@ async def generate_video(post: Post, out_path: Path) -> None:
     print(f"  Saved: {out_path.name}  ({len(frames)/FPS:.1f}s)")
 
 
+# ── AI post generator ──────────────────────────────────────────────────────────
+
+_AI_SYSTEM = """\
+You are a viral TikTok content creator for English language learning (Russian-speaking audience).
+Given a topic, generate a punchy viral short-video script.
+Return ONLY valid JSON — no markdown, no commentary:
+{
+  "tag": "<CATEGORY>",
+  "tag_color": "<COLOR>",
+  "slug": "<short_english_slug>",
+  "tts": "<Russian voice-over, 2-4 sentences>",
+  "slides": [
+    {
+      "lines": [
+        {"text": "<TEXT>", "style": "<STYLE>", "color": "<COLOR>"}
+      ],
+      "duration": 2.5
+    }
+  ]
+}
+CATEGORY options (in Russian caps): СЛОВО-ЛОВУШКА, ПРОИЗНОШЕНИЕ, ОШИБКА, СИНОНИМЫ, СЛЕНГ, ГРАММАТИКА, ЛАЙФХАК
+tag_color and line color options: RED, YELLOW, GREEN, BLUE, PURPLE, ORANGE, WHITE, MUTED
+STYLE options: T (huge bold title), B (big bold word), M (medium body), S (small muted), G (empty gap line — no text needed)
+Rules:
+- 4-6 slides total
+- First slide = hook (make viewer stop scrolling)
+- Keep each slide to 2-4 lines max
+- Use colored highlights for key words (RED for wrong, GREEN for correct, YELLOW for important)
+- tts is Russian narration of the content\
+"""
+
+_COLOR_MAP = {
+    "WHITE": WHITE, "GREEN": GREEN, "RED": RED, "YELLOW": YELLOW,
+    "BLUE": BLUE, "PURPLE": PURPLE, "ORANGE": ORANGE, "MUTED": MUTED,
+}
+_STYLE_FN = {
+    "T": _T, "B": _B, "M": _M, "S": _S,
+}
+
+
+async def generate_post_ai(topic: str) -> Post:
+    import json, httpx
+    api_key = os.getenv("OPENROUTER_API_KEY", "")
+    if not api_key:
+        # Search for .env up the directory tree
+        for env_dir in [ROOT, ROOT.parent, Path.home()]:
+            env_file = env_dir / ".env"
+            if env_file.exists():
+                for line in env_file.read_text().splitlines():
+                    if line.startswith("OPENROUTER_API_KEY="):
+                        api_key = line.split("=", 1)[1].strip().strip('"').strip("'")
+                        break
+            if api_key:
+                break
+    if not api_key:
+        raise ValueError(
+            "OPENROUTER_API_KEY not found.\n"
+            f"Create {ROOT}/.env with:\n  OPENROUTER_API_KEY=sk-or-..."
+        )
+
+    async with httpx.AsyncClient(timeout=40) as client:
+        resp = await client.post(
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}",
+                     "HTTP-Referer": "https://t.me/EngSpeechBot"},
+            json={
+                "model": "openai/gpt-4o-mini",
+                "messages": [
+                    {"role": "system", "content": _AI_SYSTEM},
+                    {"role": "user",   "content": f"Topic: {topic}"},
+                ],
+                "response_format": {"type": "json_object"},
+                "temperature": 0.85,
+            },
+        )
+        resp.raise_for_status()
+
+    raw = resp.json()["choices"][0]["message"]["content"]
+    d   = json.loads(raw)
+
+    slides = []
+    for sd in d["slides"]:
+        lines = []
+        for ln in sd["lines"]:
+            style = ln.get("style", "M")
+            text  = ln.get("text", "")
+            color = _COLOR_MAP.get(ln.get("color", "WHITE"), WHITE)
+            if style == "G":
+                lines.append(_G())
+            else:
+                lines.append(_STYLE_FN.get(style, _M)(text, color))
+        slides.append(Slide(lines, float(sd.get("duration", 2.5))))
+
+    tag_color = _COLOR_MAP.get(d.get("tag_color", "BLUE"), BLUE)
+    return Post(
+        number=99,
+        tag=d["tag"],
+        tag_color=tag_color,
+        bg_top=BG_TOP,
+        bg_bottom=BG_BOTTOM,
+        slides=slides,
+        tts=d["tts"],
+        slug=d.get("slug", "ai_post"),
+    )
+
+
 # ── CLI ────────────────────────────────────────────────────────────────────────
 
 async def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--index", type=int, help="Post number (1-based)")
-    parser.add_argument("--all",   action="store_true")
+    parser = argparse.ArgumentParser(description="EngSpeech TikTok video generator")
+    parser.add_argument("--index", type=int,  help="Hardcoded post number (1-based)")
+    parser.add_argument("--all",   action="store_true", help="Generate all hardcoded posts")
+    parser.add_argument("--topic", type=str,  help='Generate via AI, e.g. --topic "POSTPONE vs DELAY"')
     args = parser.parse_args()
+
+    if args.topic:
+        print(f"Asking AI about: {args.topic} ...")
+        post = await generate_post_ai(args.topic)
+        out  = OUT_DIR / f"post_ai_{post.slug}.mp4"
+        print(f"Generating: [{post.tag}]")
+        await generate_video(post, out)
+        return
 
     if args.all:
         targets = POSTS
