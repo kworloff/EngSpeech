@@ -1,31 +1,28 @@
 """
-TikTok video generator for EngSpeech.
+TikTok viral video generator for EngSpeech.
 
-Reads posts from tg_chanel.md, picks one, simulates a Telegram chat demo,
-adds TTS voiceover + background music, exports 1080x1920 MP4 to tiktok/video/.
+Generates viral English learning content — bold text on gradient backgrounds.
+Watermark: @engspeechtg
+Output: tiktok/video/
 
 Usage:
     python tiktok/generate.py            # random post
     python tiktok/generate.py --index 3  # specific post (1-based)
     python tiktok/generate.py --all      # all posts
 
-Music: drop MP3/WAV files into tiktok/music/ — one is picked randomly each time.
-       If folder is empty, a generated ambient track is used instead.
+Drop MP3/WAV files into tiktok/music/ for background music.
 """
 
 import argparse
 import asyncio
-import math
 import os
-import re
+import random
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-
-# ── Paths ──────────────────────────────────────────────────────────────────────
 
 ROOT      = Path(__file__).parent.parent
 OUT_DIR   = Path(__file__).parent / "video"
@@ -34,171 +31,39 @@ OUT_DIR.mkdir(exist_ok=True)
 MUSIC_DIR.mkdir(exist_ok=True)
 
 FONT_PATH = "/Library/Fonts/HelveticaNeue.ttc"
-
-# ── Palette (Telegram dark) ────────────────────────────────────────────────────
-
-BG          = (23, 33, 43)      # #17212B  Telegram dark bg
-HEADER_BG   = (23, 33, 43)      # same
-INPUT_BG    = (14, 22, 33)      # #0E1621  input field
-USER_BUBBLE = (43, 82, 120)     # #2B5278  outgoing message
-BOT_BUBBLE  = (24, 37, 51)      # #182533  incoming message
-TEXT_WHITE  = (245, 245, 245)   # #F5F5F5
-TEXT_MUTED  = (109, 132, 150)   # #6D8496
-SEPARATOR   = (30, 46, 62)      # divider lines
-BRAND       = (82, 136, 193)    # #5288C1  Telegram blue
-CHECKMARK   = (124, 179, 234)   # read receipt color
-
-STATUS_H = 56     # status bar height
-NAV_H    = 114    # navigation bar height
-TOP_H    = STATUS_H + NAV_H   # 170
-FOOTER_H = 118    # input bar height
-
 W, H = 1080, 1920
+FPS  = 30
 
-# ── Emoji stripper ─────────────────────────────────────────────────────────────
-
-_EMOJI_RE = re.compile(
-    "["
-    "\U0001F300-\U0001FAFF"
-    "\U00002600-\U000027BF"
-    "\U0001F000-\U0001F02F"
-    "\U0001F0A0-\U0001F0FF"
-    "\U00002702-\U000027B0"
-    "‍️"
-    "]",
-    flags=re.UNICODE,
-)
-
-def _strip_emoji(text: str) -> str:
-    return _EMOJI_RE.sub("", text).strip()
+# Palette
+WHITE  = (255, 255, 255)
+MUTED  = (150, 162, 182)
+GREEN  = (0,   218, 128)
+RED    = (255,  68,  68)
+YELLOW = (255, 212,  50)
+BLUE   = ( 78, 162, 255)
+PURPLE = (188, 108, 255)
+ORANGE = (255, 140,  50)
 
 
-# ── Fonts ──────────────────────────────────────────────────────────────────────
+# ── Helpers ────────────────────────────────────────────────────────────────────
 
-def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
+def _fnt(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
     try:
         return ImageFont.truetype(FONT_PATH, size, index=1 if bold else 0)
     except Exception:
         return ImageFont.load_default()
 
 
-# ── Post parser ────────────────────────────────────────────────────────────────
-
-@dataclass
-class Post:
-    number: int
-    title: str
-    category: str
-    raw: str
-    tts_script: str
+def _gradient(top: tuple, bottom: tuple) -> Image.Image:
+    t = np.linspace(0, 1, H)
+    arr = np.zeros((H, W, 3), dtype=np.uint8)
+    for c in range(3):
+        col = (top[c] * (1 - t) + bottom[c] * t).astype(np.uint8)
+        arr[:, :, c] = col[:, None]
+    return Image.fromarray(arr)
 
 
-def _parse_posts(md_path: Path) -> list[Post]:
-    text = md_path.read_text(encoding="utf-8")
-    posts = []
-    pattern = re.compile(r"### Пост (\d+) — (.+?)\n```\n(.*?)```", re.DOTALL)
-
-    for m in pattern.finditer(text):
-        num   = int(m.group(1))
-        title = m.group(2).strip()
-        raw   = m.group(3).strip()
-
-        if "Слово" in title or "Фраза" in title:
-            cat = "word"
-        elif "Ошибк" in title:
-            cat = "error"
-        elif "Slang" in title:
-            cat = "slang"
-        elif "quiz" in title.lower() or "Quiz" in title:
-            cat = "quiz"
-        else:
-            cat = "usecase"
-
-        tts = re.sub(r"\*\*(.+?)\*\*", r"\1", raw)
-        tts = re.sub(r"__(.+?)__", r"\1", tts)
-        tts = re.sub(r"_(.+?)_", r"\1", tts)
-        tts = _strip_emoji(tts)
-        tts = re.sub(r"Практикуйся в @\w+", "", tts)
-        tts = re.sub(r"\n{3,}", "\n\n", tts).strip()
-        paras = [p.strip() for p in tts.split("\n\n") if p.strip()]
-        tts = "  ".join(paras[:3])
-
-        posts.append(Post(num, title, cat, raw, tts))
-
-    return posts
-
-
-# ── Chat content builder ───────────────────────────────────────────────────────
-
-def _clean(text: str) -> str:
-    t = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
-    t = re.sub(r"__(.+?)__", r"\1", t)
-    t = re.sub(r"_(.+?)_", r"\1", t)
-    t = _strip_emoji(t)
-    return t.strip()
-
-
-def _first_block(raw: str, n_lines: int = 4) -> str:
-    lines = [_clean(l) for l in raw.split("\n") if _clean(l)]
-    return "\n".join(lines[:n_lines])
-
-
-def _examples(raw: str) -> str:
-    lines = []
-    for line in raw.split("\n"):
-        if "💬" in line or "__" in line:
-            c = _clean(line)
-            if c:
-                lines.append(c)
-    return "\n".join(lines[:2]) or _first_block(raw, 2)
-
-
-def _error_block(raw: str) -> str:
-    lines = []
-    for line in raw.split("\n"):
-        if "❌" in line or "✅" in line:
-            lines.append(_clean(line))
-    return "\n".join(lines[:4]) or _first_block(raw, 4)
-
-
-def _chat_lines(post: Post) -> list[tuple[str, str]]:
-    if post.category == "word":
-        m = re.search(r"\*\*(\w[\w\s]+)\*\*", post.raw)
-        word = m.group(1) if m else "this word"
-        return [
-            ("user", f'What does "{word}" mean?'),
-            ("bot",  _first_block(post.raw)),
-            ("user", "Give me an example?"),
-            ("bot",  _examples(post.raw)),
-        ]
-    elif post.category == "error":
-        return [
-            ("user", "Check my English please"),
-            ("bot",  _error_block(post.raw)),
-            ("user", "Got it! Thank you"),
-            ("bot",  "Great! You won't forget this now"),
-        ]
-    elif post.category == "slang":
-        m = re.search(r'\*\*"?(.+?)"?\*\*', post.raw)
-        word = m.group(1) if m else "slang"
-        return [
-            ("user", f'What does "{word}" mean?'),
-            ("bot",  _first_block(post.raw)),
-        ]
-    else:
-        return [
-            ("user", "Tell me about this English topic"),
-            ("bot",  _first_block(post.raw)),
-        ]
-
-
-# ── Frame renderer ─────────────────────────────────────────────────────────────
-
-def _rounded_rect(draw: ImageDraw.ImageDraw, xy, r: int, fill) -> None:
-    draw.rounded_rectangle(xy, radius=r, fill=fill)
-
-
-def _wrap_text(text: str, font: ImageFont.FreeTypeFont, max_w: int) -> list[str]:
+def _wrap(text: str, font: ImageFont.FreeTypeFont, max_w: int) -> list[str]:
     words = text.split()
     lines, cur = [], ""
     for w in words:
@@ -210,195 +75,323 @@ def _wrap_text(text: str, font: ImageFont.FreeTypeFont, max_w: int) -> list[str]
             cur = test
     if cur:
         lines.append(cur)
-    return lines
+    return lines or [""]
 
 
-def _draw_check(draw: ImageDraw.ImageDraw, x: int, y: int, color, w: int = 3) -> None:
-    """Draw a single check mark (✓) with tip at (x, y)."""
-    draw.line([(x - 10, y - 5), (x - 4, y + 2), (x + 8, y - 10)], fill=color, width=w)
+def _ease_out(t: float) -> float:
+    return 1 - (1 - min(t, 1.0)) ** 3
 
 
-def _draw_double_check(draw: ImageDraw.ImageDraw, rx: int, y: int, color) -> None:
-    """Draw ✓✓ read receipt, right-aligned at rx."""
-    _draw_check(draw, rx - 2,  y, color)
-    _draw_check(draw, rx - 14, y, color)
+def _layout(slide_lines: list, max_w: int) -> list[tuple]:
+    """Returns list of (line, wrapped_texts, line_h) for rendering."""
+    result = []
+    for ln in slide_lines:
+        if not ln.text:
+            result.append((ln, [], ln.size))
+            continue
+        f = _fnt(ln.size, ln.bold)
+        bb = f.getbbox("Ag")
+        lh = bb[3] - bb[1] + 20
+        wrapped = _wrap(ln.text, f, max_w)
+        result.append((ln, wrapped, lh))
+    return result
 
 
-def _draw_signal(draw: ImageDraw.ImageDraw, x: int, cy: int) -> None:
-    for i, h in enumerate([10, 16, 22]):
-        bx = x + i * 14
-        draw.rectangle([bx, cy - h // 2, bx + 9, cy + h // 2], fill=TEXT_WHITE)
+# ── Data model ─────────────────────────────────────────────────────────────────
+
+@dataclass
+class Line:
+    text:  str
+    color: tuple = WHITE
+    size:  int   = 52
+    bold:  bool  = False
 
 
-def _draw_battery(draw: ImageDraw.ImageDraw, x: int, cy: int) -> None:
-    draw.rounded_rectangle([x, cy - 11, x + 44, cy + 11], radius=3, outline=TEXT_WHITE, width=2)
-    draw.rectangle([x + 44, cy - 5, x + 48, cy + 5], fill=TEXT_WHITE)
-    draw.rectangle([x + 3, cy - 8, x + 30, cy + 8], fill=TEXT_WHITE)
+@dataclass
+class Slide:
+    lines:    list         # list[Line]
+    duration: float = 2.5
 
 
-def _draw_back_arrow(draw: ImageDraw.ImageDraw, x: int, cy: int) -> None:
-    s = 22
-    pts = [(x + s, cy - s), (x, cy), (x + s, cy + s)]
-    draw.line([pts[0], pts[1]], fill=BRAND, width=5)
-    draw.line([pts[1], pts[2]], fill=BRAND, width=5)
+@dataclass
+class Post:
+    number:     int
+    tag:        str        # badge label, e.g. "СЛОВО-ЛОВУШКА"
+    tag_color:  tuple
+    bg_top:     tuple
+    bg_bottom:  tuple
+    slides:     list       # list[Slide]
+    tts:        str        # voice-over script
+    slug:       str = ""   # output filename slug
 
 
-def render_frame(messages: list[tuple[str, str, bool]], progress: float) -> np.ndarray:
-    img  = Image.new("RGB", (W, H), BG)
+# ── Content helpers ────────────────────────────────────────────────────────────
+
+def _T(t, c=WHITE):  return Line(t, c, 104, bold=True)   # hero / hook
+def _B(t, c=WHITE):  return Line(t, c,  78, bold=True)   # big word
+def _M(t, c=WHITE):  return Line(t, c,  54)              # body
+def _S(t, c=MUTED):  return Line(t, c,  40)              # small/muted
+def _G():             return Line("", WHITE, 46)          # gap
+
+
+# ── Posts ──────────────────────────────────────────────────────────────────────
+
+POSTS: list[Post] = [
+
+    Post(
+        number=1, tag="СЛОВО-ЛОВУШКА", tag_color=RED,
+        bg_top=(28, 6, 6), bg_bottom=(68, 14, 14),
+        slug="embarrassed",
+        slides=[
+            Slide([_T("EMBARRASSED"), _G(), _M("Это НЕ «беременная»")]),
+            Slide([_B("EMBARRASSED", RED), _G(),
+                   _M("= стыдно / смущённо", GREEN)]),
+            Slide([_M("«беременная» по-английски:", MUTED), _G(),
+                   _B("PREGNANT", YELLOW)]),
+            Slide([_S('"I was so embarrassed!"'), _G(),
+                   _M("= Мне было так стыдно!", GREEN)]),
+        ],
+        tts="Слово-ловушка. Embarrassed — это не беременная. Это значит стыдно или смущённо. Беременная по-английски — pregnant.",
+    ),
+
+    Post(
+        number=2, tag="ПРОИЗНОШЕНИЕ", tag_color=BLUE,
+        bg_top=(8, 14, 42), bg_bottom=(14, 28, 90),
+        slug="wednesday",
+        slides=[
+            Slide([_T("WEDNESDAY"), _G(), _M("Как правильно произносить?")]),
+            Slide([_M("Многие говорят:", MUTED), _G(),
+                   _B("Вэд-нес-дэй", RED), _S("(неверно!)")]),
+            Slide([_M("Правильно:", MUTED), _G(),
+                   _B("ВЭНЗДИ", GREEN), _S("/ˈwɛnzdeɪ/")]),
+            Slide([_S("Буква D почти не слышна"), _G(),
+                   _M("Просто запомни:", MUTED), _B("ВЭНЗДИ", GREEN)]),
+        ],
+        tts="Как произносить Wednesday? Многие говорят Вэд-нес-дэй. Правильно: ВЭНЗДИ. Буква D почти не слышна.",
+    ),
+
+    Post(
+        number=3, tag="ОШИБКА", tag_color=YELLOW,
+        bg_top=(34, 22, 4), bg_bottom=(72, 44, 8),
+        slug="boring_vs_bored",
+        slides=[
+            Slide([_T("I AM BORING"), _G(), _M("Что это значит?")]),
+            Slide([_B("I am BORING", RED), _G(),
+                   _M("= Я скучный человек", MUTED),
+                   _S("(ты сам — занудство)")]),
+            Slide([_B("I am BORED", GREEN), _G(),
+                   _M("= МНЕ скучно", GREEN),
+                   _S("(тебе нечего делать)")]),
+            Slide([_M("BORING", RED), _M("= скучный предмет/человек"), _G(),
+                   _M("BORED", GREEN), _M("= тебе скучно")]),
+        ],
+        tts="Ошибка! I am boring — это не мне скучно. Это значит я скучный человек. Чтобы сказать мне скучно, говори I am bored.",
+    ),
+
+    Post(
+        number=4, tag="СИНОНИМЫ", tag_color=PURPLE,
+        bg_top=(18, 8, 38), bg_bottom=(38, 14, 80),
+        slug="5_ways_tired",
+        slides=[
+            Slide([_T("5 СПОСОБОВ"), _B("сказать «УСТАЛ»"), _G(),
+                   _S("сохрани — пригодится!")]),
+            Slide([_B("tired", GREEN), _M("— обычно устал")]),
+            Slide([_B("exhausted", YELLOW), _M("— полностью выжат")]),
+            Slide([_B("drained", BLUE), _M("— запас сил на нуле")]),
+            Slide([_B("worn out", ORANGE), _M("— измотан, изношен")]),
+            Slide([_B("burnt out", PURPLE), _M("— выгорел")]),
+        ],
+        tts="5 способов сказать устал. tired — просто устал. exhausted — полностью выжат. drained — силы на нуле. worn out — измотан. burnt out — выгорел.",
+    ),
+
+    Post(
+        number=5, tag="СЛЕНГ 2024", tag_color=GREEN,
+        bg_top=(6, 26, 14), bg_bottom=(10, 60, 34),
+        slug="slang_2024",
+        slides=[
+            Slide([_T("СЛЕНГ"), _B("который реально используют"), _G(),
+                   _S("4 слова на сегодня")]),
+            Slide([_B("NO CAP", GREEN), _G(),
+                   _M("= без лжи, серьёзно"),
+                   _S('"No cap, this is the best!"')]),
+            Slide([_B("SLAY", YELLOW), _G(),
+                   _M("= выглядеть крутовато"),
+                   _S('"She slays every day"')]),
+            Slide([_B("RIZZ", BLUE), _G(),
+                   _M("= харизма, умение нравиться"),
+                   _S('"He has rizz"')]),
+            Slide([_B("LOWKEY", PURPLE), _G(),
+                   _M("= немного, по-тихому"),
+                   _S('"I lowkey love this song"')]),
+        ],
+        tts="Сленг 2024. No cap — без лжи, серьёзно. Slay — выглядеть крутовато. Rizz — харизма. Lowkey — немного, по-тихому.",
+    ),
+
+    Post(
+        number=6, tag="СЛОВО-ЛОВУШКА", tag_color=RED,
+        bg_top=(28, 6, 6), bg_bottom=(68, 14, 14),
+        slug="magazine",
+        slides=[
+            Slide([_T("MAGAZINE"), _G(), _M("Это НЕ «магазин»")]),
+            Slide([_B("MAGAZINE", RED), _G(),
+                   _M("= журнал", GREEN)]),
+            Slide([_M("«магазин» по-английски:", MUTED), _G(),
+                   _B("SHOP / STORE", YELLOW)]),
+            Slide([_S('"She bought a magazine"'), _G(),
+                   _M("= Она купила ЖУРНАЛ", GREEN),
+                   _S("(не зашла в магазин!)")]),
+        ],
+        tts="Слово-ловушка! Magazine — это не магазин. Magazine значит журнал. Магазин по-английски — shop или store.",
+    ),
+
+    Post(
+        number=7, tag="MAKE vs DO", tag_color=BLUE,
+        bg_top=(8, 14, 42), bg_bottom=(16, 32, 88),
+        slug="make_vs_do",
+        slides=[
+            Slide([_T("MAKE vs DO"), _G(), _M("В чём разница?")]),
+            Slide([_B("MAKE", YELLOW), _G(),
+                   _M("= создать что-то"),
+                   _S("make coffee · make a mistake · make money")]),
+            Slide([_B("DO", BLUE), _G(),
+                   _M("= выполнить действие"),
+                   _S("do homework · do exercise · do your best")]),
+            Slide([_M("Правильно:", MUTED), _G(),
+                   _B("make a mistake", GREEN), _G(),
+                   _B("do a mistake", RED), _S("— так не говорят!")]),
+        ],
+        tts="Make vs Do. Make — создать что-то. make coffee, make a mistake. Do — выполнить действие. do homework, do exercise. Правильно: make a mistake, не do a mistake.",
+    ),
+
+    Post(
+        number=8, tag="ПРОИЗНОШЕНИЕ", tag_color=BLUE,
+        bg_top=(8, 14, 42), bg_bottom=(14, 28, 90),
+        slug="silent_letters",
+        slides=[
+            Slide([_T("SILENT"), _B("LETTERS"), _G(),
+                   _M("буквы которые не читаются")]),
+            Slide([_B("kNIGHT", GREEN), _G(),
+                   _M("k не читается"), _S("произносится: НАЙТ")]),
+            Slide([_B("dEBT", YELLOW), _G(),
+                   _M("b не читается"), _S("произносится: ДЕТ")]),
+            Slide([_B("pSYCHOLOGY", BLUE), _G(),
+                   _M("p не читается"), _S("произносится: САЙКОЛОДЖИ")]),
+            Slide([_B("iSLAND", PURPLE), _G(),
+                   _M("s не читается"), _S("произносится: АЙЛЕНД")]),
+        ],
+        tts="Буквы которые не читаются. knight — k молчит, найт. debt — b молчит, дет. psychology — p молчит. island — s молчит, айленд.",
+    ),
+
+    Post(
+        number=9, tag="СИНОНИМЫ", tag_color=PURPLE,
+        bg_top=(18, 8, 38), bg_bottom=(38, 14, 80),
+        slug="instead_of_very_good",
+        slides=[
+            Slide([_T("ХВАТИТ"), _B("говорить VERY GOOD"), _G(),
+                   _S("5 лучших замен")]),
+            Slide([_B("excellent", GREEN), _M("— отлично (формально)")]),
+            Slide([_B("brilliant", YELLOW), _M("— блестяще (UK)")]),
+            Slide([_B("outstanding", BLUE), _M("— выдающийся")]),
+            Slide([_B("superb", PURPLE), _M("— превосходно")]),
+            Slide([_B("top-notch", ORANGE), _M("— высший класс")]),
+        ],
+        tts="Хватит говорить very good. Скажи: excellent — отлично. brilliant — блестяще. outstanding — выдающийся. superb — превосходно. top-notch — высший класс.",
+    ),
+
+    Post(
+        number=10, tag="ОШИБКА", tag_color=YELLOW,
+        bg_top=(34, 22, 4), bg_bottom=(72, 44, 8),
+        slug="russian_english_mistakes",
+        slides=[
+            Slide([_T("ФРАЗЫ"), _B("которые звучат странно"), _G(),
+                   _M("для носителей")]),
+            Slide([_B("I want to eat", RED), _S("(звучит как заказ в ресторане)"), _G(),
+                   _B("I'm hungry", GREEN), _S("— говори вот так")]),
+            Slide([_B("How are you?", RED), _S("(шаблонно и скучно)"), _G(),
+                   _B("What's up?", GREEN), _S("— живее")]),
+            Slide([_B("I agree with you", RED), _S("(слишком формально)"), _G(),
+                   _B("Totally! / Exactly!", GREEN), _S("— по-настоящему")]),
+        ],
+        tts="Фразы которые звучат не по-настоящему. I want to eat — лучше I'm hungry. How are you — замени на What's up. I agree with you — скажи Totally или Exactly.",
+    ),
+]
+
+
+# ── Renderer ───────────────────────────────────────────────────────────────────
+
+CONTENT_TOP = 200
+CONTENT_BOT = 1650
+CONTENT_W   = W - 100   # max text width
+
+def render_frame(post: Post, slide_idx: int, progress: float) -> np.ndarray:
+    img  = _gradient(post.bg_top, post.bg_bottom)
     draw = ImageDraw.Draw(img)
 
-    # ── Status bar ─────────────────────────────────────────────────────────────
-    SCY = STATUS_H // 2  # center y of status bar
-    draw.text((W // 2, SCY), "14:14", font=_font(30, bold=True), fill=TEXT_WHITE, anchor="mm")
-    _draw_signal(draw, W - 170, SCY)
-    _draw_battery(draw, W - 106, SCY)
+    # Vignette — darken edges for cinematic look
+    arr = np.array(img, dtype=np.float32)
+    cx, cy = W / 2, H / 2
+    ys = np.arange(H)[:, None]
+    xs = np.arange(W)[None, :]
+    dist = np.sqrt(((xs - cx) / W) ** 2 + ((ys - cy) / H) ** 2)
+    vignette = np.clip(1 - dist * 1.2, 0.35, 1.0)[:, :, None]
+    arr = np.clip(arr * vignette, 0, 255).astype(np.uint8)
+    img = Image.fromarray(arr)
+    draw = ImageDraw.Draw(img)
 
-    # ── Navigation header ──────────────────────────────────────────────────────
-    NAV_Y = STATUS_H
-    NAV_CY = NAV_Y + NAV_H // 2
-    draw.line([0, NAV_Y + NAV_H, W, NAV_Y + NAV_H], fill=SEPARATOR, width=1)
+    # Slide-in animation (slides up in first 30% of duration)
+    enter  = _ease_out(min(progress * 3.5, 1.0))
+    offset = int((1 - enter) * 80)
 
-    # Back arrow
-    _draw_back_arrow(draw, 28, NAV_CY)
+    slide   = post.slides[slide_idx]
+    layout  = _layout(slide.lines, CONTENT_W)
 
-    # Avatar circle
-    AV_R  = 48
-    AV_CX = 120
-    draw.ellipse([AV_CX - AV_R, NAV_CY - AV_R, AV_CX + AV_R, NAV_CY + AV_R], fill=BRAND)
-    draw.text((AV_CX, NAV_CY), "E", font=_font(44, bold=True), fill=TEXT_WHITE, anchor="mm")
+    # Total content height
+    total_h = sum(lh * len(ws) if ws else lh for _, ws, lh in layout)
+    start_y = CONTENT_TOP + (CONTENT_BOT - CONTENT_TOP - total_h) // 2 + offset
 
-    # Name + bot label
-    NX = AV_CX + AV_R + 20
-    draw.text((NX, NAV_Y + 26), "EngSpeech", font=_font(40, bold=True), fill=TEXT_WHITE)
-    draw.text((NX, NAV_Y + 74), "бот", font=_font(30), fill=TEXT_MUTED)
+    # ── Tag badge ──────────────────────────────────────────────────────────────
+    tf   = _fnt(40, bold=True)
+    tw   = tf.getbbox(post.tag)[2] + 60
+    th   = 68
+    tx   = (W - tw) // 2
+    ty   = 94
+    # Accent bar under badge
+    draw.rounded_rectangle([tx - 4, ty - 4, tx + tw + 4, ty + th + 4],
+                           radius=36, fill=post.tag_color)
+    bg_l = tuple(min(c + 28, 255) for c in post.bg_top)
+    draw.rounded_rectangle([tx, ty, tx + tw, ty + th], radius=34, fill=bg_l)
+    draw.text((W // 2, ty + th // 2), post.tag,
+              font=tf, fill=post.tag_color, anchor="mm")
 
-    # Right side: three dots menu (drawn as 3 circles)
-    for i in range(3):
-        dy = NAV_CY - 18 + i * 18
-        draw.ellipse([W - 50, dy - 5, W - 40, dy + 5], fill=TEXT_MUTED)
-
-    # ── Messages ───────────────────────────────────────────────────────────────
-    CHAT_START = TOP_H + 24
-    CHAT_END   = H - FOOTER_H
-
-    pad_x      = 24
-    bubble_max = int(W * 0.76)
-    bpad_x, bpad_y = 24, 16
-    y = CHAT_START
-
-    for sender, text, typing in messages:
-        is_user = sender == "user"
-        fill    = USER_BUBBLE if is_user else BOT_BUBBLE
-        font    = _font(34)
-
-        if typing:
-            bub_w, bub_h = 126, 62
-            bx1 = pad_x
-            _rounded_rect(draw, [bx1, y, bx1 + bub_w, y + bub_h], r=20, fill=fill)
-            # tail
-            draw.polygon([(bx1 + 2, y + bub_h - 4), (bx1 - 14, y + bub_h + 8),
-                          (bx1 + 20, y + bub_h)], fill=fill)
-            for i in range(3):
-                alpha = abs(math.sin((progress * 3 + i * 0.7) * math.pi))
-                c = int(90 + 140 * alpha)
-                dx = bx1 + 22 + i * 34
-                dy_c = y + bub_h // 2
-                draw.ellipse([dx - 8, dy_c - 8, dx + 8, dy_c + 8], fill=(c, c, c))
-            y += bub_h + 20
+    # ── Content lines ──────────────────────────────────────────────────────────
+    y = start_y
+    for ln, wrapped, lh in layout:
+        if not wrapped:          # gap
+            y += lh
             continue
+        f = _fnt(ln.size, ln.bold)
+        for wl in wrapped:
+            draw.text((W // 2, y + lh // 2), wl, font=f, fill=ln.color, anchor="mm")
+            y += lh
 
-        max_tw = bubble_max - bpad_x * 2
-        all_lines: list[str] = []
-        for para in text.split("\n"):
-            wrapped = _wrap_text(para, font, max_tw)
-            all_lines.extend(wrapped or [""])
+    # ── Footer overlay ─────────────────────────────────────────────────────────
+    darker = np.clip(np.array(post.bg_bottom, dtype=int) - [12, 12, 18], 0, 255).astype(np.uint8)
+    img_arr = np.array(img)
+    blend   = 100   # px of gradient blend
+    for fy in range(blend):
+        a = fy / blend
+        img_arr[CONTENT_BOT + fy] = (img_arr[CONTENT_BOT + fy] * (1 - a) + darker * a).astype(np.uint8)
+    img_arr[CONTENT_BOT + blend:] = darker
+    img = Image.fromarray(img_arr)
+    draw = ImageDraw.Draw(img)
 
-        lh      = font.getbbox("Ag")[3] - font.getbbox("Ag")[1] + 8
-        text_h  = max(1, len(all_lines)) * lh
-        time_h  = 32
-        bub_h   = text_h + bpad_y * 2 + time_h
-        text_ws = [font.getbbox(ln)[2] for ln in all_lines if ln]
-        bub_w   = min(bubble_max, max(200, (max(text_ws) if text_ws else 180) + bpad_x * 2))
-
-        if is_user:
-            bx1 = W - pad_x - bub_w
-            bx2 = W - pad_x
-        else:
-            bx1 = pad_x
-            bx2 = pad_x + bub_w
-
-        by1, by2 = y, y + bub_h
-        _rounded_rect(draw, [bx1, by1, bx2, by2], r=20, fill=fill)
-
-        # Bubble tail
-        if is_user:
-            draw.polygon([(bx2 - 2, by2 - 6), (bx2 + 14, by2 + 8), (bx2 - 18, by2)],
-                         fill=fill)
-        else:
-            draw.polygon([(bx1 + 2, by2 - 6), (bx1 - 14, by2 + 8), (bx1 + 18, by2)],
-                         fill=fill)
-
-        # Text lines
-        ty = by1 + bpad_y
-        for line in all_lines:
-            if line:
-                draw.text((bx1 + bpad_x, ty), line, font=font, fill=TEXT_WHITE)
-            ty += lh
-
-        # Timestamp (+ read checkmarks for user)
-        time_label = "14:14"
-        draw.text((bx2 - bpad_x - (40 if is_user else 0), by2 - 24),
-                  time_label, font=_font(24), fill=TEXT_MUTED, anchor="ls")
-        if is_user:
-            _draw_double_check(draw, bx2 - bpad_x - 2, by2 - 18, CHECKMARK)
-
-        y = by2 + 20
-        if y > CHAT_END - 60:
-            break
-
-    # ── Input bar ──────────────────────────────────────────────────────────────
-    draw.rectangle([0, CHAT_END, W, H], fill=HEADER_BG)
-    draw.line([0, CHAT_END, W, CHAT_END], fill=SEPARATOR, width=1)
-
-    IF_PAD = 16
-    IF_Y1  = CHAT_END + IF_PAD
-    IF_Y2  = H - IF_PAD
-    IF_R   = (IF_Y2 - IF_Y1) // 2
-
-    # Attach (+) button
-    ATT_CX = 50
-    ATT_CY = (IF_Y1 + IF_Y2) // 2
-    draw.line([ATT_CX - 18, ATT_CY, ATT_CX + 18, ATT_CY], fill=TEXT_MUTED, width=4)
-    draw.line([ATT_CX, ATT_CY - 18, ATT_CX, ATT_CY + 18], fill=TEXT_MUTED, width=4)
-
-    # Input field
-    IF_X1, IF_X2 = 90, W - 90
-    draw.rounded_rectangle([IF_X1, IF_Y1, IF_X2, IF_Y2], radius=IF_R, fill=INPUT_BG)
-    draw.text((IF_X1 + 28, ATT_CY), "Написать...", font=_font(32),
-              fill=TEXT_MUTED, anchor="lm")
-
-    # Mic button (circle)
-    MIC_CX = W - 50
-    draw.ellipse([MIC_CX - 28, ATT_CY - 28, MIC_CX + 28, ATT_CY + 28], fill=BRAND)
-    draw.rectangle([MIC_CX - 7, ATT_CY - 14, MIC_CX + 7, ATT_CY + 6], fill=TEXT_WHITE,
-                   )
-    draw.ellipse([MIC_CX - 12, ATT_CY + 2, MIC_CX + 12, ATT_CY + 18], outline=TEXT_WHITE, width=3)
-    draw.line([MIC_CX, ATT_CY + 18, MIC_CX, ATT_CY + 26], fill=TEXT_WHITE, width=3)
-
-    # Watermark — subtle above input
-    draw.text((W // 2, CHAT_END - 22), "@EngSpeechBot", font=_font(28, bold=True),
-              fill=(55, 75, 95), anchor="mm")
+    # Watermark
+    draw.text((W // 2, H - 128), "@engspeechtg",
+              font=_fnt(54, bold=True), fill=WHITE, anchor="mm")
+    draw.text((W // 2, H - 62), "новые слова каждый день",
+              font=_fnt(36), fill=MUTED, anchor="mm")
 
     return np.array(img)
-
-
-def _get_music_path() -> str | None:
-    """Returns a random track from tiktok/music/, or None if folder is empty."""
-    music_files = list(MUSIC_DIR.glob("*.mp3")) + list(MUSIC_DIR.glob("*.wav"))
-    if not music_files:
-        return None
-    import random
-    return str(random.choice(music_files))
 
 
 # ── TTS ────────────────────────────────────────────────────────────────────────
@@ -414,128 +407,88 @@ async def _tts(text: str, out_path: str) -> bool:
         return False
 
 
+# ── Music ──────────────────────────────────────────────────────────────────────
+
+def _get_music_path() -> str | None:
+    files = list(MUSIC_DIR.glob("*.mp3")) + list(MUSIC_DIR.glob("*.wav"))
+    return str(random.choice(files)) if files else None
+
+
 # ── Video composer ─────────────────────────────────────────────────────────────
 
 async def generate_video(post: Post, out_path: Path) -> None:
     from moviepy.editor import ImageSequenceClip, AudioFileClip, CompositeAudioClip
 
-    chat_lines = _chat_lines(post)
-    fps = 30
+    frames: list[np.ndarray] = []
+    for slide_idx, slide in enumerate(post.slides):
+        n = int(FPS * slide.duration)
+        for f in range(n):
+            frames.append(render_frame(post, slide_idx, f / n))
 
-    # Build timeline
-    timeline: list[tuple[float, list]] = []
-    t = 1.0
-    shown: list = []
-
-    for sender, text in chat_lines:
-        if sender == "bot":
-            typing_dur = min(2.5, len(text) * 0.015 + 0.8)
-            timeline.append((t, shown + [(sender, text, True)]))
-            t += typing_dur
-        else:
-            t += 0.4
-        shown = shown + [(sender, text, False)]
-        timeline.append((t, list(shown)))
-        t += max(2.0, len(text) * 0.04)
-
-    total_duration = t + 1.5
-
-    # Render frames
-    frames, tl_idx, current_msgs = [], 0, []
-    for ft in np.arange(0, total_duration, 1 / fps):
-        while tl_idx < len(timeline) and timeline[tl_idx][0] <= ft:
-            current_msgs = timeline[tl_idx][1]
-            tl_idx += 1
-        frames.append(render_frame(current_msgs, ft % 1.0))
-
-    clip = ImageSequenceClip(frames, fps=fps)
+    clip = ImageSequenceClip(frames, fps=FPS)
 
     # TTS
     tts_tmp = tempfile.NamedTemporaryFile(suffix=".mp3", delete=False)
     tts_tmp.close()
-    has_tts = await _tts(post.tts_script[:600], tts_tmp.name)
-
-    # Music
-    music_path = _get_music_path()
-    music_is_tmp = False
+    has_tts = await _tts(post.tts, tts_tmp.name)
 
     audio_clips = []
-
     if has_tts:
         try:
-            tts_clip = AudioFileClip(tts_tmp.name)
-            if tts_clip.duration > clip.duration:
-                clip = clip.set_duration(tts_clip.duration + 1)
-                total_duration = clip.duration
-            tts_clip = tts_clip.subclip(0, min(tts_clip.duration, clip.duration))
-            tts_clip = tts_clip.volumex(1.0)
-            audio_clips.append(tts_clip)
+            tc = AudioFileClip(tts_tmp.name)
+            if tc.duration > clip.duration:
+                clip = clip.set_duration(tc.duration + 0.5)
+            audio_clips.append(tc.subclip(0, min(tc.duration, clip.duration)).volumex(1.0))
         except Exception as e:
             print(f"  TTS audio error: {e}")
 
+    music_path = _get_music_path()
     if music_path:
         try:
-            music_clip = AudioFileClip(music_path)
-            # Loop if shorter than video
-            if music_clip.duration < clip.duration:
-                loops = int(clip.duration / music_clip.duration) + 1
+            mc = AudioFileClip(music_path)
+            if mc.duration < clip.duration:
                 from moviepy.editor import concatenate_audioclips
-                music_clip = concatenate_audioclips([music_clip] * loops)
-            music_clip = music_clip.subclip(0, clip.duration)
-            music_clip = music_clip.volumex(0.18)  # quiet background
-            audio_clips.append(music_clip)
+                mc = concatenate_audioclips([mc] * (int(clip.duration / mc.duration) + 1))
+            audio_clips.append(mc.subclip(0, clip.duration).volumex(0.20))
         except Exception as e:
             print(f"  Music error: {e}")
 
     if audio_clips:
-        mixed = CompositeAudioClip(audio_clips)
-        clip = clip.set_audio(mixed)
+        clip = clip.set_audio(CompositeAudioClip(audio_clips))
 
-    clip.write_videofile(
-        str(out_path),
-        fps=fps,
-        codec="libx264",
-        audio_codec="aac",
-        logger=None,
-        ffmpeg_params=["-crf", "23", "-preset", "fast"],
-    )
+    clip.write_videofile(str(out_path), fps=FPS, codec="libx264",
+                         audio_codec="aac", logger=None,
+                         ffmpeg_params=["-crf", "22", "-preset", "fast"])
 
     if os.path.exists(tts_tmp.name):
         os.unlink(tts_tmp.name)
 
-    print(f"  Saved: {out_path.name}  ({total_duration:.1f}s)")
+    print(f"  Saved: {out_path.name}  ({len(frames)/FPS:.1f}s)")
 
 
 # ── CLI ────────────────────────────────────────────────────────────────────────
 
 async def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--index", type=int, default=0)
-    parser.add_argument("--all", action="store_true")
+    parser.add_argument("--index", type=int, help="Post number (1-based)")
+    parser.add_argument("--all",   action="store_true")
     args = parser.parse_args()
 
-    md_path = ROOT / "tg_chanel.md"
-    posts = _parse_posts(md_path)
-    if not posts:
-        print("No posts found in tg_chanel.md")
-        return
-
     if args.all:
-        targets = posts
-    elif args.index > 0:
-        matches = [p for p in posts if p.number == args.index]
-        if not matches:
-            print(f"Post {args.index} not found")
+        targets = POSTS
+    elif args.index:
+        idx = args.index - 1
+        if not 0 <= idx < len(POSTS):
+            print(f"Index out of range (1-{len(POSTS)})")
             return
-        targets = matches
+        targets = [POSTS[idx]]
     else:
-        import random
-        targets = [random.choice(posts)]
+        targets = [random.choice(POSTS)]
 
     for post in targets:
-        slug = re.sub(r"[^\w]", "_", post.title)[:40].strip("_")
-        out = OUT_DIR / f"post_{post.number:02d}_{slug}.mp4"
-        print(f"Generating post {post.number}: {post.title}")
+        slug = post.slug or post.tag.lower().replace(" ", "_")
+        out  = OUT_DIR / f"post_{post.number:02d}_{slug}.mp4"
+        print(f"Generating post {post.number}: {post.tag}")
         await generate_video(post, out)
 
     print(f"\nDone. Videos in {OUT_DIR}")
