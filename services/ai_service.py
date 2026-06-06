@@ -1007,7 +1007,7 @@ Your job:
 - You are on question {q_num} of {total_q}
 
 SCORING (after each answer, hidden tag — stripped before display):
-[[INTERVIEW:star={0-10};vocab={0-5};grammar={0-10};fluency={0-10}]]
+[[INTERVIEW:star={{0-10}};vocab={{0-5}};grammar={{0-10}};fluency={{0-10}}]]
 star: STAR-structure quality (Situation/Task/Action/Result)
 vocab: relevant professional vocabulary used correctly (0=none, 5=excellent)
 grammar: grammatical accuracy (0=many errors, 10=perfect)

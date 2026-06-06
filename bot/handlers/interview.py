@@ -169,7 +169,9 @@ async def handle_interview_answer(message: Message, user: User, session: AsyncSe
 
     try:
         reply = await interview_reply(history, track_id, user.level, q_num, TOTAL_Q)
-    except Exception:
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).exception("interview_reply failed: %s", e)
         await wait.delete()
         await message.answer("😕 Ошибка. Попробуй ответить ещё раз.")
         return
