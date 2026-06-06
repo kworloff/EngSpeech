@@ -48,3 +48,7 @@ class DailyCheckin(StatesGroup):
 
 class Shadowing(StatesGroup):
     waiting_attempt = State()
+
+
+class Interview(StatesGroup):
+    in_progress = State()

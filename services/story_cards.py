@@ -345,3 +345,27 @@ def render_shadowing(score: int, sessions: int, best: int) -> bytes:
 
     _footer(img, draw)
     return _to_png(img)
+
+
+def render_interview(track_name: str, score: int, grammar: int, fluency: int, star: int) -> bytes:
+    img = _base()
+    draw = ImageDraw.Draw(img)
+    _brand(img, draw)
+
+    _tracked_label(draw, 620, "Mock Interview", _font(28), MUTED, tracking=12)
+    _tracked_label(draw, 670, track_name.upper(), _font(24), ACCENT, tracking=14)
+
+    f_hero = _fit_font(draw, f"{score}", 300, HERO_MAX_W)
+    _center(draw, 730, str(score), f_hero, TEXT)
+    _center(draw, 1080, "/ 100", _font(56, bold=False), MUTED)
+
+    _hairline(draw, 1200)
+
+    metrics = f"Grammar {grammar}  ·  Fluency {fluency}  ·  STAR {star}"
+    _center(draw, 1260, metrics, _font(38, bold=False), MUTED)
+
+    tag = "Interview Ready!" if score >= 75 else ("Good Progress!" if score >= 55 else "Keep Practicing!")
+    _center(draw, 1340, tag, _font(44), ACCENT)
+
+    _footer(img, draw)
+    return _to_png(img)

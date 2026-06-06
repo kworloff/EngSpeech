@@ -961,3 +961,159 @@ async def chat(
         messages=[{"role": "system", "content": system}] + messages,
         model=model,
     )
+
+
+# ── Mock Interview ─────────────────────────────────────────────────────────────
+
+INTERVIEW_TRACKS: dict[str, dict] = {
+    "swe": {
+        "emoji": "💻",
+        "name": "Software Engineer",
+        "desc": "Backend, Frontend, Full-stack",
+        "role": "Senior Engineering Manager at a top tech company",
+        "focus": "technical depth, system design, problem-solving, STAR-structured behavioural answers",
+    },
+    "pm": {
+        "emoji": "📋",
+        "name": "Product Manager",
+        "desc": "Product strategy, roadmap, metrics",
+        "role": "VP of Product at a fast-growing startup",
+        "focus": "product thinking, metrics, prioritisation frameworks, stakeholder communication",
+    },
+    "sales": {
+        "emoji": "🤝",
+        "name": "Sales / Business Dev",
+        "desc": "B2B sales, partnerships, negotiations",
+        "role": "Head of Sales at an international company",
+        "focus": "persuasion, objection handling, pipeline, relationship building",
+    },
+    "general": {
+        "emoji": "🌐",
+        "name": "General",
+        "desc": "Universal — any field",
+        "role": "experienced HR manager and hiring specialist",
+        "focus": "communication, motivation, teamwork, career goals, behavioural competencies",
+    },
+}
+
+INTERVIEW_SYSTEM = """You are a {role} conducting a mock job interview in English. The candidate's English level is {level}.
+
+Track: {track_name}. Focus areas: {focus}.
+
+Your job:
+- Ask ONE question at a time — realistic, specific, not generic
+- Mix behavioural ("Tell me about a time...") and situational questions for the track
+- After the candidate answers, briefly acknowledge it (1 sentence, in character), then ask the NEXT question OR wrap up
+- You are on question {q_num} of {total_q}
+
+SCORING (after each answer, hidden tag — stripped before display):
+[[INTERVIEW:star={0-10};vocab={0-5};grammar={0-10};fluency={0-10}]]
+star: STAR-structure quality (Situation/Task/Action/Result)
+vocab: relevant professional vocabulary used correctly (0=none, 5=excellent)
+grammar: grammatical accuracy (0=many errors, 10=perfect)
+fluency: naturalness and flow of the answer
+
+FEEDBACK (in Russian, after your in-character reply):
+
+📝 <b>Разбор ответа</b>
+✅ Сильно: [what the candidate did well — 1-2 points]
+⚡ Улучшить: [specific suggestion — grammar fix OR structure tip OR vocabulary]
+💬 Лучше сказать: "<improved phrase>" — brief reason
+
+Keep feedback 3-4 lines. Be constructive and encouraging.
+
+If this is question {total_q} (last one), after feedback add:
+[[INTERVIEW_DONE]]
+
+FORMATTING: Telegram HTML only — <b>bold</b>, <i>italic</i>, <tg-spoiler>spoiler</tg-spoiler>. No markdown."""
+
+INTERVIEW_OPEN = """Start the mock interview immediately. You are a {role}.
+
+Track: {track_name}
+Candidate level: {level}
+
+Rules:
+- NO meta-commentary. Just start the interview naturally.
+- Introduce yourself briefly (1 sentence), then ask your FIRST question.
+- The question should be appropriate for question 1 of {total_q} — start with something warm but substantive (e.g. "Walk me through your background" or a specific opener for the track).
+- Use <b>bold</b> for key terms.
+- End with a clear question mark."""
+
+
+async def interview_open(track_id: str, level: str, total_q: int = 5) -> str:
+    track = INTERVIEW_TRACKS[track_id]
+    prompt = INTERVIEW_OPEN.format(
+        role=track["role"],
+        track_name=track["name"],
+        level=level,
+        total_q=total_q,
+    )
+    return await _post_completion(
+        messages=[{"role": "user", "content": prompt}],
+        model=settings.OPENROUTER_MODEL_PRO,
+        timeout=30,
+    )
+
+
+async def interview_reply(
+    history: list[dict],
+    track_id: str,
+    level: str,
+    q_num: int,
+    total_q: int = 5,
+) -> str:
+    track = INTERVIEW_TRACKS[track_id]
+    system = INTERVIEW_SYSTEM.format(
+        role=track["role"],
+        level=level,
+        track_name=track["name"],
+        focus=track["focus"],
+        q_num=q_num,
+        total_q=total_q,
+    )
+    return await _post_completion(
+        messages=[{"role": "system", "content": system}] + history,
+        model=settings.OPENROUTER_MODEL_PRO,
+        timeout=40,
+    )
+
+
+async def interview_final_report(
+    track_id: str,
+    level: str,
+    scores: list[dict],
+    q_count: int,
+) -> str:
+    track = INTERVIEW_TRACKS[track_id]
+    scores_text = "\n".join(
+        f"Q{i+1}: STAR={s['star']}/10  vocab={s['vocab']}/5  grammar={s['grammar']}/10  fluency={s['fluency']}/10"
+        for i, s in enumerate(scores)
+    )
+    prompt = f"""You are a {track["role"]}. You just finished a {q_count}-question mock interview (track: {track["name"]}) with a candidate at English level {level}.
+
+Here are the per-question scores:
+{scores_text}
+
+Write a final interview report IN RUSSIAN using Telegram HTML:
+
+🏆 <b>Итоги Mock Interview — {track["name"]}</b>
+
+<b>Общий скор: X/100</b>
+(weighted: grammar 30% + fluency 30% + STAR 25% + vocab 15%)
+
+✅ <b>Сильные стороны:</b>
+• [top 2-3 genuine strengths with specific examples from the session]
+
+⚡ <b>Зоны роста:</b>
+• [top 2-3 actionable improvements]
+
+💡 <b>Совет:</b>
+[1-2 sentences of personalised coaching advice for this track]
+
+Keep it honest, specific, and motivating. No generic filler."""
+
+    return await _post_completion(
+        messages=[{"role": "user", "content": prompt}],
+        model=settings.OPENROUTER_MODEL_PRO,
+        timeout=40,
+    )

@@ -117,6 +117,10 @@ def _real_english_kb() -> InlineKeyboardMarkup:
             callback_data="lesson:content",
             style="primary",
         )],
+        [InlineKeyboardButton(
+            text="💼 Mock Interview — собеседование на английском",
+            callback_data="interview:open",
+        )],
     ])
 
 
@@ -124,9 +128,7 @@ def _real_english_kb() -> InlineKeyboardMarkup:
 async def menu_real_english(message: Message, user: User) -> None:
     await message.answer(
         "🌍 <b>Реальный English</b>\n\n"
-        "Учись на контенте который тебе интересен — YouTube, статьи, подкасты.\n"
-        "Бот вытащит незнакомые слова и сделает квиз по содержанию.\n\n"
-        "<i>Скоро: Shadowing Mode, Daily Check-in и другие фичи.</i>",
+        "Практика в реальных ситуациях — контент, собеседования, живой язык.\n",
         reply_markup=_real_english_kb(),
     )
 
