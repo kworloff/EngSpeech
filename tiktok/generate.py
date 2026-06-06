@@ -433,7 +433,24 @@ def _get_music() -> str | None:
 # ── Video composer ─────────────────────────────────────────────────────────────
 
 async def generate_video(post: Post, out_path: Path) -> None:
-    from moviepy.editor import AudioFileClip, CompositeAudioClip, ImageSequenceClip
+    try:
+        from moviepy import AudioFileClip, CompositeAudioClip, ImageSequenceClip, concatenate_audioclips
+        _v2 = True
+    except ImportError:
+        from moviepy.editor import AudioFileClip, CompositeAudioClip, ImageSequenceClip, concatenate_audioclips
+        _v2 = False
+
+    def _sub(clip, t_start, t_end):
+        return clip.subclipped(t_start, t_end) if _v2 else clip.subclip(t_start, t_end)
+
+    def _vol(clip, v):
+        return clip.with_volume_scaled(v) if _v2 else clip.volumex(v)
+
+    def _set_dur(clip, d):
+        return clip.with_duration(d) if _v2 else clip.set_duration(d)
+
+    def _set_audio(clip, a):
+        return clip.with_audio(a) if _v2 else clip.set_audio(a)
 
     particles = _make_particles(seed=hash(post.slug) % 10000)
     frames: list[np.ndarray] = []
@@ -455,8 +472,8 @@ async def generate_video(post: Post, out_path: Path) -> None:
         try:
             tc = AudioFileClip(tts_tmp.name)
             if tc.duration > clip.duration:
-                clip = clip.set_duration(tc.duration + 0.5)
-            audio.append(tc.subclip(0, min(tc.duration, clip.duration)).volumex(1.0))
+                clip = _set_dur(clip, tc.duration + 0.5)
+            audio.append(_vol(_sub(tc, 0, min(tc.duration, clip.duration)), 1.0))
         except Exception as e:
             print(f"  TTS audio: {e}")
 
@@ -465,14 +482,13 @@ async def generate_video(post: Post, out_path: Path) -> None:
         try:
             mc = AudioFileClip(music)
             if mc.duration < clip.duration:
-                from moviepy.editor import concatenate_audioclips
                 mc = concatenate_audioclips([mc] * (int(clip.duration / mc.duration) + 1))
-            audio.append(mc.subclip(0, clip.duration).volumex(0.18))
+            audio.append(_vol(_sub(mc, 0, clip.duration), 0.18))
         except Exception as e:
             print(f"  Music: {e}")
 
     if audio:
-        clip = clip.set_audio(CompositeAudioClip(audio))
+        clip = _set_audio(clip, CompositeAudioClip(audio))
 
     clip.write_videofile(str(out_path), fps=FPS, codec="libx264",
                          audio_codec="aac", logger=None,
