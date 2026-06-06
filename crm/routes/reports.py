@@ -151,11 +151,9 @@ async def report_cohorts(
         d7_cutoff  = week_dt + timedelta(days=7)
         d30_cutoff = week_dt + timedelta(days=30)
 
-        # Активен если написал 2+ сообщений ИЛИ последняя активность после порога
+        # Активен если последняя активность после порога (D7/D30 от даты регистрации когорты)
         def retained(u, cutoff):
-            if u["last_active"] and u["last_active"].replace(tzinfo=timezone.utc) >= cutoff:
-                return True
-            return u["total_messages"] >= 2
+            return bool(u["last_active"] and u["last_active"].replace(tzinfo=timezone.utc) >= cutoff)
 
         d7_ret  = sum(1 for u in users if retained(u, d7_cutoff))  if now >= d7_cutoff  else "-"
         d30_ret = sum(1 for u in users if retained(u, d30_cutoff)) if now >= d30_cutoff else "-"
