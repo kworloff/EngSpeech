@@ -10,7 +10,7 @@ from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.filters.admin import ADMIN_ID
-from bot.keyboards.main_kb import MENU_BUTTONS, chat_actions, upgrade_inline
+from bot.keyboards.main_kb import MENU_BUTTONS, chat_actions, upgrade_inline, upsell_nudge_kb
 from bot.states.onboarding import Chat
 from core.config import settings
 from db.models import SubscriptionPlan, User
@@ -258,6 +258,14 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
     if not was_farm and xp_earned >= 25:
         await message.answer(f"⭐ <b>+{xp_earned} XP</b> — отличное сообщение!")
     await _notify_level_up(message, level_up)
+
+    if user.subscription == SubscriptionPlan.FREE and user_id != ADMIN_ID and user.messages_today == 3:
+        await message.answer(
+            "💡 <b>Хочешь больше?</b>\n\n"
+            "На <b>Pro</b> — безлимит сообщений, GPT-5.4-nano и голосовые без ограничений.\n"
+            "От <b>250 ₽/мес</b>",
+            reply_markup=upsell_nudge_kb(),
+        )
 
 
 async def _answer(call: CallbackQuery, text: str = "", alert: bool = False) -> None:

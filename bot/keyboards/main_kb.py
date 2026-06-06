@@ -80,3 +80,10 @@ def upgrade_inline() -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text="💳 Подписка — крипта", callback_data="sub:crypto_menu")],
         ]
     )
+
+
+def upsell_nudge_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="💎 Посмотреть тарифы", callback_data="upsell:plans")],
+        [InlineKeyboardButton(text="✖ Позже", callback_data="upsell:dismiss")],
+    ])

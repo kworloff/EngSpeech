@@ -3,7 +3,7 @@ from aiogram.filters import CommandObject, CommandStart
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.keyboards.main_kb import info_kb, level_picker, main_menu, onboarding_start, upgrade_inline
+from bot.keyboards.main_kb import info_kb, level_picker, main_menu, onboarding_start, upgrade_inline, upsell_nudge_kb
 from db.models import CefrLevel, User
 from services.funnel_service import log_event
 from services.xp_service import get_progress, initial_xp_for_level, progress_bar
@@ -191,3 +191,38 @@ async def menu_premium(message: Message, user: User) -> None:
         "<i>Принимаем СБП, Telegram Stars и криптовалюту</i>\n",
         reply_markup=upgrade_inline(),
     )
+
+
+@router.callback_query(F.data == "upsell:plans")
+async def cb_upsell_plans(call: CallbackQuery) -> None:
+    try:
+        await call.answer()
+        await call.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+    plan_labels = {
+        "free": "🆓 Бесплатный",
+        "basic": "⭐ Basic",
+        "pro": "🚀 Pro",
+        "premium": "💎 Premium",
+    }
+    await call.message.answer(
+        "💎 <b>Тарифы EngSpeech</b>\n\n"
+        "⭐  <b>Basic · 150 ₽ / мес</b>\n"
+        "    160 сообщений + 40 голосовых в день\n\n"
+        "🚀  <b>Pro · 250 ₽ / мес</b>\n"
+        "    Безлимит · GPT-5.4-nano · Персональная память\n\n"
+        "💎  <b>Premium · 499 ₽ / мес</b>\n"
+        "    Всё из Pro + Аналитика + Приоритетный ответ\n\n"
+        "<i>Принимаем СБП, Telegram Stars и криптовалюту</i>",
+        reply_markup=upgrade_inline(),
+    )
+
+
+@router.callback_query(F.data == "upsell:dismiss")
+async def cb_upsell_dismiss(call: CallbackQuery) -> None:
+    try:
+        await call.answer()
+        await call.message.delete()
+    except Exception:
+        pass
