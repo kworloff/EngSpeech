@@ -60,21 +60,29 @@ FOOTER_Y    = 1400
 CONTENT_W   = W - 100
 
 # ── Fonts ──────────────────────────────────────────────────────────────────────
-_FONT_CANDIDATES = [
-    "/Library/Fonts/HelveticaNeue.ttc",
+_HOME = Path.home()
+_FONT_BOLD = [
+    str(_HOME / "Library/Fonts/JetBrainsMonoNerdFont-ExtraBold.ttf"),
+    str(_HOME / "Library/Fonts/JetBrainsMonoNerdFont-Bold.ttf"),
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
 ]
+_FONT_REG = [
+    str(_HOME / "Library/Fonts/JetBrainsMonoNerdFont-Medium.ttf"),
+    str(_HOME / "Library/Fonts/JetBrainsMonoNerdFont-Regular.ttf"),
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+]
 
 def _fnt(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
-    for path in _FONT_CANDIDATES:
+    candidates = _FONT_BOLD if bold else _FONT_REG
+    for path in candidates:
         if Path(path).exists():
-            idx = 1 if bold and path.endswith(".ttc") else 0
             try:
-                return ImageFont.truetype(path, size, index=idx)
+                return ImageFont.truetype(path, size)
             except Exception:
                 continue
-    return ImageFont.load_default()
+    raise RuntimeError(f"No usable font found. Install JetBrains Mono or DejaVu.")
 
 
 # ── Data model ─────────────────────────────────────────────────────────────────
@@ -579,6 +587,34 @@ def _load_api_key() -> str:
     return key
 
 
+async def suggest_topics_ai(n: int, api_key: str) -> list[str]:
+    async with httpx.AsyncClient(timeout=30) as client:
+        resp = await client.post(
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}",
+                     "HTTP-Referer": "https://t.me/engspeech_bot"},
+            json={
+                "model": "openai/gpt-4o",
+                "messages": [{"role": "user", "content":
+                    f"Suggest {n} viral TikTok English-learning topics for Russian speakers. "
+                    "Each topic should be a short punchy phrase like 'EMBARRASSED vs PREGNANT' or 'Silent B words'. "
+                    f"Return ONLY a JSON array of {n} strings, nothing else."}],
+                "response_format": {"type": "json_object"},
+                "temperature": 1.0,
+            },
+        )
+        resp.raise_for_status()
+    raw = resp.json()["choices"][0]["message"]["content"]
+    data = json.loads(raw)
+    # model may return {"topics": [...]} or just [...]
+    if isinstance(data, list):
+        return data[:n]
+    for v in data.values():
+        if isinstance(v, list):
+            return v[:n]
+    return list(data.values())[:n]
+
+
 async def generate_post_ai(topic: str, api_key: str) -> Post:
     async with httpx.AsyncClient(timeout=45) as client:
         resp = await client.post(
@@ -599,13 +635,17 @@ async def generate_post_ai(topic: str, api_key: str) -> Post:
 
     d = json.loads(resp.json()["choices"][0]["message"]["content"])
 
+    def _strip_emoji(s: str) -> str:
+        import re
+        return re.sub(r'[\U00010000-\U0010ffff\U00002600-\U000027BF\U0001F300-\U0001FAFF]', '', s).strip()
+
     _STYLE = {"T": _T, "B": _B, "M": _M, "S": _S}
     slides = []
     for sd in d["slides"]:
         lines = []
         for ln in sd["lines"]:
             style = ln.get("style", "M")
-            text  = ln.get("text", "")
+            text  = _strip_emoji(ln.get("text", ""))
             color = COLOR_MAP.get(ln.get("color", "WHITE"), WHITE)
             if style == "G":
                 lines.append(_G())
@@ -659,11 +699,11 @@ async def main() -> None:
     elif args.topics:
         topics = [t.strip() for t in args.topics.split(",") if t.strip()]
     elif args.count:
-        pool   = _RANDOM_TOPICS.copy()
-        random.shuffle(pool)
-        topics = pool[:args.count]
+        print(f"Asking AI to suggest {args.count} topics...")
+        topics = await suggest_topics_ai(args.count, api_key)
+        print(f"Topics: {topics}\n")
     else:
-        topics = [random.choice(_RANDOM_TOPICS)]
+        topics = (await suggest_topics_ai(1, api_key))
 
     print(f"Generating {len(topics)} video(s) via AI...\n")
     for topic in topics:
