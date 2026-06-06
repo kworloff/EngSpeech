@@ -396,6 +396,7 @@ async def cb_check_tokens_crypto(call: CallbackQuery, user: User, session: Async
             return
 
         await add_tokens(session, user, pack["tokens"], f"purchase:{pack_key}")
+        await log_event(session, user.id, "tokens_bought")
         await session.commit()
 
         try:
