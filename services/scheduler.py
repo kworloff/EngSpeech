@@ -250,6 +250,41 @@ async def checkin_reminder_loop(bot: Bot) -> None:
             logger.warning(f"checkin_reminder_loop error: {e}")
 
 
+# ── Free-user upsell reminder — daily 13:00 MSK, per-user cooldown 3 days ────
+
+async def free_upsell_loop(bot: Bot) -> None:
+    while True:
+        await _sleep_until(hour=13)
+        try:
+            async with async_session_maker() as session:
+                users = (await session.execute(
+                    select(User.id, User.memory)
+                    .where(User.subscription == SubscriptionPlan.FREE)
+                    .where(User.last_active.isnot(None))
+                )).all()
+
+            r = _main_redis()
+            for user_id, memory in users:
+                if not notify_enabled(memory):
+                    continue
+                key = f"upsell:free_notify:{user_id}"
+                if await r.exists(key):
+                    continue
+                await _send_safe(
+                    bot, user_id,
+                    "💎 <b>Открой полный EngSpeech</b>\n\n"
+                    "На бесплатном плане доступно только 5 сообщений в день.\n\n"
+                    "⚡ <b>Pro</b> — безлимит · GPT-5.4-nano · голосовые · "
+                    "оценка произношения · Shadowing Mode\n\n"
+                    "От <b>250 ₽/мес</b> — попробуй сегодня 👇\n\n"
+                    "/start → 💎 Тарифы",
+                )
+                await r.setex(key, 3 * 86400, "1")  # кулдаун 3 дня
+                await asyncio.sleep(0.05)
+        except Exception as e:
+            logger.warning(f"free_upsell_loop error: {e}")
+
+
 # ── Weekly review reward reminder — Monday 12:00 MSK ─────────────────────────
 
 async def review_notify_loop(bot: Bot) -> None:
