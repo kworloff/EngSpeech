@@ -25,6 +25,7 @@ class UserMiddleware(BaseMiddleware):
                 telegram_id=tg_user.id,
                 username=tg_user.username,
                 first_name=tg_user.first_name,
+                language_code=tg_user.language_code,
             )
             await reset_daily_limits_if_needed(session, user)
 

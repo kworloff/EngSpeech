@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from crm.templating import templates
 from crm.deps import get_db, require_admin
 from db.models import SubscriptionPlan, TokenTransaction, User
+from crm.routes.dashboard import LANG_TO_COUNTRY
 
 router = APIRouter()
 
@@ -78,6 +79,7 @@ async def users_list(
             "total_pages": total_pages,
             "total_count": total_count,
             "plans": [p.value for p in SubscriptionPlan],
+            "lang_map": LANG_TO_COUNTRY,
         },
     )
 
@@ -102,6 +104,9 @@ async def user_detail(
         )
     ).scalars().all()
 
+    lang = user.language_code
+    country_flag, country_name = LANG_TO_COUNTRY.get(lang, ("🌐", lang or "—")) if lang else ("🌐", "—")
+
     return templates.TemplateResponse(
         "user_detail.html",
         {
@@ -110,6 +115,9 @@ async def user_detail(
             "user": user,
             "transactions": transactions,
             "plans": [p.value for p in SubscriptionPlan],
+            "country_flag": country_flag,
+            "country_name": country_name,
+            "lang_map": LANG_TO_COUNTRY,
         },
     )
 

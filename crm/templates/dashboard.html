@@ -249,6 +249,35 @@ new Chart(document.getElementById('plansChart'), {
   </div>
 </div>
 
+<!-- Country stats -->
+{% if country_stats %}
+<div class="section-title" style="margin-top:28px;">🌍 География пользователей</div>
+<div class="table-wrap" style="margin-bottom:24px;">
+  <table>
+    <thead>
+      <tr><th>Страна</th><th>Пользователей</th><th>Доля</th></tr>
+    </thead>
+    <tbody>
+      {% for c in country_stats %}
+      <tr>
+        <td>{{ c.flag }} {{ c.name }}</td>
+        <td class="mono text-accent">{{ c.count }}</td>
+        <td>
+          {% set pct = (c.count / total_users * 100) | round(1) if total_users else 0 %}
+          <div style="display:flex; align-items:center; gap:8px;">
+            <div style="width:80px; height:6px; background:var(--border); border-radius:3px; overflow:hidden;">
+              <div style="width:{{ pct }}%; height:100%; background:var(--accent); border-radius:3px;"></div>
+            </div>
+            <span class="text-muted" style="font-size:12px;">{{ pct }}%</span>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
 <!-- Retention -->
 <div class="section-title" style="margin-top:28px;">🔄 Удержание (Retention)</div>
 <div class="stats-grid-3" style="margin-bottom:16px;">

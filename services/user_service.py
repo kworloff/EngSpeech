@@ -6,15 +6,37 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from db.models import SubscriptionPlan, User
 
 
-async def get_or_create_user(session: AsyncSession, telegram_id: int, username: str | None, first_name: str) -> User:
+async def get_or_create_user(
+    session: AsyncSession,
+    telegram_id: int,
+    username: str | None,
+    first_name: str,
+    language_code: str | None = None,
+) -> User:
     result = await session.execute(select(User).where(User.id == telegram_id))
     user = result.scalar_one_or_none()
 
     if user is None:
-        user = User(id=telegram_id, username=username, first_name=first_name)
+        user = User(
+            id=telegram_id,
+            username=username,
+            first_name=first_name,
+            language_code=language_code,
+        )
         session.add(user)
         await session.commit()
         await session.refresh(user)
+    else:
+        # Обновляем изменившиеся данные
+        changed = False
+        if user.username != username:
+            user.username = username
+            changed = True
+        if language_code and user.language_code != language_code:
+            user.language_code = language_code
+            changed = True
+        if changed:
+            await session.commit()
 
     return user
 

@@ -33,6 +33,7 @@ class User(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)  # telegram_id
     username: Mapped[str | None] = mapped_column(String(64))
     first_name: Mapped[str] = mapped_column(String(128))
+    language_code: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
     level: Mapped[str] = mapped_column(String(8), default=CefrLevel.UNKNOWN)
     xp: Mapped[int] = mapped_column(Integer, default=0)

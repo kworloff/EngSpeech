@@ -9,6 +9,35 @@ from crm.templating import templates
 from crm.deps import get_db, require_admin
 from db.models import FunnelEvent, Payment, SubscriptionPlan, User
 
+LANG_TO_COUNTRY = {
+    "ru": ("Россия", "🇷🇺"),
+    "uk": ("Украина", "🇺🇦"),
+    "be": ("Беларусь", "🇧🇾"),
+    "kk": ("Казахстан", "🇰🇿"),
+    "uz": ("Узбекистан", "🇺🇿"),
+    "en": ("Англоязычные", "🇬🇧"),
+    "de": ("Германия", "🇩🇪"),
+    "fr": ("Франция", "🇫🇷"),
+    "es": ("Испания", "🇪🇸"),
+    "it": ("Италия", "🇮🇹"),
+    "tr": ("Турция", "🇹🇷"),
+    "az": ("Азербайджан", "🇦🇿"),
+    "hy": ("Армения", "🇦🇲"),
+    "ka": ("Грузия", "🇬🇪"),
+    "pl": ("Польша", "🇵🇱"),
+    "cs": ("Чехия", "🇨🇿"),
+    "ro": ("Румыния", "🇷🇴"),
+    "lt": ("Литва", "🇱🇹"),
+    "lv": ("Латвия", "🇱🇻"),
+    "et": ("Эстония", "🇪🇪"),
+    "zh": ("Китай", "🇨🇳"),
+    "ar": ("Арабский мир", "🇸🇦"),
+    "pt": ("Португалия", "🇵🇹"),
+    "nl": ("Нидерланды", "🇳🇱"),
+    "sv": ("Швеция", "🇸🇪"),
+    "fi": ("Финляндия", "🇫🇮"),
+}
+
 router = APIRouter()
 
 
@@ -111,6 +140,24 @@ async def dashboard(
     first_chat_count = funnel.get("first_chat", 0)
     retention_rate = round(returned_users / first_chat_count * 100) if first_chat_count else 0
 
+    # Country stats by language_code
+    lang_rows = (await session.execute(
+        select(User.language_code, func.count(User.id).label("cnt"))
+        .group_by(User.language_code)
+        .order_by(func.count(User.id).desc())
+    )).all()
+
+    country_stats = []
+    unknown_count = 0
+    for lang, cnt in lang_rows:
+        if lang and lang in LANG_TO_COUNTRY:
+            name, flag = LANG_TO_COUNTRY[lang]
+            country_stats.append({"flag": flag, "name": name, "code": lang, "count": cnt})
+        else:
+            unknown_count += cnt
+    if unknown_count:
+        country_stats.append({"flag": "🌐", "name": "Другие / неизвестно", "code": "?", "count": unknown_count})
+
     # Revenue last 30 days
     revenue_rows = (await session.execute(
         select(
@@ -187,6 +234,7 @@ async def dashboard(
             "returned_users": returned_users,
             "engaged_users": engaged_users,
             "retention_rate": retention_rate,
+            "country_stats": country_stats,
             "revenue_rows": revenue_rows,
             "total_revenue_rub": total_revenue_rub,
             "method_breakdown": method_breakdown,

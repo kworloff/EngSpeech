@@ -33,6 +33,7 @@
           <th>ID</th>
           <th>Имя</th>
           <th>Username</th>
+          <th>Страна</th>
           <th>Уровень</th>
           <th>Тариф</th>
           <th>XP</th>
@@ -47,6 +48,7 @@
           <td class="mono text-muted">{{ u.id }}</td>
           <td>{{ u.first_name }}</td>
           <td>{% if u.username %}<span class="text-muted">@{{ u.username }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+          <td>{% if u.language_code and u.language_code in lang_map %}{{ lang_map[u.language_code][1] }} <span class="text-muted" style="font-size:12px;">{{ lang_map[u.language_code][0] }}</span>{% elif u.language_code %}<span class="text-muted">{{ u.language_code }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
           <td><span class="badge badge-free">{{ u.level }}</span></td>
           <td><span class="badge badge-{{ u.subscription }}">{{ u.subscription | upper }}</span></td>
           <td class="text-accent mono">{{ u.xp }}</td>
