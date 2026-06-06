@@ -118,14 +118,16 @@ def _tools_menu_kb() -> InlineKeyboardMarkup:
     ])
 
 
-def _add_words_kb(count: int) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(
-            text=f"📚 Добавить {count} слов в словарь",
-            callback_data="tools:image:save_words",
-            style="success",
-        )],
-    ])
+def _word_buttons_kb(vocab: list[dict], saved: set[int] | None = None) -> InlineKeyboardMarkup:
+    saved = saved or set()
+    rows = []
+    for i, w in enumerate(vocab):
+        if i in saved:
+            text = f"✅ {w['word']}"
+        else:
+            text = f"➕ {w['word']} — {w['translation']}"
+        rows.append([InlineKeyboardButton(text=text, callback_data=f"tools:image:word:{i}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 # ── Главное меню инструментов ─────────────────────────────────────────────────
@@ -269,8 +271,8 @@ async def handle_image(message: Message, user: User, session: AsyncSession, stat
     await state.clear()
 
     if vocab:
-        await state.update_data(pending_vocab=vocab)
-        await message.answer(result_text, reply_markup=_add_words_kb(len(vocab)))
+        await state.update_data(pending_vocab=vocab, saved_word_indices=[])
+        await message.answer(result_text, reply_markup=_word_buttons_kb(vocab))
     else:
         await message.answer(result_text)
 
@@ -282,28 +284,35 @@ async def handle_image_wrong(message: Message) -> None:
     await message.answer("📸 Пожалуйста, пришли фотографию.")
 
 
-@router.callback_query(F.data == "tools:image:save_words")
-async def cb_save_image_words(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
-    try:
-        await call.answer()
-    except Exception:
-        pass
+@router.callback_query(F.data.startswith("tools:image:word:"))
+async def cb_save_image_word(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
+    idx = int(call.data.split(":")[-1])
 
     data = await state.get_data()
     vocab = data.get("pending_vocab", [])
-    if not vocab:
-        await call.answer("Слова уже сохранены или недоступны.", show_alert=True)
+    saved_indices: list = data.get("saved_word_indices", [])
+
+    if not vocab or idx >= len(vocab):
+        await call.answer("Слова недоступны, отправь картинку заново.", show_alert=True)
         return
 
-    saved = await save_words(session, user.id, vocab)
-    await state.update_data(pending_vocab=[])
+    if idx in saved_indices:
+        await call.answer("Это слово уже в словаре ✅")
+        return
+
+    word = vocab[idx]
+    added = await save_words(session, user.id, [word])
+    saved_indices = saved_indices + [idx]
+    await state.update_data(saved_word_indices=saved_indices)
+
+    if added:
+        await call.answer(f"✅ «{word['word']}» добавлено в словарь!")
+    else:
+        await call.answer(f"📖 «{word['word']}» уже есть в словаре.")
 
     try:
-        await call.message.edit_reply_markup(reply_markup=None)
+        await call.message.edit_reply_markup(
+            reply_markup=_word_buttons_kb(vocab, set(saved_indices))
+        )
     except TelegramBadRequest:
         pass
-
-    if saved:
-        await call.message.answer(f"✅ Добавлено в словарь: <b>{saved} слов</b>")
-    else:
-        await call.message.answer("📖 Все слова уже есть в твоём словаре.")
