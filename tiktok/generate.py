@@ -34,15 +34,24 @@ FONT_PATH = "/Library/Fonts/HelveticaNeue.ttc"
 W, H = 1080, 1920
 FPS  = 30
 
-# Palette
+# Palette — text & accents
 WHITE  = (255, 255, 255)
-MUTED  = (150, 162, 182)
-GREEN  = (0,   218, 128)
-RED    = (255,  68,  68)
-YELLOW = (255, 212,  50)
-BLUE   = ( 78, 162, 255)
-PURPLE = (188, 108, 255)
-ORANGE = (255, 140,  50)
+MUTED  = (160, 168, 210)       # blue-ish muted
+GREEN  = (  0, 218, 128)
+RED    = (255,  75,  75)
+YELLOW = (255, 215,  55)
+BLUE   = ( 88, 172, 255)
+ORANGE = (255, 145,  55)
+PURPLE = (188, 110, 255)
+
+# EngSpeech brand colors (from logo gradient)
+BRAND_LIGHT = (138, 148, 255)  # #8A94FF — top of logo gradient
+BRAND       = ( 91,  91, 214)  # #5B5BD6 — main brand indigo
+BRAND_DARK  = ( 52,  48, 168)  # #3430A8 — deep brand purple
+
+# Brand background (same for all posts)
+BG_TOP    = ( 8,  8, 28)       # #08081C
+BG_BOTTOM = (18, 14, 62)       # #120E3E
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -140,7 +149,7 @@ POSTS: list[Post] = [
 
     Post(
         number=1, tag="СЛОВО-ЛОВУШКА", tag_color=RED,
-        bg_top=(28, 6, 6), bg_bottom=(68, 14, 14),
+        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
         slug="embarrassed",
         slides=[
             Slide([_T("EMBARRASSED"), _G(), _M("Это НЕ «беременная»")]),
@@ -156,7 +165,7 @@ POSTS: list[Post] = [
 
     Post(
         number=2, tag="ПРОИЗНОШЕНИЕ", tag_color=BLUE,
-        bg_top=(8, 14, 42), bg_bottom=(14, 28, 90),
+        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
         slug="wednesday",
         slides=[
             Slide([_T("WEDNESDAY"), _G(), _M("Как правильно произносить?")]),
@@ -172,7 +181,7 @@ POSTS: list[Post] = [
 
     Post(
         number=3, tag="ОШИБКА", tag_color=YELLOW,
-        bg_top=(34, 22, 4), bg_bottom=(72, 44, 8),
+        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
         slug="boring_vs_bored",
         slides=[
             Slide([_T("I AM BORING"), _G(), _M("Что это значит?")]),
@@ -190,7 +199,7 @@ POSTS: list[Post] = [
 
     Post(
         number=4, tag="СИНОНИМЫ", tag_color=PURPLE,
-        bg_top=(18, 8, 38), bg_bottom=(38, 14, 80),
+        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
         slug="5_ways_tired",
         slides=[
             Slide([_T("5 СПОСОБОВ"), _B("сказать «УСТАЛ»"), _G(),
@@ -206,7 +215,7 @@ POSTS: list[Post] = [
 
     Post(
         number=5, tag="СЛЕНГ 2024", tag_color=GREEN,
-        bg_top=(6, 26, 14), bg_bottom=(10, 60, 34),
+        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
         slug="slang_2024",
         slides=[
             Slide([_T("СЛЕНГ"), _B("который реально используют"), _G(),
@@ -229,7 +238,7 @@ POSTS: list[Post] = [
 
     Post(
         number=6, tag="СЛОВО-ЛОВУШКА", tag_color=RED,
-        bg_top=(28, 6, 6), bg_bottom=(68, 14, 14),
+        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
         slug="magazine",
         slides=[
             Slide([_T("MAGAZINE"), _G(), _M("Это НЕ «магазин»")]),
@@ -246,7 +255,7 @@ POSTS: list[Post] = [
 
     Post(
         number=7, tag="MAKE vs DO", tag_color=BLUE,
-        bg_top=(8, 14, 42), bg_bottom=(16, 32, 88),
+        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
         slug="make_vs_do",
         slides=[
             Slide([_T("MAKE vs DO"), _G(), _M("В чём разница?")]),
@@ -265,7 +274,7 @@ POSTS: list[Post] = [
 
     Post(
         number=8, tag="ПРОИЗНОШЕНИЕ", tag_color=BLUE,
-        bg_top=(8, 14, 42), bg_bottom=(14, 28, 90),
+        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
         slug="silent_letters",
         slides=[
             Slide([_T("SILENT"), _B("LETTERS"), _G(),
@@ -284,7 +293,7 @@ POSTS: list[Post] = [
 
     Post(
         number=9, tag="СИНОНИМЫ", tag_color=PURPLE,
-        bg_top=(18, 8, 38), bg_bottom=(38, 14, 80),
+        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
         slug="instead_of_very_good",
         slides=[
             Slide([_T("ХВАТИТ"), _B("говорить VERY GOOD"), _G(),
@@ -300,7 +309,7 @@ POSTS: list[Post] = [
 
     Post(
         number=10, tag="ОШИБКА", tag_color=YELLOW,
-        bg_top=(34, 22, 4), bg_bottom=(72, 44, 8),
+        bg_top=BG_TOP, bg_bottom=BG_BOTTOM,
         slug="russian_english_mistakes",
         slides=[
             Slide([_T("ФРАЗЫ"), _B("которые звучат странно"), _G(),
@@ -349,19 +358,28 @@ def render_frame(post: Post, slide_idx: int, progress: float) -> np.ndarray:
     total_h = sum(lh * len(ws) if ws else lh for _, ws, lh in layout)
     start_y = CONTENT_TOP + (CONTENT_BOT - CONTENT_TOP - total_h) // 2 + offset
 
-    # ── Tag badge ──────────────────────────────────────────────────────────────
+    # ── Tag badge — brand blue glow border + dark fill + category text ────────
     tf   = _fnt(40, bold=True)
-    tw   = tf.getbbox(post.tag)[2] + 60
-    th   = 68
+    tw   = tf.getbbox(post.tag)[2] + 64
+    th   = 70
     tx   = (W - tw) // 2
-    ty   = 94
-    # Accent bar under badge
-    draw.rounded_rectangle([tx - 4, ty - 4, tx + tw + 4, ty + th + 4],
-                           radius=36, fill=post.tag_color)
-    bg_l = tuple(min(c + 28, 255) for c in post.bg_top)
-    draw.rounded_rectangle([tx, ty, tx + tw, ty + th], radius=34, fill=bg_l)
+    ty   = 90
+    # Outer glow in brand color
+    draw.rounded_rectangle([tx - 5, ty - 5, tx + tw + 5, ty + th + 5],
+                           radius=38, fill=BRAND_DARK)
+    # Badge fill: very dark indigo (slightly lighter than bg)
+    badge_fill = (20, 20, 55)
+    draw.rounded_rectangle([tx, ty, tx + tw, ty + th], radius=34, fill=badge_fill)
+    # Brand-color thin inner border
+    draw.rounded_rectangle([tx + 2, ty + 2, tx + tw - 2, ty + th - 2],
+                           radius=32, outline=BRAND_LIGHT, width=2)
     draw.text((W // 2, ty + th // 2), post.tag,
               font=tf, fill=post.tag_color, anchor="mm")
+
+    # Brand accent line below badge
+    line_y = ty + th + 18
+    draw.line([(W // 2 - 60, line_y), (W // 2 + 60, line_y)],
+              fill=BRAND, width=3)
 
     # ── Content lines ──────────────────────────────────────────────────────────
     y = start_y
@@ -385,10 +403,13 @@ def render_frame(post: Post, slide_idx: int, progress: float) -> np.ndarray:
     img = Image.fromarray(img_arr)
     draw = ImageDraw.Draw(img)
 
-    # Watermark
+    # Brand accent line above watermark
+    draw.line([(W // 2 - 80, H - 172), (W // 2 + 80, H - 172)],
+              fill=BRAND, width=2)
+    # Watermark in brand light color
     draw.text((W // 2, H - 128), "@engspeechtg",
-              font=_fnt(54, bold=True), fill=WHITE, anchor="mm")
-    draw.text((W // 2, H - 62), "новые слова каждый день",
+              font=_fnt(54, bold=True), fill=BRAND_LIGHT, anchor="mm")
+    draw.text((W // 2, H - 64), "новые слова каждый день",
               font=_fnt(36), fill=MUTED, anchor="mm")
 
     return np.array(img)
