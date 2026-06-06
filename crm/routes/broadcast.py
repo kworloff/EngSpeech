@@ -31,8 +31,20 @@ async def broadcast_page(
             "admin": admin,
             "result": None,
             "history": history,
+            "channel_reminder_text": CHANNEL_REMINDER_TEXT,
         },
     )
+
+
+CHANNEL_REMINDER_TEXT = (
+    "📢 <b>Заглядывай на наш канал!</b>\n\n"
+    "В <a href=\"https://t.me/engspeechtg\">@engspeechtg</a> публикуем:\n"
+    "• Подборки слов, идиом и фразовых глаголов\n"
+    "• Разборы типичных ошибок в английском\n"
+    "• Лайфхаки и мемы про язык\n"
+    "• Новости и анонсы фич EngSpeech\n\n"
+    "Подпишись — там короткий полезный контент каждый день 👇"
+)
 
 
 @router.post("/broadcast/send")
@@ -92,5 +104,6 @@ async def broadcast_send(
                 "segment": segment,
             },
             "history": history,
+            "channel_reminder_text": CHANNEL_REMINDER_TEXT,
         },
     )

@@ -14,6 +14,16 @@
 </div>
 {% endif %}
 
+<div class="card" style="max-width:640px; margin-bottom:16px;">
+  <div class="card-title" style="font-size:13px; margin-bottom:12px;">⚡ Быстрые шаблоны</div>
+  <button type="button" class="btn btn-secondary" onclick="fillTemplate('channel')">
+    📢 Напомнить о канале @engspeechtg
+  </button>
+  <div class="text-muted" style="font-size:12px; margin-top:8px;">
+    Один клик — текст подставится в форму ниже. Затем выбери сегмент и нажми «Отправить».
+  </div>
+</div>
+
 <div class="card" style="max-width:640px;">
   <div class="card-title" style="font-size:13px; margin-bottom:16px;">Отправить сообщение</div>
 
@@ -27,6 +37,7 @@
       <label>Сегмент получателей</label>
       <select name="segment">
         <option value="all">Все пользователи</option>
+        <option value="free">Free (бесплатные)</option>
         <option value="basic">Basic</option>
         <option value="pro">Pro</option>
         <option value="premium">Premium</option>
@@ -34,13 +45,27 @@
     </div>
     <div class="form-group">
       <label>Текст сообщения (поддерживается HTML: &lt;b&gt;, &lt;i&gt;, &lt;a&gt;, &lt;code&gt; и т.д.)</label>
-      <textarea name="text" rows="8" placeholder="Введите текст рассылки...&#10;&#10;Поддерживается HTML-разметка Telegram:&#10;&lt;b&gt;жирный&lt;/b&gt;, &lt;i&gt;курсив&lt;/i&gt;, &lt;a href=&quot;...&quot;&gt;ссылка&lt;/a&gt;" required></textarea>
+      <textarea name="text" id="broadcastText" rows="8" placeholder="Введите текст рассылки...&#10;&#10;Поддерживается HTML-разметка Telegram:&#10;&lt;b&gt;жирный&lt;/b&gt;, &lt;i&gt;курсив&lt;/i&gt;, &lt;a href=&quot;...&quot;&gt;ссылка&lt;/a&gt;" required></textarea>
     </div>
     <button type="submit" class="btn btn-danger" onclick="return confirm('Вы уверены? Сообщение будет отправлено всем пользователям выбранного сегмента.')">
       📢 Отправить рассылку
     </button>
   </form>
 </div>
+
+<script>
+  const TEMPLATES = {
+    channel: {{ channel_reminder_text | tojson }},
+  };
+  function fillTemplate(key) {
+    const t = TEMPLATES[key];
+    if (!t) return;
+    const ta = document.getElementById('broadcastText');
+    ta.value = t;
+    ta.focus();
+    window.scrollTo({top: ta.offsetTop - 100, behavior: 'smooth'});
+  }
+</script>
 
 {% if history %}
 <div class="section-title">История рассылок</div>
