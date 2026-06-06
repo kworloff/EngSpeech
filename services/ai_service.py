@@ -843,7 +843,8 @@ Reply in Russian using this Telegram HTML format:
 (repeat for each word, max 5)
 
 Only if you have looked carefully and truly found zero English words anywhere in the image, reply:
-"😕 На изображении не найдено текста на английском языке.\"""
+"😕 На изображении не найдено текста на английском языке."
+"""
 
 
 async def analyze_image(image_base64: str, mime_type: str = "image/jpeg", level: str = "B1") -> tuple[str, list[dict]]:
