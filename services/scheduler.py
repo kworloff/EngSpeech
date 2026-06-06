@@ -7,6 +7,9 @@ from sqlalchemy import func, select
 
 from db.models import SubscriptionPlan, User, Word
 from db.session import async_session_maker
+from services.context_store import _r as _main_redis
+
+REVIEW_NOTIFY_KEY = "admin:review_notify_enabled"
 
 # Moscow = UTC+3
 _MSK_OFFSET = 3
@@ -245,3 +248,42 @@ async def checkin_reminder_loop(bot: Bot) -> None:
                 await asyncio.sleep(0.05)
         except Exception as e:
             logger.warning(f"checkin_reminder_loop error: {e}")
+
+
+# ── Weekly review reward reminder — Monday 12:00 MSK ─────────────────────────
+
+async def review_notify_loop(bot: Bot) -> None:
+    while True:
+        await _sleep_until(hour=12, weekday=0)  # Monday
+        try:
+            val = await _main_redis().get(REVIEW_NOTIFY_KEY)
+            if val == "0":
+                continue  # отключено в админ-панели
+
+            async with async_session_maker() as session:
+                users = (await session.execute(
+                    select(User.id, User.memory)
+                    .where(User.last_active.isnot(None))
+                )).all()
+
+            from services.context_store import _r as redis
+            r = redis()
+
+            for user_id, memory in users:
+                if not notify_enabled(memory):
+                    continue
+                # Не отправляем тем, кто получил награду в последние 7 дней
+                already = await r.exists(f"support:review_reward:{user_id}")
+                if already:
+                    continue
+                await _send_safe(
+                    bot, user_id,
+                    "⭐ <b>Оставь отзыв — получи +1 день Pro!</b>\n\n"
+                    "Твоё мнение очень важно для нас.\n\n"
+                    "Напиши в @EngSpeech_support_bot честный отзыв о боте "
+                    "и мы сразу добавим тебе <b>1 бесплатный день Pro</b>.\n\n"
+                    "<i>Не чаще одного раза в 7 дней.</i>",
+                )
+                await asyncio.sleep(0.05)
+        except Exception as e:
+            logger.warning(f"review_notify_loop error: {e}")

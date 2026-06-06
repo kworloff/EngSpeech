@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 
 from bot.middlewares.maintenance_middleware import MAINTENANCE_KEY, is_maintenance
 from services.context_store import _r
+from services.scheduler import REVIEW_NOTIFY_KEY
 
 from core.config import settings
 from bot.filters.admin import IsAdmin
@@ -51,7 +52,8 @@ class AdminStates(StatesGroup):
     gift_amount = State()
 
 
-def main_menu() -> InlineKeyboardMarkup:
+def main_menu(review_notify_on: bool = True) -> InlineKeyboardMarkup:
+    notify_label = "🔔 Уведомления об отзывах: ВКЛ" if review_notify_on else "🔕 Уведомления об отзывах: ВЫКЛ"
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📊 Статистика", callback_data="adm:stats", style="primary")],
         [InlineKeyboardButton(text="👤 Найти пользователя", callback_data="adm:find_user")],
@@ -61,6 +63,7 @@ def main_menu() -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="📢 Рассылка", callback_data="adm:broadcast")],
         [InlineKeyboardButton(text="💰 Баланс OpenRouter", callback_data="adm:billing")],
         [InlineKeyboardButton(text="🤖 Баланс OpenAI", callback_data="adm:billing_openai")],
+        [InlineKeyboardButton(text=notify_label, callback_data="adm:toggle_review_notify")],
     ])
 
 
@@ -85,9 +88,15 @@ def back_btn() -> InlineKeyboardMarkup:
     ])
 
 
+async def _review_notify_on() -> bool:
+    val = await _r().get(REVIEW_NOTIFY_KEY)
+    return val != "0"
+
+
 @router.message(Command("admin"))
 async def cmd_admin(message: Message) -> None:
-    await message.answer("🔧 <b>Админ-панель EngSpeech</b>", reply_markup=main_menu())
+    on = await _review_notify_on()
+    await message.answer("🔧 <b>Админ-панель EngSpeech</b>", reply_markup=main_menu(on))
 
 
 # ── Menu ──────────────────────────────────────────────────────────────────────
@@ -95,7 +104,25 @@ async def cmd_admin(message: Message) -> None:
 @router.callback_query(F.data == "adm:menu")
 async def back_to_menu(call: CallbackQuery, state: FSMContext) -> None:
     await state.clear()
-    await call.message.edit_text("🔧 <b>Админ-панель EngSpeech</b>", reply_markup=main_menu())
+    on = await _review_notify_on()
+    await call.message.edit_text("🔧 <b>Админ-панель EngSpeech</b>", reply_markup=main_menu(on))
+
+
+@router.callback_query(F.data == "adm:toggle_review_notify")
+async def toggle_review_notify(call: CallbackQuery) -> None:
+    await call.answer()
+    on = await _review_notify_on()
+    new_val = "0" if on else "1"
+    await _r().set(REVIEW_NOTIFY_KEY, new_val)
+    new_on = new_val == "1"
+    status = "включены ✅" if new_on else "отключены 🔕"
+    try:
+        await call.message.edit_text(
+            f"🔧 <b>Админ-панель EngSpeech</b>\n\n<i>Уведомления об отзывах {status}</i>",
+            reply_markup=main_menu(new_on),
+        )
+    except Exception:
+        pass
 
 
 # ── Stats ─────────────────────────────────────────────────────────────────────

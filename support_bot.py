@@ -1,14 +1,17 @@
 """
 Бот поддержки EngSpeech.
-- Пользователь выбирает категорию: техподдержка / сотрудничество / реклама.
+- Пользователь выбирает категорию: техподдержка / сотрудничество / реклама / отзыв.
 - Сообщение пересылается администратору с меткой категории.
 - Ответ администратора (reply на переадресованное сообщение) идёт обратно.
+- За отзыв — автоматически +1 день Pro (максимум раз в 7 дней).
 - Маппинг и состояния хранятся в Redis (не файл).
 """
 
 import asyncio
 import logging
 import os
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 
 import redis.asyncio as aioredis
 from aiogram import Bot, Dispatcher, F
@@ -23,11 +26,16 @@ from aiogram.types import (
 
 SUPPORT_BOT_TOKEN = os.getenv("SUPPORT_BOT_TOKEN", "")
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379")
+DATABASE_URL = os.getenv("DATABASE_URL", "")
 ADMIN_ID = 2004663709
 
+REVIEW_REWARD_DAYS = 1
+REVIEW_COOLDOWN_DAYS = 7
+
 # Redis TTLs
-STATE_TTL = 3600        # 1 час — состояние выбора категории
-MAPPING_TTL = 7 * 86400  # 7 дней — маппинг forwarded_msg_id → user_id
+STATE_TTL = 3600          # 1 час — состояние выбора категории
+MAPPING_TTL = 7 * 86400   # 7 дней — маппинг forwarded_msg_id → user_id
+REWARD_TTL = 7 * 86400    # 7 дней — кулдаун награды за отзыв
 
 dp = Dispatcher()
 _redis: aioredis.Redis | None = None
@@ -37,6 +45,58 @@ def _r() -> aioredis.Redis:
     return _redis
 
 
+# ── БД ────────────────────────────────────────────────────────────────────────
+
+_engine = None
+_AsyncSession = None
+
+
+def _get_db_session():
+    global _engine, _AsyncSession
+    if _engine is None and DATABASE_URL:
+        from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+        from sqlalchemy.orm import sessionmaker
+        _engine = create_async_engine(DATABASE_URL, pool_pre_ping=True)
+        _AsyncSession = sessionmaker(_engine, class_=AsyncSession, expire_on_commit=False)
+    return _AsyncSession
+
+
+async def _grant_review_reward(user_id: int) -> bool:
+    """Даёт +1 день Pro. Возвращает True если выдано."""
+    SessionLocal = _get_db_session()
+    if SessionLocal is None:
+        return False
+
+    from db.models import SubscriptionPlan, User
+
+    try:
+        async with SessionLocal() as session:
+            user = await session.get(User, user_id)
+            if user is None:
+                return False
+
+            now = datetime.now(timezone.utc)
+            current = user.subscription_until
+            if current and current.tzinfo is None:
+                current = current.replace(tzinfo=timezone.utc)
+
+            if user.subscription == SubscriptionPlan.FREE:
+                user.subscription = SubscriptionPlan.PRO
+                user.subscription_until = now + timedelta(days=REVIEW_REWARD_DAYS)
+            else:
+                base = max(current, now) if current else now
+                user.subscription_until = base + timedelta(days=REVIEW_REWARD_DAYS)
+                # Upgrade Basic → Pro
+                if user.subscription == SubscriptionPlan.BASIC:
+                    user.subscription = SubscriptionPlan.PRO
+
+            await session.commit()
+        return True
+    except Exception as e:
+        logging.error("Review reward DB error: %s", e)
+        return False
+
+
 # ── Клавиатуры ────────────────────────────────────────────────────────────────
 
 def _category_kb() -> InlineKeyboardMarkup:
@@ -44,6 +104,7 @@ def _category_kb() -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="🔧 Техническая поддержка", callback_data="cat:tech")],
         [InlineKeyboardButton(text="🤝 Сотрудничество", callback_data="cat:collab")],
         [InlineKeyboardButton(text="📢 Реклама", callback_data="cat:ads")],
+        [InlineKeyboardButton(text="⭐ Оставить отзыв", callback_data="cat:review")],
     ])
 
 
@@ -59,12 +120,19 @@ CATEGORIES = {
     "tech":   ("🔧", "Техническая поддержка"),
     "collab": ("🤝", "Сотрудничество"),
     "ads":    ("📢", "Реклама"),
+    "review": ("⭐", "Отзыв"),
 }
 
 CATEGORY_PROMPTS = {
     "tech":   "🔧 <b>Техническая поддержка</b>\n\nОпиши проблему — что происходит, в каком разделе, если есть скриншот — прикрепи.",
     "collab": "🤝 <b>Сотрудничество</b>\n\nРасскажи о предложении — мы внимательно читаем каждое.",
     "ads":    "📢 <b>Реклама</b>\n\nОпиши формат, аудиторию и бюджет — ответим в ближайшее время.",
+    "review": (
+        "⭐ <b>Оставить отзыв</b>\n\n"
+        "Напиши честный отзыв о боте — что нравится, что можно улучшить.\n\n"
+        "За отзыв ты получишь <b>+1 день Pro</b> 🎁\n"
+        "<i>(не чаще одного раза в 7 дней)</i>"
+    ),
 }
 
 
@@ -99,8 +167,10 @@ async def choose_category(call: CallbackQuery) -> None:
         return
 
     await _r().setex(f"support:state:{call.from_user.id}", STATE_TTL, cat)
+
+    prompt = CATEGORY_PROMPTS[cat]
     await call.message.edit_text(
-        CATEGORY_PROMPTS[cat] + "\n\n<i>Напиши своё сообщение ↓</i>",
+        prompt + "\n\n<i>Напиши своё сообщение ↓</i>",
         reply_markup=_back_kb(),
     )
 
@@ -176,11 +246,46 @@ async def user_message(message: Message, bot: Bot) -> None:
         await _r().setex(f"support:map:{sent.message_id}", MAPPING_TTL, str(user.id))
         await _r().delete(f"support:state:{user.id}")
 
-        await message.answer(
-            "✅ Сообщение получено! Ответим в ближайшее время.\n\n"
-            "Если нужно написать ещё — выбери тему:",
-            reply_markup=_category_kb(),
-        )
+        # Для отзывов — проверяем кулдаун и выдаём награду
+        if cat == "review":
+            reward_key = f"support:review_reward:{user.id}"
+            already_rewarded = await _r().exists(reward_key)
+
+            if already_rewarded:
+                ttl = await _r().ttl(reward_key)
+                days_left = max(1, ttl // 86400)
+                await message.answer(
+                    "✅ <b>Отзыв получен, спасибо!</b>\n\n"
+                    f"<i>Награда за отзыв уже была получена. "
+                    f"Следующая доступна через {days_left} дн.</i>\n\n"
+                    "Если нужно написать ещё — выбери тему:",
+                    reply_markup=_category_kb(),
+                )
+            else:
+                granted = await _grant_review_reward(user.id)
+                if granted:
+                    await _r().setex(reward_key, REWARD_TTL, "1")
+                    await message.answer(
+                        "✅ <b>Отзыв получен, спасибо!</b>\n\n"
+                        "🎁 Тебе начислен <b>+1 день Pro</b> в знак благодарности.\n"
+                        "Открой @EngSpeechBot и наслаждайся безлимитом!\n\n"
+                        "Если нужно написать ещё — выбери тему:",
+                        reply_markup=_category_kb(),
+                    )
+                else:
+                    await message.answer(
+                        "✅ <b>Отзыв получен, спасибо!</b>\n\n"
+                        "<i>Не удалось начислить бонус автоматически — "
+                        "наша команда сделает это вручную.</i>\n\n"
+                        "Если нужно написать ещё — выбери тему:",
+                        reply_markup=_category_kb(),
+                    )
+        else:
+            await message.answer(
+                "✅ Сообщение получено! Ответим в ближайшее время.\n\n"
+                "Если нужно написать ещё — выбери тему:",
+                reply_markup=_category_kb(),
+            )
     except Exception as e:
         logging.error("Failed to forward message: %s", e)
         await message.answer("⚠️ Не удалось отправить сообщение. Попробуй позже.")
@@ -197,6 +302,8 @@ async def main() -> None:
         await dp.start_polling(bot)
     finally:
         await _redis.aclose()
+        if _engine:
+            await _engine.dispose()
 
 
 if __name__ == "__main__":

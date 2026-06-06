@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.models import User
+from db.models import SubscriptionPlan, User
 
 
 async def get_or_create_user(session: AsyncSession, telegram_id: int, username: str | None, first_name: str) -> User:
@@ -21,6 +21,15 @@ async def get_or_create_user(session: AsyncSession, telegram_id: int, username: 
 
 async def reset_daily_limits_if_needed(session: AsyncSession, user: User) -> None:
     now = datetime.now(timezone.utc)
+
+    # Auto-downgrade expired subscriptions (only when subscription_until was explicitly set)
+    if user.subscription != SubscriptionPlan.FREE and user.subscription_until is not None:
+        until = user.subscription_until
+        if until.tzinfo is None:
+            until = until.replace(tzinfo=timezone.utc)
+        if until < now:
+            user.subscription = SubscriptionPlan.FREE
+
     reset_date = user.limits_reset_at.date() if user.limits_reset_at.tzinfo else user.limits_reset_at.replace(tzinfo=timezone.utc).date()
 
     if now.date() > reset_date:
