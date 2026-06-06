@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Отчёты — EngSpeech CRM{% endblock %}
+{% block page_title %}Отчёты{% endblock %}
+
+{% block content %}
+
+<div style="max-width: 720px;">
+
+  <p class="text-muted" style="margin-bottom: 28px; font-size: 13px;">
+    CSV-файлы открываются в Excel / Google Sheets. Кодировка UTF-8 с BOM — кириллица отображается корректно.
+  </p>
+
+  <!-- Users -->
+  <div class="card" style="margin-bottom: 16px;">
+    <div style="display:flex; align-items:flex-start; justify-content:space-between; gap: 20px;">
+      <div>
+        <div style="font-size:15px; font-weight:600; margin-bottom:6px;">👤 Пользователи</div>
+        <div class="text-muted" style="font-size:13px; line-height:1.6;">
+          Все пользователи с полными данными: ID, уровень, тариф, XP, стрик,
+          токены, кол-во сообщений, реферер, дата регистрации, последняя активность.
+        </div>
+      </div>
+      <a href="/crm/reports/users.csv" class="btn btn-primary" style="white-space:nowrap; flex-shrink:0;">
+        ↓ Скачать CSV
+      </a>
+    </div>
+  </div>
+
+  <!-- Revenue -->
+  <div class="card" style="margin-bottom: 16px;">
+    <div style="display:flex; align-items:flex-start; justify-content:space-between; gap: 20px;">
+      <div>
+        <div style="font-size:15px; font-weight:600; margin-bottom:6px;">💰 Платежи</div>
+        <div class="text-muted" style="font-size:13px; line-height:1.6;">
+          Все транзакции: дата, пользователь, метод оплаты (Stars / Crypto / СБП),
+          тариф или пакет токенов, сумма и валюта.
+        </div>
+      </div>
+      <a href="/crm/reports/revenue.csv" class="btn btn-primary" style="white-space:nowrap; flex-shrink:0;">
+        ↓ Скачать CSV
+      </a>
+    </div>
+  </div>
+
+  <!-- Cohorts -->
+  <div class="card" style="margin-bottom: 16px;">
+    <div style="display:flex; align-items:flex-start; justify-content:space-between; gap: 20px;">
+      <div>
+        <div style="font-size:15px; font-weight:600; margin-bottom:6px;">📈 Когортный анализ</div>
+        <div class="text-muted" style="font-size:13px; line-height:1.6;">
+          Недельные когорты за последние 12 недель: кол-во зарегистрированных,
+          удержание на 7-й и 30-й день (D7 / D30), доля вовлечённых (10+ сообщений).
+          Ключевой показатель — насколько продукт «липкий».
+        </div>
+      </div>
+      <a href="/crm/reports/cohorts.csv" class="btn btn-primary" style="white-space:nowrap; flex-shrink:0;">
+        ↓ Скачать CSV
+      </a>
+    </div>
+  </div>
+
+  <!-- Churn -->
+  <div class="card" style="margin-bottom: 16px;">
+    <div style="display:flex; align-items:flex-start; justify-content:space-between; gap: 20px;">
+      <div>
+        <div style="font-size:15px; font-weight:600; margin-bottom:6px;">📉 Отток (Churn)</div>
+        <div class="text-muted" style="font-size:13px; line-height:1.6;">
+          Пользователи которые платили, но подписка истекла и они не продлили.
+          Содержит: кол-во платежей, суммарно потрачено ₽, дата оттока, дней прошло,
+          активность — помогает выявить паттерны отказа и настроить реактивацию.
+        </div>
+      </div>
+      <a href="/crm/reports/churn.csv" class="btn btn-primary" style="white-space:nowrap; flex-shrink:0;">
+        ↓ Скачать CSV
+      </a>
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}
