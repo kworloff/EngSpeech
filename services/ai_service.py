@@ -1121,6 +1121,30 @@ Keep it honest, specific, and motivating. No generic filler."""
 
 # ── Duel ──────────────────────────────────────────────────────────────────────
 
+FORWARD_ANALYSIS_PROMPT = """You are an English tutor helping a Russian-speaking student at CEFR level {level} understand an English message they forwarded to you.
+
+Analyse the text below. Return ONLY valid JSON, exactly this shape:
+{{
+  "translation": "natural Russian translation of the whole text",
+  "context": "1 short Russian sentence — what kind of message this is (новость / пост / сообщение в чате / etc.)",
+  "idioms": [
+    {{"phrase": "exact English phrase", "meaning": "Russian explanation", "literal": "literal word-by-word translation"}}
+  ],
+  "key_words": [
+    {{"word": "english word (lowercase, base form)", "translation": "Russian", "transcription": "/IPA/", "example": "short English sentence using the word"}}
+  ]
+}}
+
+Rules:
+- "translation": natural, not word-for-word. Convey the meaning idiomatically.
+- "idioms": ONLY idioms, fixed phrases, phrasal verbs, slang or non-obvious collocations. Skip if there are none (return []). Max 4.
+- "key_words": 4–6 most useful words for level {level}. Skip beginner words like "the", "is". Prefer ones that are new at this level.
+- "transcription" must use IPA in slashes. If not sure, use a reasonable approximation.
+- DO NOT include markdown. NO comments. JUST the JSON object.
+
+The message to analyse:"""
+
+
 DUEL_PROMPT = """Generate 5 quick-fire English quiz questions for a 1v1 duel between two Russian-speaking learners at CEFR level {level}.
 
 Mix the types in this exact order:
@@ -1187,3 +1211,28 @@ async def generate_duel_questions(level: str) -> list[dict]:
             "hint": str(q.get("hint", "")).strip(),
         })
     return valid
+
+
+# ── Forward analysis (Translate-Reply) ────────────────────────────────────────
+
+async def analyze_forward(text: str, level: str) -> dict:
+    raw = await _post_completion(
+        messages=[
+            {"role": "system", "content": FORWARD_ANALYSIS_PROMPT.format(level=level)},
+            {"role": "user", "content": text},
+        ],
+        model=settings.OPENROUTER_MODEL_PRO,
+        timeout=40,
+    )
+    raw = raw.strip()
+    if raw.startswith("```"):
+        raw = raw.split("```")[1]
+        if raw.startswith("json"):
+            raw = raw[4:]
+    data = json.loads(raw)
+    return {
+        "translation": str(data.get("translation", "")).strip(),
+        "context":     str(data.get("context", "")).strip(),
+        "idioms":      list(data.get("idioms") or [])[:4],
+        "key_words":   list(data.get("key_words") or [])[:6],
+    }
