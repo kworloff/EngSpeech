@@ -120,13 +120,12 @@ def _tools_menu_kb() -> InlineKeyboardMarkup:
 
 def _word_buttons_kb(vocab: list[dict], saved: set[int] | None = None) -> InlineKeyboardMarkup:
     saved = saved or set()
-    rows = []
+    buttons = []
     for i, w in enumerate(vocab):
-        if i in saved:
-            text = f"✅ {w['word']}"
-        else:
-            text = f"➕ {w['word']} — {w['translation']}"
-        rows.append([InlineKeyboardButton(text=text, callback_data=f"tools:image:word:{i}")])
+        text = f"✅ {w['word']}" if i in saved else f"＋ {w['word']}"
+        buttons.append(InlineKeyboardButton(text=text, callback_data=f"tools:image:word:{i}"))
+    # 3 per row
+    rows = [buttons[i:i+3] for i in range(0, len(buttons), 3)]
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
