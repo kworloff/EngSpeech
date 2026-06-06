@@ -856,18 +856,23 @@ async def analyze_image(image_base64: str, mime_type: str = "image/jpeg", level:
                 headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
                 json={
                     "model": settings.OPENROUTER_MODEL_VISION,
+                    "max_tokens": 2000,
                     "messages": [
                         {"role": "system", "content": system},
                         {"role": "user", "content": [
                             {"type": "text", "text": f"User level: {level}. Analyze this image."},
-                            {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{image_base64}"}},
+                            {"type": "image_url", "image_url": {
+                                "url": f"data:{mime_type};base64,{image_base64}",
+                                "detail": "high",
+                            }},
                         ]},
                     ],
                 },
-                timeout=45,
+                timeout=60,
             )
             response.raise_for_status()
-        text = _fix_formatting(response.json()["choices"][0]["message"]["content"])
+            data = response.json()
+        text = _fix_formatting(data["choices"][0]["message"]["content"])
 
         # Извлекаем слова из секции "Полезные слова" для сохранения в словарь
         vocab: list[dict] = []
