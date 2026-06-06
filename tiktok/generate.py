@@ -37,14 +37,21 @@ FONT_PATH = "/Library/Fonts/HelveticaNeue.ttc"
 
 # ── Palette (Telegram dark) ────────────────────────────────────────────────────
 
-BG          = (14, 22, 33)
-HEADER_BG   = (23, 33, 43)
-USER_BUBBLE = (30, 107, 189)
-BOT_BUBBLE  = (30, 39, 50)
-TEXT_WHITE  = (255, 255, 255)
-TEXT_MUTED  = (150, 168, 180)
-ACCENT      = (106, 194, 105)
-BRAND       = (41, 182, 246)
+BG          = (23, 33, 43)      # #17212B  Telegram dark bg
+HEADER_BG   = (23, 33, 43)      # same
+INPUT_BG    = (14, 22, 33)      # #0E1621  input field
+USER_BUBBLE = (43, 82, 120)     # #2B5278  outgoing message
+BOT_BUBBLE  = (24, 37, 51)      # #182533  incoming message
+TEXT_WHITE  = (245, 245, 245)   # #F5F5F5
+TEXT_MUTED  = (109, 132, 150)   # #6D8496
+SEPARATOR   = (30, 46, 62)      # divider lines
+BRAND       = (82, 136, 193)    # #5288C1  Telegram blue
+CHECKMARK   = (124, 179, 234)   # read receipt color
+
+STATUS_H = 56     # status bar height
+NAV_H    = 114    # navigation bar height
+TOP_H    = STATUS_H + NAV_H   # 170
+FOOTER_H = 118    # input bar height
 
 W, H = 1080, 1920
 
@@ -206,83 +213,181 @@ def _wrap_text(text: str, font: ImageFont.FreeTypeFont, max_w: int) -> list[str]
     return lines
 
 
+def _draw_check(draw: ImageDraw.ImageDraw, x: int, y: int, color, w: int = 3) -> None:
+    """Draw a single check mark (✓) with tip at (x, y)."""
+    draw.line([(x - 10, y - 5), (x - 4, y + 2), (x + 8, y - 10)], fill=color, width=w)
+
+
+def _draw_double_check(draw: ImageDraw.ImageDraw, rx: int, y: int, color) -> None:
+    """Draw ✓✓ read receipt, right-aligned at rx."""
+    _draw_check(draw, rx - 2,  y, color)
+    _draw_check(draw, rx - 14, y, color)
+
+
+def _draw_signal(draw: ImageDraw.ImageDraw, x: int, cy: int) -> None:
+    for i, h in enumerate([10, 16, 22]):
+        bx = x + i * 14
+        draw.rectangle([bx, cy - h // 2, bx + 9, cy + h // 2], fill=TEXT_WHITE)
+
+
+def _draw_battery(draw: ImageDraw.ImageDraw, x: int, cy: int) -> None:
+    draw.rounded_rectangle([x, cy - 11, x + 44, cy + 11], radius=3, outline=TEXT_WHITE, width=2)
+    draw.rectangle([x + 44, cy - 5, x + 48, cy + 5], fill=TEXT_WHITE)
+    draw.rectangle([x + 3, cy - 8, x + 30, cy + 8], fill=TEXT_WHITE)
+
+
+def _draw_back_arrow(draw: ImageDraw.ImageDraw, x: int, cy: int) -> None:
+    s = 22
+    pts = [(x + s, cy - s), (x, cy), (x + s, cy + s)]
+    draw.line([pts[0], pts[1]], fill=BRAND, width=5)
+    draw.line([pts[1], pts[2]], fill=BRAND, width=5)
+
+
 def render_frame(messages: list[tuple[str, str, bool]], progress: float) -> np.ndarray:
     img  = Image.new("RGB", (W, H), BG)
     draw = ImageDraw.Draw(img)
 
-    f_small  = _font(28)
-    f_body   = _font(34)
-    f_header = _font(40, bold=True)
-    f_time   = _font(26)
-    f_brand  = _font(32)
-    f_sub    = _font(26)
+    # ── Status bar ─────────────────────────────────────────────────────────────
+    SCY = STATUS_H // 2  # center y of status bar
+    draw.text((W // 2, SCY), "14:14", font=_font(30, bold=True), fill=TEXT_WHITE, anchor="mm")
+    _draw_signal(draw, W - 170, SCY)
+    _draw_battery(draw, W - 106, SCY)
 
-    # ── Header ──
-    draw.rectangle([0, 0, W, 130], fill=HEADER_BG)
-    draw.ellipse([24, 24, 106, 106], fill=BRAND)
-    draw.text((65, 65), "E", font=_font(44, bold=True), fill=TEXT_WHITE, anchor="mm")
-    draw.text((130, 35), "EngSpeech Bot", font=f_header, fill=TEXT_WHITE)
-    draw.text((130, 88), "онлайн", font=f_small, fill=ACCENT)
-    draw.line([0, 130, W, 130], fill=(40, 55, 70), width=1)
+    # ── Navigation header ──────────────────────────────────────────────────────
+    NAV_Y = STATUS_H
+    NAV_CY = NAV_Y + NAV_H // 2
+    draw.line([0, NAV_Y + NAV_H, W, NAV_Y + NAV_H], fill=SEPARATOR, width=1)
 
-    # ── Messages ──
-    pad_x      = 20
-    bubble_max = int(W * 0.75)
-    bpad_x, bpad_y = 22, 14
-    y = 158
+    # Back arrow
+    _draw_back_arrow(draw, 28, NAV_CY)
+
+    # Avatar circle
+    AV_R  = 48
+    AV_CX = 120
+    draw.ellipse([AV_CX - AV_R, NAV_CY - AV_R, AV_CX + AV_R, NAV_CY + AV_R], fill=BRAND)
+    draw.text((AV_CX, NAV_CY), "E", font=_font(44, bold=True), fill=TEXT_WHITE, anchor="mm")
+
+    # Name + bot label
+    NX = AV_CX + AV_R + 20
+    draw.text((NX, NAV_Y + 26), "EngSpeech", font=_font(40, bold=True), fill=TEXT_WHITE)
+    draw.text((NX, NAV_Y + 74), "бот", font=_font(30), fill=TEXT_MUTED)
+
+    # Right side: three dots menu (drawn as 3 circles)
+    for i in range(3):
+        dy = NAV_CY - 18 + i * 18
+        draw.ellipse([W - 50, dy - 5, W - 40, dy + 5], fill=TEXT_MUTED)
+
+    # ── Messages ───────────────────────────────────────────────────────────────
+    CHAT_START = TOP_H + 24
+    CHAT_END   = H - FOOTER_H
+
+    pad_x      = 24
+    bubble_max = int(W * 0.76)
+    bpad_x, bpad_y = 24, 16
+    y = CHAT_START
 
     for sender, text, typing in messages:
         is_user = sender == "user"
+        fill    = USER_BUBBLE if is_user else BOT_BUBBLE
+        font    = _font(34)
 
         if typing:
-            cx = pad_x + 20
+            bub_w, bub_h = 126, 62
+            bx1 = pad_x
+            _rounded_rect(draw, [bx1, y, bx1 + bub_w, y + bub_h], r=20, fill=fill)
+            # tail
+            draw.polygon([(bx1 + 2, y + bub_h - 4), (bx1 - 14, y + bub_h + 8),
+                          (bx1 + 20, y + bub_h)], fill=fill)
             for i in range(3):
-                alpha = abs(math.sin((progress * 3 + i) * math.pi))
-                c = int(80 + 120 * alpha)
-                draw.ellipse([cx, y + 14, cx + 16, y + 30], fill=(c, c, c))
-                cx += 28
-            y += 58
+                alpha = abs(math.sin((progress * 3 + i * 0.7) * math.pi))
+                c = int(90 + 140 * alpha)
+                dx = bx1 + 22 + i * 34
+                dy_c = y + bub_h // 2
+                draw.ellipse([dx - 8, dy_c - 8, dx + 8, dy_c + 8], fill=(c, c, c))
+            y += bub_h + 20
             continue
 
-        font = f_body
         max_tw = bubble_max - bpad_x * 2
         all_lines: list[str] = []
         for para in text.split("\n"):
             wrapped = _wrap_text(para, font, max_tw)
             all_lines.extend(wrapped or [""])
 
-        lh = font.getbbox("Ag")[3] - font.getbbox("Ag")[1] + 6
+        lh      = font.getbbox("Ag")[3] - font.getbbox("Ag")[1] + 8
         text_h  = max(1, len(all_lines)) * lh
-        bub_h   = text_h + bpad_y * 2 + 28
-        text_ws = [font.getbbox(l)[2] for l in all_lines if l]
-        bub_w   = min(bubble_max, max(220, (max(text_ws) if text_ws else 200) + bpad_x * 2))
+        time_h  = 32
+        bub_h   = text_h + bpad_y * 2 + time_h
+        text_ws = [font.getbbox(ln)[2] for ln in all_lines if ln]
+        bub_w   = min(bubble_max, max(200, (max(text_ws) if text_ws else 180) + bpad_x * 2))
 
         if is_user:
-            bx1, bx2 = W - pad_x - bub_w, W - pad_x
+            bx1 = W - pad_x - bub_w
+            bx2 = W - pad_x
         else:
-            bx1, bx2 = pad_x, pad_x + bub_w
+            bx1 = pad_x
+            bx2 = pad_x + bub_w
 
         by1, by2 = y, y + bub_h
-        _rounded_rect(draw, [bx1, by1, bx2, by2], r=18,
-                      fill=USER_BUBBLE if is_user else BOT_BUBBLE)
+        _rounded_rect(draw, [bx1, by1, bx2, by2], r=20, fill=fill)
 
+        # Bubble tail
+        if is_user:
+            draw.polygon([(bx2 - 2, by2 - 6), (bx2 + 14, by2 + 8), (bx2 - 18, by2)],
+                         fill=fill)
+        else:
+            draw.polygon([(bx1 + 2, by2 - 6), (bx1 - 14, by2 + 8), (bx1 + 18, by2)],
+                         fill=fill)
+
+        # Text lines
         ty = by1 + bpad_y
         for line in all_lines:
             if line:
                 draw.text((bx1 + bpad_x, ty), line, font=font, fill=TEXT_WHITE)
             ty += lh
 
-        draw.text((bx2 - bpad_x, by2 - 24), "14:14", font=f_time,
-                  fill=TEXT_MUTED, anchor="rs")
+        # Timestamp (+ read checkmarks for user)
+        time_label = "14:14"
+        draw.text((bx2 - bpad_x - (40 if is_user else 0), by2 - 24),
+                  time_label, font=_font(24), fill=TEXT_MUTED, anchor="ls")
+        if is_user:
+            _draw_double_check(draw, bx2 - bpad_x - 2, by2 - 18, CHECKMARK)
 
-        y = by2 + 14
-        if y > H - 180:
+        y = by2 + 20
+        if y > CHAT_END - 60:
             break
 
-    # ── Bottom branding ──
-    draw.rectangle([0, H - 110, W, H], fill=HEADER_BG)
-    draw.text((W // 2, H - 68), "@EngSpeechBot", font=f_brand, fill=BRAND, anchor="mm")
-    draw.text((W // 2, H - 30), "AI-репетитор английского", font=f_sub, fill=TEXT_MUTED, anchor="mm")
+    # ── Input bar ──────────────────────────────────────────────────────────────
+    draw.rectangle([0, CHAT_END, W, H], fill=HEADER_BG)
+    draw.line([0, CHAT_END, W, CHAT_END], fill=SEPARATOR, width=1)
+
+    IF_PAD = 16
+    IF_Y1  = CHAT_END + IF_PAD
+    IF_Y2  = H - IF_PAD
+    IF_R   = (IF_Y2 - IF_Y1) // 2
+
+    # Attach (+) button
+    ATT_CX = 50
+    ATT_CY = (IF_Y1 + IF_Y2) // 2
+    draw.line([ATT_CX - 18, ATT_CY, ATT_CX + 18, ATT_CY], fill=TEXT_MUTED, width=4)
+    draw.line([ATT_CX, ATT_CY - 18, ATT_CX, ATT_CY + 18], fill=TEXT_MUTED, width=4)
+
+    # Input field
+    IF_X1, IF_X2 = 90, W - 90
+    draw.rounded_rectangle([IF_X1, IF_Y1, IF_X2, IF_Y2], radius=IF_R, fill=INPUT_BG)
+    draw.text((IF_X1 + 28, ATT_CY), "Написать...", font=_font(32),
+              fill=TEXT_MUTED, anchor="lm")
+
+    # Mic button (circle)
+    MIC_CX = W - 50
+    draw.ellipse([MIC_CX - 28, ATT_CY - 28, MIC_CX + 28, ATT_CY + 28], fill=BRAND)
+    draw.rectangle([MIC_CX - 7, ATT_CY - 14, MIC_CX + 7, ATT_CY + 6], fill=TEXT_WHITE,
+                   )
+    draw.ellipse([MIC_CX - 12, ATT_CY + 2, MIC_CX + 12, ATT_CY + 18], outline=TEXT_WHITE, width=3)
+    draw.line([MIC_CX, ATT_CY + 18, MIC_CX, ATT_CY + 26], fill=TEXT_WHITE, width=3)
+
+    # Watermark — subtle above input
+    draw.text((W // 2, CHAT_END - 22), "@EngSpeechBot", font=_font(28, bold=True),
+              fill=(55, 75, 95), anchor="mm")
 
     return np.array(img)
 
