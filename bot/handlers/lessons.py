@@ -165,6 +165,7 @@ async def _start_lesson(target, user: User, session: AsyncSession, state: FSMCon
         return
 
     await log_event(session, user.id, "first_lesson")
+    await session.commit()
     await state.set_state(Lesson.in_progress)
     await state.update_data(
         topic=topic,

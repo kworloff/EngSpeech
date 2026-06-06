@@ -170,7 +170,9 @@ async def menu_info(message: Message) -> None:
 
 
 @router.message(F.text == "💎 Тарифы")
-async def menu_premium(message: Message, user: User) -> None:
+async def menu_premium(message: Message, user: User, session: AsyncSession) -> None:
+    await log_event(session, user.id, "paywall_seen")
+    await session.commit()
     plan_labels = {
         "free": "🆓 Бесплатный",
         "basic": "⭐ Basic",
@@ -194,12 +196,14 @@ async def menu_premium(message: Message, user: User) -> None:
 
 
 @router.callback_query(F.data == "upsell:plans")
-async def cb_upsell_plans(call: CallbackQuery) -> None:
+async def cb_upsell_plans(call: CallbackQuery, user: User, session: AsyncSession) -> None:
     try:
         await call.answer()
         await call.message.edit_reply_markup(reply_markup=None)
     except Exception:
         pass
+    await log_event(session, user.id, "paywall_seen")
+    await session.commit()
     plan_labels = {
         "free": "🆓 Бесплатный",
         "basic": "⭐ Basic",

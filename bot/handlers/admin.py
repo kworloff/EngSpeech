@@ -689,12 +689,20 @@ async def cmd_funnel(message: Message, session: AsyncSession) -> None:
 
     lines = [f"📊 <b>Воронка конверсии</b>  ·  👥 <b>{total_users}</b> польз.\n"]
 
+    # For "second_chat" use total_messages >= 2 (events may be missing for historical users)
+    returned_cnt = (await session.execute(
+        select(func.count(User.id)).where(User.total_messages >= 2)
+    )).scalar_one()
+
     prev = total_users or 1
     for event, num, label in FUNNEL_STEPS:
-        cnt = (await session.execute(
-            select(func.count(FunnelEvent.user_id.distinct()))
-            .where(FunnelEvent.event == event)
-        )).scalar_one()
+        if event == "second_chat":
+            cnt = returned_cnt
+        else:
+            cnt = (await session.execute(
+                select(func.count(FunnelEvent.user_id.distinct()))
+                .where(FunnelEvent.event == event)
+            )).scalar_one()
 
         pct_total = cnt / total_users * 100 if total_users else 0
         drop = 100 - (cnt / prev * 100) if prev else 0
