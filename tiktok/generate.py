@@ -18,9 +18,7 @@ import asyncio
 import math
 import os
 import re
-import struct
 import tempfile
-import wave
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -289,55 +287,13 @@ def render_frame(messages: list[tuple[str, str, bool]], progress: float) -> np.n
     return np.array(img)
 
 
-# ── Ambient music generator ────────────────────────────────────────────────────
-
-def _generate_ambient_wav(duration_sec: float, path: str, sample_rate: int = 44100) -> None:
-    """Generate a soft lo-fi ambient loop using layered sine waves."""
-    n = int(sample_rate * duration_sec)
-    t = np.linspace(0, duration_sec, n, endpoint=False)
-
-    # Chord: Am — A3, C4, E4, G4 (relaxed, lo-fi feel)
-    freqs = [220.0, 261.63, 329.63, 392.0]
-    sig = sum(0.08 * np.sin(2 * np.pi * f * t) for f in freqs)
-
-    # Sub bass — A2
-    sig += 0.06 * np.sin(2 * np.pi * 110.0 * t)
-
-    # Slight harmonic shimmer
-    sig += 0.03 * np.sin(2 * np.pi * 659.25 * t)
-
-    # Slow LFO tremolo (~0.5 Hz)
-    lfo = 0.85 + 0.15 * np.sin(2 * np.pi * 0.5 * t)
-    sig *= lfo
-
-    # Fade in / out (2 sec each)
-    fade = int(sample_rate * 2)
-    sig[:fade] *= np.linspace(0, 1, fade)
-    sig[-fade:] *= np.linspace(1, 0, fade)
-
-    # Normalize & convert to int16
-    sig = np.clip(sig / np.max(np.abs(sig)) * 0.7, -1, 1)
-    pcm = (sig * 32767).astype(np.int16)
-
-    with wave.open(path, "w") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(sample_rate)
-        wf.writeframes(pcm.tobytes())
-
-
-def _get_music_path(duration_sec: float) -> str | None:
-    """Returns path to a music file (existing or generated ambient)."""
+def _get_music_path() -> str | None:
+    """Returns a random track from tiktok/music/, or None if folder is empty."""
     music_files = list(MUSIC_DIR.glob("*.mp3")) + list(MUSIC_DIR.glob("*.wav"))
-    if music_files:
-        import random
-        return str(random.choice(music_files))
-
-    # Generate ambient track
-    tmp = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
-    tmp.close()
-    _generate_ambient_wav(duration_sec, tmp.name)
-    return tmp.name
+    if not music_files:
+        return None
+    import random
+    return str(random.choice(music_files))
 
 
 # ── TTS ────────────────────────────────────────────────────────────────────────
@@ -395,8 +351,8 @@ async def generate_video(post: Post, out_path: Path) -> None:
     has_tts = await _tts(post.tts_script[:600], tts_tmp.name)
 
     # Music
-    music_path = _get_music_path(total_duration)
-    music_is_tmp = music_path and music_path.startswith(tempfile.gettempdir())
+    music_path = _get_music_path()
+    music_is_tmp = False
 
     audio_clips = []
 
@@ -439,11 +395,8 @@ async def generate_video(post: Post, out_path: Path) -> None:
         ffmpeg_params=["-crf", "23", "-preset", "fast"],
     )
 
-    for tmp in [tts_tmp.name]:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-    if music_is_tmp and music_path and os.path.exists(music_path):
-        os.unlink(music_path)
+    if os.path.exists(tts_tmp.name):
+        os.unlink(tts_tmp.name)
 
     print(f"  Saved: {out_path.name}  ({total_duration:.1f}s)")
 
