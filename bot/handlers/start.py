@@ -176,7 +176,7 @@ async def menu_chat(message: Message, user: User) -> None:
 async def menu_info(message: Message) -> None:
     await message.answer(
         "ℹ️ <b>Информация</b>\n\n"
-        "Здесь вы найдёте документы и поддержку.",
+        "Документы, поддержка и гайд по боту.",
         reply_markup=info_kb(),
     )
 

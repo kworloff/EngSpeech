@@ -20,9 +20,31 @@ def main_menu() -> ReplyKeyboardMarkup:
 
 def info_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📖 О боте — что я умею", callback_data="about:main")],
+        [InlineKeyboardButton(text="📢 Наш канал", url="https://t.me/engspeechtg")],
+        [InlineKeyboardButton(text="🆘 Написать в поддержку", url="https://t.me/EngSpeech_support_bot")],
         [InlineKeyboardButton(text="📄 Политика конфиденциальности", url="https://telegra.ph/Politika-konfidencialnosti-04-01-26")],
         [InlineKeyboardButton(text="📋 Пользовательское соглашение", url="https://telegra.ph/Polzovatelskoe-soglashenie-04-01-19")],
-        [InlineKeyboardButton(text="🆘 Написать в поддержку", url="https://t.me/EngSpeech_support_bot")],
+    ])
+
+
+def about_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="🚀 Быстрый старт", callback_data="about:quickstart"),
+            InlineKeyboardButton(text="🪙 Токены и тарифы", callback_data="about:tokens"),
+        ],
+        [
+            InlineKeyboardButton(text="🛠 Инструменты", callback_data="about:tools"),
+            InlineKeyboardButton(text="💡 Лайфхаки", callback_data="about:tips"),
+        ],
+        [InlineKeyboardButton(text="◀️ Назад", callback_data="about:back")],
+    ])
+
+
+def about_back_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="◀️ К разделам", callback_data="about:main")],
     ])
 
 
