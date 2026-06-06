@@ -249,6 +249,26 @@ new Chart(document.getElementById('plansChart'), {
   </div>
 </div>
 
+<!-- Retention -->
+<div class="section-title" style="margin-top:28px;">🔄 Удержание (Retention)</div>
+<div class="stats-grid-3" style="margin-bottom:16px;">
+  <div class="card">
+    <div class="card-title">Вернулись (2+ сообщ.)</div>
+    <div class="card-value text-accent">{{ returned_users }}</div>
+    <div class="card-sub">из {{ funnel.get('first_chat', 0) }} чатящихся</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Retention rate</div>
+    <div class="card-value">{{ retention_rate }}%</div>
+    <div class="card-sub">вернулись после 1-го чата</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Вовлечённые (10+ сообщ.)</div>
+    <div class="card-value">{{ engaged_users }}</div>
+    <div class="card-sub">активных пользователей</div>
+  </div>
+</div>
+
 <!-- Funnel events -->
 {% if funnel %}
 <div class="section-title" style="margin-top:28px;">📈 Воронка событий</div>

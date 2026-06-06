@@ -192,6 +192,8 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
         user.total_messages += 1
         _log_today_activity(user)
         level_up = await award_xp(session, user, "topic_start")
+        if user.total_messages == 2:
+            await log_event(session, user.id, "second_chat")
         await session.commit()
         try:
             sent = await message.answer(reply, reply_markup=chat_actions())
@@ -240,6 +242,8 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
     user.total_messages += 1
     _log_today_activity(user)
     level_up, was_farm, xp_earned = await award_chat_xp_scored(session, user, message.text, metrics)
+    if user.total_messages == 2:
+        await log_event(session, user.id, "second_chat")
     await session.commit()
 
     user_msg_count = len([m for m in context if m["role"] == "user"])

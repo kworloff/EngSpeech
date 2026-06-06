@@ -643,10 +643,11 @@ FUNNEL_STEPS = [
     ("start",               "1️⃣", "Запустили бота"),
     ("onboarding_complete", "2️⃣", "Прошли онбординг"),
     ("first_chat",          "3️⃣", "Первый чат"),
-    ("first_lesson",        "4️⃣", "Первый урок"),
-    ("paywall_seen",        "5️⃣", "Увидели пейволл"),
-    ("subscription_bought", "6️⃣", "Купили подписку 💳"),
-    ("tokens_bought",       "7️⃣", "Купили токены 🪙"),
+    ("second_chat",         "4️⃣", "Вернулись (2+ чат) 🔄"),
+    ("first_lesson",        "5️⃣", "Первый урок"),
+    ("paywall_seen",        "6️⃣", "Увидели пейволл"),
+    ("subscription_bought", "7️⃣", "Купили подписку 💳"),
+    ("tokens_bought",       "8️⃣", "Купили токены 🪙"),
 ]
 
 
@@ -679,6 +680,27 @@ async def cmd_funnel(message: Message, session: AsyncSession) -> None:
         )
         prev = cnt or 1
 
+    # Retention stats from total_messages (covers all historical users)
+    first_chat_cnt = (await session.execute(
+        select(func.count(FunnelEvent.user_id.distinct()))
+        .where(FunnelEvent.event == "first_chat")
+    )).scalar_one() or 1
+
+    returned = (await session.execute(
+        select(func.count(User.id)).where(User.total_messages >= 2)
+    )).scalar_one()
+
+    engaged = (await session.execute(
+        select(func.count(User.id)).where(User.total_messages >= 10)
+    )).scalar_one()
+
+    retention_pct = round(returned / first_chat_cnt * 100)
+    retention_block = (
+        "🔄 <b>Retention</b>\n"
+        f"   2+ сообщ: <b>{returned}</b>  ({retention_pct}% от чатящихся)\n"
+        f"   10+ сообщ: <b>{engaged}</b>"
+    )
+
     # New users footer — compact, single newlines
     now = datetime.now(timezone.utc)
     footer = ["📅 <b>Новые пользователи</b>"]
@@ -689,7 +711,7 @@ async def cmd_funnel(message: Message, session: AsyncSession) -> None:
         )).scalar_one()
         footer.append(f"   {label}: <b>{cnt}</b>")
 
-    await message.answer("\n\n".join(lines) + "\n\n" + "\n".join(footer))
+    await message.answer("\n\n".join(lines) + "\n\n" + retention_block + "\n\n" + "\n".join(footer))
 
 
 # ── Maintenance mode ──────────────────────────────────────────────────────────

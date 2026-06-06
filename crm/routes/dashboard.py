@@ -95,6 +95,22 @@ async def dashboard(
     ).all()
     funnel = {row.event: row.cnt for row in funnel_rows}
 
+    # Retention: users who sent 2+ and 10+ messages total
+    returned_users = (
+        await session.execute(
+            select(func.count(User.id)).where(User.total_messages >= 2)
+        )
+    ).scalar() or 0
+
+    engaged_users = (
+        await session.execute(
+            select(func.count(User.id)).where(User.total_messages >= 10)
+        )
+    ).scalar() or 0
+
+    first_chat_count = funnel.get("first_chat", 0)
+    retention_rate = round(returned_users / first_chat_count * 100) if first_chat_count else 0
+
     # Revenue last 30 days
     revenue_rows = (await session.execute(
         select(
@@ -168,6 +184,9 @@ async def dashboard(
             "top_xp": top_xp_rows,
             "top_streak": top_streak_rows,
             "funnel": funnel,
+            "returned_users": returned_users,
+            "engaged_users": engaged_users,
+            "retention_rate": retention_rate,
             "revenue_rows": revenue_rows,
             "total_revenue_rub": total_revenue_rub,
             "method_breakdown": method_breakdown,

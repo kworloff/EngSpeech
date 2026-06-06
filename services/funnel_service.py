@@ -8,6 +8,7 @@ EVENTS = {
     "start",
     "onboarding_complete",
     "first_chat",
+    "second_chat",
     "first_lesson",
     "paywall_seen",
     "subscription_bought",
