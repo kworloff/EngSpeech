@@ -52,6 +52,7 @@ class User(Base):
     weak_topics: Mapped[list] = mapped_column(JSONB, default=list)
     memory: Mapped[dict] = mapped_column(JSONB, default=dict)
     activity_log: Mapped[dict] = mapped_column(JSONB, default=dict)
+    lessons_history: Mapped[dict] = mapped_column(JSONB, default=dict)
 
     streak: Mapped[int] = mapped_column(Integer, default=0)
     streak_xp: Mapped[int] = mapped_column(Integer, default=0)

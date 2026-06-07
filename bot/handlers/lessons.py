@@ -30,7 +30,7 @@ router = Router()
 _CONTENT_LESSON_COST = TOKEN_COSTS["content_lesson"]
 
 
-def _menu_kb(weak_topics: list[str]) -> InlineKeyboardMarkup:
+def _menu_kb(weak_topics: list[str], has_history: bool = False) -> InlineKeyboardMarkup:
     buttons = []
     for topic in weak_topics[:6]:
         buttons.append([InlineKeyboardButton(
@@ -47,6 +47,11 @@ def _menu_kb(weak_topics: list[str]) -> InlineKeyboardMarkup:
             text="🎲 Случайная из моих слабых",
             callback_data="lesson:random",
             style="primary",
+        )])
+    if has_history:
+        buttons.append([InlineKeyboardButton(
+            text="📚 Пройденные темы",
+            callback_data="lesson:history",
         )])
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
@@ -140,13 +145,14 @@ async def menu_real_english(message: Message, user: User) -> None:
 @router.message(F.text == "🎯 Уроки")
 async def menu_lessons(message: Message, user: User) -> None:
     weak = user.weak_topics or []
+    has_history = bool(user.lessons_history)
     if not weak:
         await message.answer(
             "🎯 <b>Уроки</b>\n\n"
             "У тебя пока нет определённых слабых мест.\n"
             "Пройди тест уровня командой /resetlevel — после него подберём персональные уроки.\n\n"
             "А пока — попробуй случайный урок 👇",
-            reply_markup=_menu_kb(weak),
+            reply_markup=_menu_kb(weak, has_history),
         )
         return
 
@@ -158,7 +164,7 @@ async def menu_lessons(message: Message, user: User) -> None:
         "Закроешь тему на ≥80% — она уйдёт из списка слабых.\n\n"
         "<b>Твои темы:</b>"
     )
-    await message.answer(text, reply_markup=_menu_kb(weak))
+    await message.answer(text, reply_markup=_menu_kb(weak, has_history))
 
 
 def _lesson_paywall_kb() -> InlineKeyboardMarkup:
@@ -196,10 +202,8 @@ async def _start_lesson(target, user: User, session: AsyncSession, state: FSMCon
         theory_text = (
             f"📖 <b>{topic}</b>\n\n"
             f"{lesson.get('theory', '')}\n\n"
-            f"<b>Формула:</b> <code>{lesson.get('formula', '')}</code>\n\n"
-            f"<b>Примеры:</b>\n{examples}\n\n"
             f"━━━━━━━━━━━━━━━━━━━━\n"
-            f"🔒 <b>Дальше — 5 упражнений с проверкой и XP</b>\n"
+            f"🔒 <b>Дальше — формула, примеры и 5 упражнений</b>\n"
             f"Доступно на тарифах Basic / Pro / Premium."
         )
         await state.clear()  # free users don't go into lesson state
@@ -301,7 +305,12 @@ async def _process_result(
         await _send_exercise(target, state)
 
 
+LESSON_REGRESSION_PENALTY = 5  # XP штраф если повтор хуже предыдущего лучшего
+
+
 async def _finish_lesson(target, state: FSMContext, user: User, session: AsyncSession) -> None:
+    from datetime import datetime, timezone
+
     data = await state.get_data()
     topic = data["topic"]
     total = len(data["lesson"].get("exercises", []))
@@ -309,8 +318,31 @@ async def _finish_lesson(target, state: FSMContext, user: User, session: AsyncSe
     percent = int(correct / total * 100) if total else 0
     await state.clear()
 
+    # История уроков: лучший результат + кол-во попыток
+    history = dict(user.lessons_history or {})
+    prev = history.get(topic) or {}
+    prev_best = int(prev.get("best_pct", 0))
+    attempts = int(prev.get("attempts", 0)) + 1
+
+    history[topic] = {
+        "best_pct": max(prev_best, percent),
+        "attempts": attempts,
+        "last_pct": percent,
+        "last_at": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+    }
+    user.lessons_history = history
+
     # Награда за прохождение
     await award_xp(session, user, "lesson_complete")
+
+    # Штраф за регресс (только если уже была попытка ЛУЧШЕ)
+    penalty_text = ""
+    if attempts > 1 and percent < prev_best:
+        user.xp = max(0, user.xp - LESSON_REGRESSION_PENALTY)
+        penalty_text = (
+            f"\n\n⚠️ <i>Результат ниже предыдущего лучшего ({prev_best}%). "
+            f"−{LESSON_REGRESSION_PENALTY} XP.</i>"
+        )
 
     mastered = percent >= 80
     bonus_text = ""
@@ -330,11 +362,18 @@ async def _finish_lesson(target, state: FSMContext, user: User, session: AsyncSe
 
     await session.commit()
 
+    history_line = (
+        f"\nЛучший результат: <b>{history[topic]['best_pct']}%</b>  ·  "
+        f"Попыток: <b>{attempts}</b>"
+        if attempts > 1 else ""
+    )
+
     await target.answer(
         f"🎓 <b>Урок завершён</b>\n\n"
         f"Тема: <b>{topic}</b>\n"
-        f"Результат: <b>{correct} / {total}</b> · {percent}%\n"
+        f"Результат: <b>{correct} / {total}</b> · {percent}%{history_line}\n"
         f"+5 XP за прохождение"
+        + penalty_text
         + bonus_text,
         reply_markup=_finish_kb(topic),
     )
@@ -353,6 +392,71 @@ async def cb_start(call: CallbackQuery, user: User, session: AsyncSession, state
     if idx >= len(weak):
         return
     topic = weak[idx]
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+    await _start_lesson(call.message, user, session, state, topic)
+
+
+def _history_kb(history: dict) -> InlineKeyboardMarkup:
+    # Sort by last_at desc
+    items = sorted(history.items(), key=lambda kv: kv[1].get("last_at", ""), reverse=True)
+    buttons = []
+    for topic, data in items[:10]:
+        pct = data.get("best_pct", 0)
+        emoji = "🏆" if pct >= 80 else ("📘" if pct >= 50 else "📕")
+        # Encode topic safely in callback (replace ":")
+        safe = topic.replace(":", "_").replace("|", "_")[:50]
+        buttons.append([InlineKeyboardButton(
+            text=f"{emoji} {topic} — {pct}%",
+            callback_data=f"lesson:retake|{safe}",
+        )])
+    buttons.append([InlineKeyboardButton(text="◀️ Назад", callback_data="lesson:menu")])
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+@router.callback_query(F.data == "lesson:history")
+async def cb_history(call: CallbackQuery, user: User) -> None:
+    await call.answer()
+    history = user.lessons_history or {}
+    if not history:
+        await call.message.answer("📚 Ты ещё не прошёл ни одного урока.")
+        return
+
+    lines = ["📚 <b>Пройденные темы</b>\n"]
+    items = sorted(history.items(), key=lambda kv: kv[1].get("last_at", ""), reverse=True)
+    for topic, data in items[:10]:
+        pct = data.get("best_pct", 0)
+        attempts = data.get("attempts", 1)
+        last = data.get("last_at", "")
+        emoji = "🏆" if pct >= 80 else ("📘" if pct >= 50 else "📕")
+        lines.append(
+            f"{emoji} <b>{topic}</b>\n"
+            f"   Лучший: <b>{pct}%</b>  ·  Попыток: {attempts}  ·  <i>{last}</i>"
+        )
+    lines.append("\n<i>Нажми на тему чтобы перепройти. "
+                 f"Если результат ниже лучшего — штраф −{LESSON_REGRESSION_PENALTY} XP.</i>")
+    try:
+        await call.message.edit_text("\n".join(lines), reply_markup=_history_kb(history))
+    except TelegramBadRequest:
+        await call.message.answer("\n".join(lines), reply_markup=_history_kb(history))
+
+
+@router.callback_query(F.data.startswith("lesson:retake|"))
+async def cb_retake(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
+    await call.answer()
+    safe_topic = call.data.split("|", 1)[1]
+    # Match against actual history keys (mangling could have collisions, but topic names are short)
+    history = user.lessons_history or {}
+    topic = next(
+        (t for t in history.keys()
+         if t.replace(":", "_").replace("|", "_")[:50] == safe_topic),
+        None,
+    )
+    if not topic:
+        await call.message.answer("Тема не найдена.")
+        return
     try:
         await call.message.edit_reply_markup(reply_markup=None)
     except TelegramBadRequest:
@@ -445,12 +549,17 @@ async def cb_lesson_menu(call: CallbackQuery, user: User) -> None:
     except TelegramBadRequest:
         pass
     weak = user.weak_topics or []
+    has_history = bool(user.lessons_history)
     if not weak:
-        await call.message.answer("У тебя нет слабых тем. Пройди тест /resetlevel.")
+        await call.message.answer(
+            "🎯 <b>Уроки</b>\n\n"
+            "Нет слабых тем. Пройди тест /resetlevel или попробуй случайную тему 👇",
+            reply_markup=_menu_kb(weak, has_history),
+        )
         return
     await call.message.answer(
         "🎯 <b>Твои темы:</b>",
-        reply_markup=_menu_kb(weak),
+        reply_markup=_menu_kb(weak, has_history),
     )
 
 
