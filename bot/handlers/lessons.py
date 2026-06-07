@@ -144,7 +144,9 @@ async def menu_lessons(message: Message, user: User) -> None:
         await message.answer(
             "🎯 <b>Уроки</b>\n\n"
             "У тебя пока нет определённых слабых мест.\n"
-            "Пройди тест уровня командой /resetlevel — после него подберём персональные уроки.",
+            "Пройди тест уровня командой /resetlevel — после него подберём персональные уроки.\n\n"
+            "А пока — попробуй случайный урок 👇",
+            reply_markup=_menu_kb(weak),
         )
         return
 
@@ -159,6 +161,17 @@ async def menu_lessons(message: Message, user: User) -> None:
     await message.answer(text, reply_markup=_menu_kb(weak))
 
 
+def _lesson_paywall_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(
+            text="💎 Открыть упражнения — Basic / Pro / Premium",
+            callback_data="upsell:plans",
+            style="primary",
+        )],
+        [InlineKeyboardButton(text="📋 К темам", callback_data="lesson:menu")],
+    ])
+
+
 async def _start_lesson(target, user: User, session: AsyncSession, state: FSMContext, topic: str) -> None:
     """target = Message or CallbackQuery.message"""
     await target.bot.send_chat_action(target.chat.id, "typing")
@@ -170,6 +183,31 @@ async def _start_lesson(target, user: User, session: AsyncSession, state: FSMCon
 
     await log_event(session, user.id, "first_lesson")
     await session.commit()
+
+    is_free = user.subscription == SubscriptionPlan.FREE
+
+    # Теория
+    examples = "\n".join(
+        f"• <i>{ex['en']}</i>\n  ↳ {ex['ru']}"
+        for ex in lesson.get("examples", [])
+    )
+
+    if is_free:
+        theory_text = (
+            f"📖 <b>{topic}</b>\n\n"
+            f"{lesson.get('theory', '')}\n\n"
+            f"<b>Формула:</b> <code>{lesson.get('formula', '')}</code>\n\n"
+            f"<b>Примеры:</b>\n{examples}\n\n"
+            f"━━━━━━━━━━━━━━━━━━━━\n"
+            f"🔒 <b>Дальше — 5 упражнений с проверкой и XP</b>\n"
+            f"Доступно на тарифах Basic / Pro / Premium."
+        )
+        await state.clear()  # free users don't go into lesson state
+        await target.answer(theory_text, reply_markup=_lesson_paywall_kb())
+        await log_event(session, user.id, "paywall_seen")
+        await session.commit()
+        return
+
     await state.set_state(Lesson.in_progress)
     await state.update_data(
         topic=topic,
@@ -178,11 +216,6 @@ async def _start_lesson(target, user: User, session: AsyncSession, state: FSMCon
         correct=0,
     )
 
-    # Теория
-    examples = "\n".join(
-        f"• <i>{ex['en']}</i>\n  ↳ {ex['ru']}"
-        for ex in lesson.get("examples", [])
-    )
     theory_text = (
         f"📖 <b>{topic}</b>\n\n"
         f"{lesson.get('theory', '')}\n\n"
