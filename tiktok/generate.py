@@ -97,8 +97,14 @@ class Line:
 
 @dataclass
 class Slide:
-    lines:    list
-    duration: float = 2.8
+    lines:       list
+    duration:    float = 2.8
+    # Split-screen mode (used when post.format == "split"):
+    is_split:    bool  = False
+    left_title:  str   = ""
+    right_title: str   = ""
+    left_lines:  list  = field(default_factory=list)   # list of Line
+    right_lines: list  = field(default_factory=list)
 
 
 @dataclass
@@ -110,6 +116,7 @@ class Post:
     slug:      str  = "post"
     caption:   str  = ""
     hashtags:  str  = ""
+    format:    str  = "standard"   # "standard" | "split" | "hot_take"
 
 
 def _T(t, c=WHITE):  return Line(t, c, 108, bold=True)
@@ -320,6 +327,119 @@ def _draw_footer(img: Image.Image) -> None:
               font=_fnt(36), fill=MUTED, anchor="mm")
 
 
+# ── Split-screen renderer ─────────────────────────────────────────────────────
+
+def _render_split_content(img: Image.Image, slide,
+                          frame: int, total_frames: int, exit_alpha: int) -> Image.Image:
+    """Render two columns separated by a divider. Used when slide.is_split."""
+    draw = ImageDraw.Draw(img)
+
+    enter_frames = int(total_frames * 0.30)
+    LINE_STAGGER = 9
+    LINE_ENTER   = 16
+
+    # Divider line (animated reveal)
+    cx = W // 2
+    div_top = CONTENT_TOP + 20
+    div_bot = CONTENT_BOT - 20
+    div_prog = _ease_out_cubic(min(1.0, frame / max(int(total_frames * 0.15), 1)))
+    div_end_y = int(div_top + (div_bot - div_top) * div_prog)
+    div_alpha = int(120 * exit_alpha / 255)
+    draw.line([(cx, div_top), (cx, div_end_y)], fill=(*BRAND_LIGHT, div_alpha), width=3)
+
+    half_w = (W - 140) // 2  # 70px margin from edges + 70px from divider each side
+    left_x_center  = (W // 2 - half_w // 2) - 15
+    right_x_center = (W // 2 + half_w // 2) + 15
+
+    def _render_col(title: str, lines: list, x_center: int, col_idx: int, color_tint: tuple) -> None:
+        """Render one column: title (top) + stacked lines below."""
+        nonlocal img, draw
+
+        title_y = CONTENT_TOP + 80
+
+        # Title (small, branded color)
+        if title:
+            t_prog = _ease_out_cubic(min(1.0, (frame - col_idx * 5) / 14)) if frame >= col_idx * 5 else 0
+            if t_prog > 0:
+                t_alpha = int(t_prog * exit_alpha)
+                f_title = _fnt(44, bold=True)
+                draw.text(
+                    (x_center, title_y),
+                    title.upper(),
+                    font=f_title,
+                    fill=(*color_tint, t_alpha),
+                    anchor="mm",
+                )
+                # Underline accent
+                tw = f_title.getbbox(title.upper())[2]
+                draw.line(
+                    [(x_center - tw // 2, title_y + 36), (x_center + tw // 2, title_y + 36)],
+                    fill=(*color_tint, int(180 * exit_alpha / 255)),
+                    width=3,
+                )
+
+        # Lines stacked under title
+        if not lines:
+            return
+
+        # Layout lines for this column with reduced width
+        layout = _layout(lines, half_w)
+        total_h = sum(lh * max(len(ws), 1) for _, ws, lh in layout)
+        # Center vertically in space below title
+        zone_top = title_y + 90
+        zone_bot = CONTENT_BOT - 40
+        base_y   = zone_top + ((zone_bot - zone_top) - total_h) // 2
+
+        y = base_y
+        # Start staggering after title
+        start_offset = 18 + col_idx * 4
+        for line_i, (ln, wrapped, lh) in enumerate(layout):
+            if not wrapped:
+                y += lh
+                continue
+            line_start = start_offset + line_i * LINE_STAGGER
+            line_prog = (frame - line_start) / LINE_ENTER if frame >= line_start else 0
+            line_prog = max(0.0, min(1.0, line_prog))
+            if line_prog <= 0:
+                y += lh * len(wrapped)
+                continue
+
+            if ln.bold and ln.size >= 70:
+                enter_t = _ease_out_back(line_prog, overshoot=1.2)
+            else:
+                enter_t = _ease_out_cubic(line_prog)
+
+            alpha = int(enter_t * exit_alpha)
+            slide_off = int((1 - _ease_out_cubic(line_prog)) * 50)
+
+            if frame > enter_frames:
+                breathe_t = (frame - enter_frames) / max(total_frames - enter_frames, 1)
+                breathe_off = int(np.sin(breathe_t * np.pi * 3 + line_i + col_idx) * 3)
+            else:
+                breathe_off = 0
+
+            f = _fnt(ln.size, ln.bold)
+            for wl in wrapped:
+                draw_y = y + lh // 2 + slide_off + breathe_off
+                needs_glow = ln.color not in (WHITE, MUTED)
+                if needs_glow and alpha > 40:
+                    layer = img.copy()
+                    _glow_text(layer, x_center, draw_y, wl, f, ln.color, radius=12, strength=0.5)
+                    img = Image.blend(img, layer, alpha / 255)
+                    draw = ImageDraw.Draw(img)
+                else:
+                    rgba_col = (*ln.color, alpha)
+                    draw.text((x_center, draw_y), wl, font=f, fill=rgba_col, anchor="mm")
+                y += lh
+
+    # Left column: blue tint
+    _render_col(slide.left_title, slide.left_lines, left_x_center, 0, BLUE)
+    # Right column: green tint
+    _render_col(slide.right_title, slide.right_lines, right_x_center, 1, GREEN)
+
+    return img
+
+
 # ── Main renderer ──────────────────────────────────────────────────────────────
 
 def render_frame(post: Post, particles: list[dict],
@@ -346,8 +466,19 @@ def render_frame(post: Post, particles: list[dict],
     else:
         exit_alpha = 255
 
+    slide = post.slides[slide_idx]
+
+    # ── Split-screen branch
+    if slide.is_split:
+        img = _render_split_content(img, slide, frame, total_frames, exit_alpha)
+        _draw_badge(img, post, frame, total_frames)
+        draw_after = ImageDraw.Draw(img)
+        _draw_progress(draw_after, slide_idx, len(post.slides))
+        _draw_footer(img)
+        return np.array(img)
+
     # ── Slide layout
-    layout  = _layout(post.slides[slide_idx].lines, CONTENT_W)
+    layout  = _layout(slide.lines, CONTENT_W)
     total_h = sum(lh * max(len(ws), 1) for _, ws, lh in layout)
     base_y  = CONTENT_TOP + (CONTENT_BOT - CONTENT_TOP - total_h) // 2
 
@@ -551,6 +682,103 @@ RULES:
 - caption: engaging, ends with a question to boost comments\
 """
 
+
+_AI_SYSTEM_SPLIT = """\
+You are a viral TikTok script writer for EngSpeech (English for Russian speakers).
+Format: SPLIT-SCREEN COMPARISON. Each slide shows TWO columns side-by-side.
+
+Return ONLY valid JSON:
+{
+  "tag": "СПЛИТ in Russian CAPS — e.g. РУС vs АНГЛ, ФОРМАЛЬНО vs НЕФОРМАЛЬНО, A1 vs C2",
+  "tag_color": "COLOR_NAME",
+  "slug": "short_english_slug",
+  "tts": "Russian voice-over 2-4 sentences contrasting both sides",
+  "caption": "TikTok description in Russian, 2-3 sentences, ends with comment-bait question",
+  "hashtags": "15-20 hashtags mixed Russian/English",
+  "slides": [
+    {
+      "duration": 3.0,
+      "left_title":  "Что говорят русские",
+      "right_title": "Что говорят они",
+      "left_lines":  [{"text": "Hello!",       "style": "B", "color": "WHITE"}],
+      "right_lines": [{"text": "What's up?",   "style": "B", "color": "GREEN"}]
+    }
+  ]
+}
+
+COLORS: WHITE, RED, GREEN, YELLOW, BLUE, PURPLE, ORANGE, MUTED
+STYLES (limited for split mode):
+  B = big bold word (72px) — main phrase / key word
+  M = medium text (46px) — short explanation
+  S = small muted text (36px) — tiny note
+
+RULES:
+- 4-5 slides. Each slide is ONE concept compared across two columns.
+- Slide 1: HOOK comparison — most surprising contrast. left/right titles tease the divide.
+- Each column gets MAX 2-3 short lines (vocab/phrase + optional micro-comment).
+- Keep text SHORT — they live in narrow columns. Max ~14 chars per line on B style.
+- Use the SAME concept on both sides (don't pick unrelated things).
+- titles must be max 3 words each, will be uppercased in render.
+- left_lines = first column (typically what student knows/wrong/basic).
+- right_lines = second column (typically the upgrade/correct/native).
+- tts narrates the contrast in Russian, 2-4 sentences.
+
+POSSIBLE COMPARISON ANGLES (pick one per video, or mix):
+- "русский кальк vs native" ("How are you?" vs "What's up?")
+- "формально vs неформально"
+- "A1/A2 vs B2+ / Native"
+- "британский vs американский"
+- "школьный английский vs реальный"
+\
+"""
+
+
+_AI_SYSTEM_HOT = """\
+You are a viral TikTok script writer for EngSpeech (English for Russian speakers).
+Format: HOT TAKE — provocative claim that triggers comments and shares.
+
+Return ONLY valid JSON:
+{
+  "tag": "🔥 ХОТ ТЕЙК",
+  "tag_color": "RED",
+  "slug": "short_english_slug",
+  "tts": "Russian voice-over 3-5 sentences — controversial claim + 3 arguments + soft resolution",
+  "caption": "TikTok description in Russian — restate the claim, ends with 'Согласен?' or polarising question to spark comments",
+  "hashtags": "15-20 hashtags mixed Russian/English",
+  "slides": [
+    {
+      "duration": 2.8,
+      "lines": [
+        {"text": "TEXT", "style": "STYLE", "color": "COLOR_NAME"}
+      ]
+    }
+  ]
+}
+
+COLORS: WHITE, RED, GREEN, YELLOW, BLUE, PURPLE, ORANGE, MUTED
+STYLES:
+  T = huge bold title (104px) — for the HOT TAKE statement, 1 per slide max
+  B = big bold word (82px) — punchlines
+  M = medium body text (56px) — argument body
+  S = small muted text (42px) — small example/note
+  G = empty gap line
+
+STRUCTURE (5 slides):
+1. HOOK — bold provocative claim in T style. Use RED or ORANGE for shock.
+   Examples: "Учить английский по сериалам — ВРАНЬЁ", "Дуолинго НЕ работает", "Ты учишь не те слова"
+2-4. THREE ARGUMENTS supporting the claim. Each: 1 B-headline + 1-2 M body lines.
+   Use RED/YELLOW to highlight pain points, GREEN for the suggested alternative.
+5. SOFT RESOLUTION — give the actual better approach. End with comment-bait line (e.g. "согласен?").
+
+RULES:
+- The hook must be a CLAIM, not a question. It must feel slightly wrong on first read — that's what drives engagement.
+- Don't be edgy without substance. The claim must have a defensible argument behind it.
+- Don't insult the audience. Insult the METHOD/TOOL/MYTH, not people.
+- Hot take is about English-learning approach, slang, common myths — NOT about specific people, brands, religions, politics.
+- Max 3 lines per slide. SHORT text — TikTok readers scroll fast.\
+"""
+
+
 _RANDOM_TOPICS = [
     "Actually vs Currently — false friends",
     "5 ways to say you're tired",
@@ -615,7 +843,43 @@ async def suggest_topics_ai(n: int, api_key: str) -> list[str]:
     return list(data.values())[:n]
 
 
-async def generate_post_ai(topic: str, api_key: str) -> Post:
+_FORMAT_PROMPTS = {
+    "standard": _AI_SYSTEM,
+    "split":    _AI_SYSTEM_SPLIT,
+    "hot_take": _AI_SYSTEM_HOT,
+}
+
+
+def _build_line(ln: dict, default_color: str = "WHITE"):
+    """Build Line from dict {text, style, color}. Used in both formats."""
+    import re as _re
+    text = _re.sub(r'[\U00010000-\U0010ffff\U00002600-\U000027BF\U0001F300-\U0001FAFF]', '', ln.get("text", "")).strip()
+    color = COLOR_MAP.get(ln.get("color", default_color), WHITE)
+    style = ln.get("style", "M")
+    # Use slightly smaller fonts for split mode (handled by caller via override map)
+    builder = {"T": _T, "B": _B, "M": _M, "S": _S}.get(style, _M)
+    if style == "G":
+        return _G()
+    return builder(text, color)
+
+
+def _build_split_line(ln: dict):
+    """Smaller fonts for split columns."""
+    import re as _re
+    text = _re.sub(r'[\U00010000-\U0010ffff\U00002600-\U000027BF\U0001F300-\U0001FAFF]', '', ln.get("text", "")).strip()
+    color = COLOR_MAP.get(ln.get("color", "WHITE"), WHITE)
+    style = ln.get("style", "B")
+    if style == "B":
+        return Line(text, color, 72, bold=True)
+    if style == "M":
+        return Line(text, color, 46)
+    if style == "S":
+        return Line(text, color, 36)
+    return Line(text, color, 46)
+
+
+async def generate_post_ai(topic: str, api_key: str, fmt: str = "standard") -> Post:
+    system_prompt = _FORMAT_PROMPTS.get(fmt, _AI_SYSTEM)
     async with httpx.AsyncClient(timeout=45) as client:
         resp = await client.post(
             "https://openrouter.ai/api/v1/chat/completions",
@@ -624,7 +888,7 @@ async def generate_post_ai(topic: str, api_key: str) -> Post:
             json={
                 "model": "openai/gpt-4o",
                 "messages": [
-                    {"role": "system", "content": _AI_SYSTEM},
+                    {"role": "system", "content": system_prompt},
                     {"role": "user",   "content": f"Topic: {topic}"},
                 ],
                 "response_format": {"type": "json_object"},
@@ -639,8 +903,31 @@ async def generate_post_ai(topic: str, api_key: str) -> Post:
         import re
         return re.sub(r'[\U00010000-\U0010ffff\U00002600-\U000027BF\U0001F300-\U0001FAFF]', '', s).strip()
 
-    _STYLE = {"T": _T, "B": _B, "M": _M, "S": _S}
     slides = []
+    if fmt == "split":
+        for sd in d["slides"]:
+            slides.append(Slide(
+                lines=[],
+                duration=float(sd.get("duration", 3.0)),
+                is_split=True,
+                left_title=_strip_emoji(sd.get("left_title", "")),
+                right_title=_strip_emoji(sd.get("right_title", "")),
+                left_lines=[_build_split_line(ln) for ln in (sd.get("left_lines") or [])],
+                right_lines=[_build_split_line(ln) for ln in (sd.get("right_lines") or [])],
+            ))
+        return Post(
+            tag       = d["tag"],
+            tag_color = COLOR_MAP.get(d.get("tag_color", "BLUE"), BLUE),
+            slides    = slides,
+            tts       = d["tts"],
+            slug      = d.get("slug", "post"),
+            caption   = d.get("caption", ""),
+            hashtags  = d.get("hashtags", ""),
+            format    = "split",
+        )
+
+    # Standard / Hot Take share the same slide structure
+    _STYLE = {"T": _T, "B": _B, "M": _M, "S": _S}
     for sd in d["slides"]:
         lines = []
         for ln in sd["lines"]:
@@ -661,6 +948,7 @@ async def generate_post_ai(topic: str, api_key: str) -> Post:
         slug      = d.get("slug", "post"),
         caption   = d.get("caption", ""),
         hashtags  = d.get("hashtags", ""),
+        format    = fmt,
     )
 
 
@@ -690,6 +978,9 @@ async def main() -> None:
     parser.add_argument("--topic",  type=str, help='Single AI topic, e.g. "MAKE vs DO"')
     parser.add_argument("--topics", type=str, help='Comma-separated topics')
     parser.add_argument("--count",  type=int, help="Generate N random AI topics")
+    parser.add_argument("--format", type=str, default="random",
+                        choices=["standard", "split", "hot_take", "random"],
+                        help="Video format. 'random' picks one per topic.")
     args = parser.parse_args()
 
     api_key = _load_api_key()
@@ -705,11 +996,12 @@ async def main() -> None:
     else:
         topics = (await suggest_topics_ai(1, api_key))
 
-    print(f"Generating {len(topics)} video(s) via AI...\n")
+    print(f"Generating {len(topics)} video(s) via AI  (format={args.format})...\n")
     for topic in topics:
-        print(f"→ {topic}")
+        fmt = args.format if args.format != "random" else random.choice(["standard", "split", "hot_take"])
+        print(f"→ [{fmt}] {topic}")
         try:
-            post = await generate_post_ai(topic, api_key)
+            post = await generate_post_ai(topic, api_key, fmt=fmt)
             print(f"  [{post.tag}]  slug={post.slug}")
             await _render(post, post.slug)
         except Exception as e:
