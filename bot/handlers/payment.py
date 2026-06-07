@@ -66,6 +66,14 @@ def _stars_tokens_kb() -> InlineKeyboardMarkup:
     ])
 
 
+def _sbp_tokens_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🪙 250 токенов — 49 ₽", callback_data="tok:sbp:tokens_sm")],
+        [InlineKeyboardButton(text="🪙 500 токенов — 99 ₽", callback_data="tok:sbp:tokens_md", style="primary")],
+        [InlineKeyboardButton(text="🪙 1000 токенов — 199 ₽", callback_data="tok:sbp:tokens_lg", style="success")],
+    ])
+
+
 def _crypto_tokens_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🪙 250 токенов — 49 ₽", callback_data="tok:crypto:tokens_sm")],
@@ -285,7 +293,8 @@ async def cb_tokens_menu(call: CallbackQuery, user: User) -> None:
         "Токены не сгорают и переносятся на следующий день.\n\n"
         "💳 <b>Выбери способ оплаты:</b>",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="⭐ Telegram Stars", callback_data="tokens:stars_menu", style="primary")],
+            [InlineKeyboardButton(text="🏦 СБП (₽)", callback_data="tokens:sbp_menu", style="primary")],
+            [InlineKeyboardButton(text="⭐ Telegram Stars", callback_data="tokens:stars_menu")],
             [InlineKeyboardButton(text="💳 Криптовалюта", callback_data="tokens:crypto_menu")],
         ]),
     )
@@ -411,6 +420,128 @@ async def cb_check_tokens_crypto(call: CallbackQuery, user: User, session: Async
         )
     elif status == "expired":
         await call.answer("Инвойс истёк. Создай новый.", show_alert=True)
+    else:
+        await call.answer("Оплата ещё не прошла. Попробуй через минуту.", show_alert=True)
+
+
+# ── СБП на токены (Platega) ────────────────────────────────────────────────────
+
+@router.callback_query(F.data == "tokens:sbp_menu")
+async def cb_tokens_sbp_menu(call: CallbackQuery) -> None:
+    await call.answer()
+    await call.message.answer(
+        "🏦 <b>Покупка токенов через СБП</b>\n\n"
+        "250 токенов — 49 ₽\n"
+        "500 токенов — 99 ₽\n"
+        "1000 токенов — 199 ₽\n\n"
+        "<i>Оплата с любой карты РФ через СБП.</i>",
+        reply_markup=_sbp_tokens_kb(),
+    )
+
+
+@router.callback_query(F.data.startswith("tok:sbp:"))
+async def cb_tok_sbp_buy(call: CallbackQuery, user: User) -> None:
+    pack_key = call.data.split(":")[2]
+    pack = TOKEN_PACKS.get(pack_key)
+    if not pack:
+        await call.answer("Неизвестный пак.", show_alert=True)
+        return
+
+    await call.answer()
+    await call.message.bot.send_chat_action(call.message.chat.id, "typing")
+
+    amount = int(pack["rub"])
+
+    try:
+        tx = await create_sbp_payment(
+            amount=amount,
+            description=f"EngSpeech {pack['label']}",
+            payload=f"tokens:{pack_key}:{user.id}",
+        )
+    except Exception as e:
+        await call.message.answer(f"❌ Ошибка при создании платежа:\n<code>{e}</code>")
+        return
+
+    tx_id = tx.get("transactionId", "")
+    pay_url = tx.get("url") or tx.get("redirect") or tx.get("payUrl") or tx.get("pay_url") or ""
+    raw_expires = tx.get("expiresIn", "")
+    try:
+        h, m, _ = raw_expires.split(":")
+        expires = f"{int(h) * 60 + int(m)} мин"
+    except Exception:
+        expires = "15 мин"
+
+    if not pay_url:
+        await call.message.answer(
+            f"❌ Не удалось получить ссылку на оплату.\n\n"
+            f"Ответ Platega: <code>{tx}</code>"
+        )
+        return
+
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🏦 Оплатить через СБП", url=pay_url)],
+        [InlineKeyboardButton(
+            text="✅ Я оплатил",
+            callback_data=f"sbp_tok:check:{tx_id}:{pack_key}",
+            style="success",
+        )],
+    ])
+    await call.message.answer(
+        f"🏦 <b>Платёж создан</b>\n\n"
+        f"Пак: <b>{pack['label']}</b>\n"
+        f"Сумма: <b>{amount} ₽</b>\n"
+        f"Действует: <b>{expires}</b>\n\n"
+        "Нажми кнопку ниже для оплаты, затем «✅ Я оплатил».",
+        reply_markup=kb,
+    )
+
+
+@router.callback_query(F.data.startswith("sbp_tok:check:"))
+async def cb_sbp_tok_check(call: CallbackQuery, user: User, session: AsyncSession) -> None:
+    parts = call.data.split(":")
+    # callback_data = "sbp_tok:check:{uuid}:{pack_key}"
+    tx_id = parts[2]
+    pack_key = parts[3]
+    pack = TOKEN_PACKS.get(pack_key)
+    if not pack:
+        await call.answer("Ошибка пака.", show_alert=True)
+        return
+
+    await call.answer("Проверяю оплату...")
+
+    try:
+        tx = await get_sbp_payment(tx_id)
+    except Exception:
+        await call.answer("Не удалось проверить. Попробуй через минуту.", show_alert=True)
+        return
+
+    status = tx.get("status", "")
+
+    if status == "CONFIRMED":
+        payload = tx.get("payload", "")
+        parts_p = payload.split(":")
+        # payload = "tokens:{pack_key}:{user_id}"
+        if len(parts_p) >= 3 and int(parts_p[-1]) != user.id:
+            await call.answer("Этот платёж не твой.", show_alert=True)
+            return
+
+        await add_tokens(session, user, pack["tokens"], f"purchase:{pack_key}")
+        await log_event(session, user.id, "tokens_bought")
+        session.add(Payment(user_id=user.id, amount=float(pack["rub"]), currency="RUB", method="sbp", plan=pack_key))
+        await session.commit()
+
+        try:
+            await call.message.edit_reply_markup(reply_markup=None)
+        except Exception:
+            pass
+
+        await call.message.answer(
+            f"✅ <b>Оплата подтверждена!</b>\n\n"
+            f"Добавлено: <b>{pack['tokens']} токенов</b>\n"
+            f"Баланс: <b>{user.tokens} токенов</b>",
+        )
+    elif status == "CANCELED":
+        await call.answer("Платёж отменён. Создай новый.", show_alert=True)
     else:
         await call.answer("Оплата ещё не прошла. Попробуй через минуту.", show_alert=True)
 

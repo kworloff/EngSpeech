@@ -49,7 +49,8 @@
       "Bash(yt-dlp --extract-audio --audio-format mp3 --audio-quality 5 --cookies-from-browser chrome --no-playlist -o '/Users/kworloff/Desktop/Work/EngSpeech/tiktok/music/%\\(title\\)s.%\\(ext\\)s' https://www.youtube.com/watch?v=7NOSDKb0HlU)",
       "Bash(wait)",
       "Bash(open *)",
-      "Bash(env)"
+      "Bash(env)",
+      "Bash(git fetch *)"
     ]
   }
 }
