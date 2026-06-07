@@ -879,31 +879,48 @@ def _load_api_key() -> str:
 
 
 async def suggest_topics_ai(n: int, api_key: str) -> list[str]:
-    async with httpx.AsyncClient(timeout=30) as client:
-        resp = await client.post(
-            "https://openrouter.ai/api/v1/chat/completions",
-            headers={"Authorization": f"Bearer {api_key}",
-                     "HTTP-Referer": "https://t.me/engspeech_bot"},
-            json={
-                "model": "openai/gpt-4o",
-                "messages": [{"role": "user", "content":
-                    f"Suggest {n} viral TikTok English-learning topics for Russian speakers. "
-                    "Each topic should be a short punchy phrase like 'EMBARRASSED vs PREGNANT' or 'Silent B words'. "
-                    f"Return ONLY a JSON array of {n} strings, nothing else."}],
-                "response_format": {"type": "json_object"},
-                "temperature": 1.0,
-            },
-        )
-        resp.raise_for_status()
-    raw = resp.json()["choices"][0]["message"]["content"]
-    data = json.loads(raw)
-    # model may return {"topics": [...]} or just [...]
-    if isinstance(data, list):
-        return data[:n]
-    for v in data.values():
-        if isinstance(v, list):
-            return v[:n]
-    return list(data.values())[:n]
+    prompt = (
+        f"Suggest {n} viral TikTok English-learning topics for Russian speakers. "
+        "Each topic should be a short punchy phrase like 'EMBARRASSED vs PREGNANT' or 'Silent B words'. "
+        f'Return ONLY a JSON object {{"topics": ["topic1", "topic2", ...]}} with exactly {n} items.'
+    )
+    last_err = None
+    for attempt in range(3):
+        try:
+            async with httpx.AsyncClient(timeout=45) as client:
+                resp = await client.post(
+                    "https://openrouter.ai/api/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {api_key}",
+                             "HTTP-Referer": "https://t.me/engspeech_bot"},
+                    json={
+                        "model": "openai/gpt-4o",
+                        "messages": [{"role": "user", "content": prompt}],
+                        "response_format": {"type": "json_object"},
+                        "temperature": 1.0,
+                    },
+                )
+                resp.raise_for_status()
+            payload = resp.json()
+            raw = (payload.get("choices") or [{}])[0].get("message", {}).get("content")
+            if not raw:
+                last_err = f"empty content (finish_reason={payload.get('choices', [{}])[0].get('finish_reason')})"
+                continue
+            data = json.loads(raw)
+            if isinstance(data, list):
+                topics = data
+            else:
+                topics = next((v for v in data.values() if isinstance(v, list)), [])
+            topics = [t for t in topics if isinstance(t, str) and t.strip()]
+            if len(topics) >= 1:
+                return topics[:n]
+            last_err = "no usable topics in response"
+        except Exception as e:
+            last_err = str(e)
+    # Fallback: pick from hardcoded pool
+    print(f"⚠ AI topic generation failed ({last_err}). Falling back to local pool.")
+    pool = _RANDOM_TOPICS.copy()
+    random.shuffle(pool)
+    return pool[:n]
 
 
 _FORMAT_PROMPTS = {
