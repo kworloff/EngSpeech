@@ -254,7 +254,7 @@ async def _send_exercise(target, state: FSMContext) -> None:
         correct = ex.get("correct", 0)
         text = f"{header}\n\n<b>{prompt}</b>"
         if hint:
-            text += f"\n\n<i>💡 {hint}</i>"
+            text += f"\n\n💡 <i>Подсказка:</i> <tg-spoiler>{hint}</tg-spoiler>"
         await target.answer(text, reply_markup=_choice_kb(options, correct))
     else:
         # fill or translate — ждём текст
@@ -262,7 +262,7 @@ async def _send_exercise(target, state: FSMContext) -> None:
         text = (
             f"{header}\n\n"
             f"{label}\n<b>{prompt}</b>\n\n"
-            + (f"<i>💡 {hint}</i>\n\n" if hint else "")
+            + (f"💡 <i>Подсказка:</i> <tg-spoiler>{hint}</tg-spoiler>\n\n" if hint else "")
             + "<i>Напиши ответ 👇</i>"
         )
         await target.answer(text, reply_markup=_skip_kb())

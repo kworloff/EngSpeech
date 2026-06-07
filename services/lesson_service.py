@@ -24,6 +24,18 @@ STRICT RULES for exercises:
 4. For "translate" type: use sentences that require applying the topic's grammar rule, not simple word substitution.
 5. NEVER put the answer or a translation hint inside the prompt text itself (e.g. never write "I see a ___ (flower)" or "_lowr_").
 
+HINT RULES (CRITICAL — these are read by the student BEFORE answering):
+- The hint MUST be a conceptual nudge about WHICH rule to apply — NOT a giveaway of the answer.
+- ❌ BAD: "В отрицаниях с There are/aren't используем any" (literally reveals the answer word "any")
+- ❌ BAD: "computer — единственное число, используй There is" (reveals "There is")
+- ❌ BAD: "yet ставится в конец" (if answer contains "yet")
+- ✅ GOOD: "Подумай, какое местоимение / квантификатор подходит для отрицания"
+- ✅ GOOD: "Какая форма There is/are подойдёт для единственного числа?"
+- ✅ GOOD: "Где обычно стоят наречия завершения времени?"
+- Hint must point to the RULE / CATEGORY, not name the specific word in the answer.
+- Hint can name a category like "вспомогательный глагол" or "артикль" but NEVER the actual word from the answer.
+- Keep hints 1 short sentence, max 10 words.
+
 Return ONLY valid JSON, no markdown, no other text:
 
 {{
@@ -34,9 +46,9 @@ Return ONLY valid JSON, no markdown, no other text:
     {{"en": "She has never been to Japan.", "ru": "Она никогда не была в Японии."}}
   ],
   "exercises": [
-    {{"type": "fill", "prompt": "I ___ never been to Paris.", "answer": "have", "hint": "Present Perfect с I/you/we/they"}},
-    {{"type": "choice", "prompt": "She ___ in London since 2020.", "options": ["lives", "has lived", "lived", "is living"], "correct": 1, "hint": "since требует Present Perfect"}},
-    {{"type": "translate", "prompt": "Я ещё не закончил работу", "answer": "I haven't finished the work yet", "hint": "yet ставится в конец"}},
+    {{"type": "fill", "prompt": "I ___ never been to Paris.", "answer": "have", "hint": "Какой вспомогательный глагол для I/you/we/they?"}},
+    {{"type": "choice", "prompt": "She ___ in London since 2020.", "options": ["lives", "has lived", "lived", "is living"], "correct": 1, "hint": "Маркер времени намекает на конкретное время"}},
+    {{"type": "translate", "prompt": "Я ещё не закончил работу", "answer": "I haven't finished the work yet", "hint": "Подумай о позиции наречия и форме отрицания"}},
     ...
   ]
 }}
