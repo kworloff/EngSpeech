@@ -22,6 +22,12 @@ import httpx
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+try:
+    from pilmoji import Pilmoji
+    _HAS_PILMOJI = True
+except ImportError:
+    _HAS_PILMOJI = False
+
 ROOT      = Path(__file__).parent.parent
 OUT_DIR   = Path(__file__).parent / "video"
 MUSIC_DIR = Path(__file__).parent / "music"
@@ -264,10 +270,62 @@ def _make_bg() -> np.ndarray:
 
 # ── Badge ──────────────────────────────────────────────────────────────────────
 
+import re as _re_emoji
+_EMOJI_RE = _re_emoji.compile(
+    r'[\U00010000-\U0010ffff\U00002600-\U000027BF\U0001F300-\U0001FAFF]'
+)
+
+
+def _has_emoji(s: str) -> bool:
+    return bool(_EMOJI_RE.search(s))
+
+
+def _measure_text(font: ImageFont.FreeTypeFont, text: str, emoji_scale: float = 1.0) -> int:
+    """Width estimate that accounts for emoji rendered as ~1em squares by pilmoji."""
+    if not _has_emoji(text):
+        return font.getbbox(text)[2]
+    width = 0
+    for ch in text:
+        if _EMOJI_RE.match(ch):
+            width += int(font.size * emoji_scale)
+        else:
+            width += font.getbbox(ch)[2]
+    return width
+
+
+def _draw_text_with_emoji(img: Image.Image, x: int, y: int, text: str,
+                          font: ImageFont.FreeTypeFont, color: tuple, anchor: str = "mm") -> None:
+    """Draws text. Uses pilmoji for emoji support if available, else strips emoji."""
+    if not _has_emoji(text):
+        ImageDraw.Draw(img).text((x, y), text, font=font, fill=color, anchor=anchor)
+        return
+
+    if not _HAS_PILMOJI:
+        # Fallback: strip emoji
+        clean = _EMOJI_RE.sub('', text).strip()
+        ImageDraw.Draw(img).text((x, y), clean, font=font, fill=color, anchor=anchor)
+        return
+
+    # pilmoji uses top-left anchor — compute offset to emulate "mm"
+    width  = _measure_text(font, text)
+    height = font.size
+    if anchor == "mm":
+        tx = x - width // 2
+        ty = y - height // 2
+    elif anchor == "lm":
+        tx = x
+        ty = y - height // 2
+    else:
+        tx, ty = x, y
+
+    with Pilmoji(img) as pm:
+        pm.text((tx, ty), text, font=font, fill=color, emoji_scale_factor=1.0)
+
+
 def _draw_badge(img: Image.Image, post: Post, frame: int, total_frames: int) -> None:
     draw   = ImageDraw.Draw(img)
     tf     = _fnt(40, bold=True)
-    tw     = tf.getbbox(post.tag)[2] + 68
+    tw     = _measure_text(tf, post.tag) + 68
     th     = 72
     tx     = (W - tw) // 2
     ty     = BADGE_Y
@@ -292,8 +350,13 @@ def _draw_badge(img: Image.Image, post: Post, frame: int, total_frames: int) -> 
     draw.rounded_rectangle([tx + 2, ty + 2, tx + tw - 2, ty + th - 2],
                            radius=34, outline=BRAND_LIGHT, width=2)
 
-    _glow_text(img, W // 2, ty + th // 2, post.tag, tf, post.tag_color,
-               radius=10, strength=0.7)
+    if _has_emoji(post.tag):
+        # Pilmoji path — no glow, just clean text with color emoji
+        _draw_text_with_emoji(img, W // 2, ty + th // 2, post.tag,
+                              tf, post.tag_color, anchor="mm")
+    else:
+        _glow_text(img, W // 2, ty + th // 2, post.tag, tf, post.tag_color,
+                   radius=10, strength=0.7)
 
     draw = ImageDraw.Draw(img)
     draw.line([(W // 2 - 60, ty + th + 20), (W // 2 + 60, ty + th + 20)],
