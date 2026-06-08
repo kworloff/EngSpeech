@@ -50,7 +50,8 @@
       "Bash(wait)",
       "Bash(open *)",
       "Bash(env)",
-      "Bash(git fetch *)"
+      "Bash(git fetch *)",
+      "Bash(BOT_TOKEN=x DATABASE_URL=x REDIS_URL=x python3 *)"
     ]
   }
 }

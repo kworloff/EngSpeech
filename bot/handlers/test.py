@@ -16,12 +16,17 @@ from services.xp_service import XP_REWARDS, initial_xp_for_level
 
 router = Router()
 
-# Adaptive binary search across the 6 CEFR levels.
-# Start at the TOP (C2), each answer narrows [lo, hi] band, midpoint is the
-# next probe. Worst case 4 questions for an exact level + 1 confirmation = 5.
-START_LEVEL_IDX = len(LEVELS) - 1   # C2
-MAX_QUESTIONS   = 8                 # safety cap (band normally collapses in ≤5)
-CONFIRM_AT_END  = 1                 # ask 1 extra confirmation at final level
+# ── Adaptive (CAT) calibration ────────────────────────────────────────────────
+# Continuous ability score from 1.0 (A1) to 6.0 (C2). After each answer the
+# estimate moves by a STEP that shrinks as the test progresses (Bayesian-ish).
+# We early-stop when the estimate is stable across several answers, or hit cap.
+
+LEVEL_TO_SCORE = {lvl: i + 1.0 for i, lvl in enumerate(LEVELS)}       # A1=1 .. C2=6
+START_ABILITY  = 3.5                # start between B1 and B2
+MIN_QUESTIONS  = 10                 # never finish before this many
+MAX_QUESTIONS  = 14                 # hard ceiling
+STABLE_WINDOW  = 4                  # look at last N changes
+STABLE_THRESH  = 0.25               # |sum of last N changes| below this → stable
 
 LEVEL_LABELS = {
     "A1": "Начинающий", "A2": "Базовый", "B1": "Средний",
@@ -29,6 +34,30 @@ LEVEL_LABELS = {
 }
 OPTION_LETTERS = ["A", "B", "C", "D"]
 TYPE_LABELS = {"grammar": "📝 Грамматика", "vocabulary": "💬 Лексика", "reading": "📖 Чтение"}
+
+
+def _step_size(q_count: int) -> float:
+    """Step decreases as we gather data — first answers move estimate ~0.9 levels,
+    later ones ~0.20 levels. Smooth convergence, less bouncing."""
+    return max(0.20, 0.90 - q_count * 0.08)
+
+
+def _next_level_idx(ability: float) -> int:
+    """Pick question level nearest to current ability, clamped to 0..5."""
+    return max(0, min(len(LEVELS) - 1, int(round(ability)) - 1))
+
+
+def _ability_to_level(ability: float) -> str:
+    """Round ability to nearest CEFR level."""
+    idx = max(0, min(len(LEVELS) - 1, int(round(ability)) - 1))
+    return LEVELS[idx]
+
+
+def _is_stable(changes: list[float]) -> bool:
+    if len(changes) < STABLE_WINDOW:
+        return False
+    recent = changes[-STABLE_WINDOW:]
+    return abs(sum(recent)) < STABLE_THRESH
 
 
 def _answer_kb(q_id: int, options: list[str]) -> InlineKeyboardMarkup:
@@ -39,26 +68,6 @@ def _answer_kb(q_id: int, options: list[str]) -> InlineKeyboardMarkup:
         )]
         for i, opt in enumerate(options)
     ])
-
-
-def _next_idx(lo: int, hi: int, current: int, was_correct: bool) -> tuple[int, int, int | None]:
-    """
-    Advance the binary search after an answer.
-    Returns (new_lo, new_hi, next_idx) — next_idx is None if band has collapsed (done).
-    """
-    if was_correct:
-        # User is at LEAST at `current` level
-        lo = max(lo, current)
-    else:
-        # User is BELOW `current` level
-        hi = min(hi, current - 1)
-
-    if lo >= hi:
-        return lo, hi, None
-
-    # Bisect — bias up so we test the harder side first
-    nxt = (lo + hi + 1) // 2
-    return lo, hi, nxt
 
 
 def _pick_question(level_idx: int, asked_ids: list[int]) -> dict | None:
@@ -88,8 +97,7 @@ async def _send_question(target: CallbackQuery | Message, state: FSMContext) -> 
 
     q_num = data["q_count"] + 1
     type_label = TYPE_LABELS.get(q["type"], "")
-    level_label = f"<i>{LEVELS[data['level_idx']]}</i>"
-    parts = [f"❓ <b>Вопрос {q_num}</b>  ·  {type_label}  ·  {level_label}\n"]
+    parts = [f"❓ <b>Вопрос {q_num}</b>  ·  {type_label}\n"]
     if q.get("text"):
         parts.append(f"<blockquote>{q['text']}</blockquote>\n")
     parts.append(f"<b>{q['question']}</b>")
@@ -99,19 +107,12 @@ async def _send_question(target: CallbackQuery | Message, state: FSMContext) -> 
 
 
 def _final_level_from_state(data: dict) -> str:
-    """If a level was finalized via binary-search + confirmation, use that.
-    Otherwise fall back to: max level user answered correctly (else A1)."""
-    finalized = data.get("finalized_level")
-    if finalized:
-        return finalized
-    results = data.get("results", [])
-    if not results:
-        return "A1"
-    levels_correct = [r["level"] for r in results if r["correct"]]
-    if not levels_correct:
-        return "A1"
-    idx = max(LEVELS.index(lv) for lv in levels_correct)
-    return LEVELS[idx]
+    """Median of the second half of the ability history — robust to last-answer noise."""
+    history = data.get("ability_history") or [data.get("ability", START_ABILITY)]
+    tail = history[max(1, len(history) // 2):]
+    tail_sorted = sorted(tail)
+    median = tail_sorted[len(tail_sorted) // 2]
+    return _ability_to_level(median)
 
 
 async def _finish_test(
@@ -208,21 +209,20 @@ async def _finish_test(
 async def start_test(call: CallbackQuery, state: FSMContext) -> None:
     await call.message.edit_text(
         "🎯 <b>Калибровка уровня</b>\n\n"
-        "Адаптивный тест: <b>4–6 вопросов</b>, начинаем с самого сложного (C2).\n"
-        "Если ответ верный — следующий вопрос сложнее, если нет — проще.\n"
-        "Так за 4-6 шагов находим твой точный уровень от A1 до C2.\n\n"
+        "Несколько адаптивных вопросов по грамматике, лексике и чтению. "
+        "Сложность подстраивается под твои ответы.\n\n"
+        "В конце получишь точный уровень от A1 до C2 и разбор ошибок.\n\n"
         "Поехали 👇"
     )
     await state.set_state(LevelTest.in_progress)
     await state.update_data(
-        level_idx=START_LEVEL_IDX,
-        lo=0,
-        hi=len(LEVELS) - 1,
+        ability=START_ABILITY,
+        level_idx=_next_level_idx(START_ABILITY),
         asked_ids=[],
         results=[],
         q_count=0,
-        confirm_left=0,
-        finalized_level=None,
+        ability_history=[START_ABILITY],
+        changes=[],
     )
     await _send_question(call, state)
 
@@ -255,52 +255,46 @@ async def handle_answer(
     results: list[dict] = data["results"]
     results.append({"q_id": q_id, "level": q["level"], "correct": is_correct, "user_answer": user_answer})
 
-    q_count       = data["q_count"] + 1
-    lo            = data.get("lo", 0)
-    hi            = data.get("hi", len(LEVELS) - 1)
-    current       = data["level_idx"]
-    confirm_left  = data.get("confirm_left", 0)
-    finalized     = data.get("finalized_level")
+    q_count        = data["q_count"] + 1
+    ability        = float(data.get("ability", START_ABILITY))
+    q_level_score  = LEVEL_TO_SCORE[q["level"]]
 
-    if confirm_left > 0:
-        # Confirmation phase — already collapsed band, just confirming
-        confirm_left -= 1
-        if not is_correct and finalized is not None and LEVELS.index(finalized) > 0:
-            # Got confirmation wrong → drop one level
-            finalized = LEVELS[LEVELS.index(finalized) - 1]
-        next_idx = LEVELS.index(finalized) if finalized else lo
-        await state.update_data(
-            level_idx=next_idx, results=results, q_count=q_count,
-            lo=lo, hi=hi, confirm_left=confirm_left, finalized_level=finalized,
-        )
-        if confirm_left <= 0 or q_count >= MAX_QUESTIONS:
-            await _finish_test(call, state, user, session)
-        else:
-            await _send_question(call, state)
-        return
+    # Rasch (IRT) update rule — magnitude proportional to "surprise":
+    #   P(correct | ability=a, difficulty=d) = 1 / (1 + exp(d - a))
+    # Got an easy question wrong → big drop (surprise high)
+    # Got a hard question right → big boost
+    import math
+    p_correct = 1.0 / (1.0 + math.exp(q_level_score - ability))
+    step = _step_size(q_count - 1)
+    if is_correct:
+        # Surprise = 1 - expected probability of correct
+        change = step * (1.0 - p_correct) * 2.5
+    else:
+        # Surprise = expected probability of correct
+        change = -step * p_correct * 2.5
 
-    # Binary search phase
-    new_lo, new_hi, next_idx = _next_idx(lo, hi, current, is_correct)
+    new_ability = max(1.0, min(6.0, ability + change))
+    changes = list(data.get("changes", [])) + [new_ability - ability]
+    history = list(data.get("ability_history", [])) + [new_ability]
 
-    if next_idx is None:
-        # Band collapsed → start confirmation phase at `new_lo`
-        finalized = LEVELS[new_lo]
-        await state.update_data(
-            level_idx=new_lo, results=results, q_count=q_count,
-            lo=new_lo, hi=new_hi,
-            confirm_left=CONFIRM_AT_END, finalized_level=finalized,
-        )
-        if CONFIRM_AT_END <= 0 or q_count >= MAX_QUESTIONS:
-            await _finish_test(call, state, user, session)
-        else:
-            await _send_question(call, state)
-        return
+    next_idx = _next_level_idx(new_ability)
+
+    done = False
+    if q_count >= MAX_QUESTIONS:
+        done = True
+    elif q_count >= MIN_QUESTIONS and _is_stable(changes):
+        done = True
 
     await state.update_data(
-        level_idx=next_idx, results=results, q_count=q_count,
-        lo=new_lo, hi=new_hi, confirm_left=0, finalized_level=None,
+        ability=new_ability,
+        level_idx=next_idx,
+        results=results,
+        q_count=q_count,
+        ability_history=history,
+        changes=changes,
     )
-    if q_count >= MAX_QUESTIONS:
+
+    if done:
         await _finish_test(call, state, user, session)
     else:
         await _send_question(call, state)
@@ -316,13 +310,12 @@ async def cmd_resetlevel(message: Message, state: FSMContext, user: User, sessio
     )
     await state.set_state(LevelTest.in_progress)
     await state.update_data(
-        level_idx=START_LEVEL_IDX,
-        lo=0,
-        hi=len(LEVELS) - 1,
+        ability=START_ABILITY,
+        level_idx=_next_level_idx(START_ABILITY),
         asked_ids=[],
         results=[],
         q_count=0,
-        confirm_left=0,
-        finalized_level=None,
+        ability_history=[START_ABILITY],
+        changes=[],
     )
     await _send_question(message, state)

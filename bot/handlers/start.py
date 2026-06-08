@@ -90,7 +90,7 @@ async def cmd_start(
             "<a href=\"https://telegra.ph/Polzovatelskoe-soglashenie-04-01-19\">Пользовательским соглашением</a>"
             " и "
             "<a href=\"https://telegra.ph/Politika-konfidencialnosti-04-01-26\">Политикой конфиденциальности</a>.\n\n"
-            "Для начала пройдём короткую калибровку уровня — 4-6 вопросов:",
+            "Для начала пройдём короткую калибровку уровня:",
             reply_markup=onboarding_start(),
         )
     else:
