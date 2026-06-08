@@ -746,13 +746,22 @@ STYLES:
 - Use English ONLY for the target language items. Pronunciation tips, idiom literal meanings,
   example sentences with English — that's fine. Everything else: Russian.
 
+🎯 CONCRETENESS RULES (MOST IMPORTANT — without these the viewer is lost):
+- The video MUST teach a CONCRETE thing. Not a vague concept, not meta-talk about learning.
+- Show AT LEAST 2 specific English words/phrases that the viewer will REMEMBER.
+- Slide 2 OR slide 3 must contain a real English example in big bold text.
+- ❌ ABSTRACT (FAIL): topic "False friends" → slides talk about "ловушки", "осторожно", "учить правильно" — viewer learns ZERO actual words.
+- ✅ CONCRETE (PASS): topic "False friends" → slides show "ACTUAL ≠ актуальный", "MAGAZINE ≠ магазин", "FABRIC ≠ фабрика" with translations.
+- For ANY topic — figure out what 2-3 specific words/phrases / facts the viewer leaves with. List them on slides.
+- The hook is Russian, BUT slides 2-4 must have ENGLISH content that's the actual lesson.
+
 RULES:
 - 4-6 slides. First slide = hook that makes someone stop scrolling
 - Slide 1: Russian provocative hook + the target English word/phrase in T or B style
-- Slides 2-4: reveal, contrast, explain (use RED for wrong, GREEN for correct, YELLOW for key terms)
-- Last slide: memorable takeaway in Russian + maybe one final English example
+- Slides 2-4: reveal the CONCRETE examples (2-3 specific English words/phrases with translations). Use RED for wrong, GREEN for correct, YELLOW for key terms.
+- Last slide: memorable takeaway in Russian + one final English example
 - Max 3 lines per slide (excluding gaps). Short text per line.
-- tts narrates the content naturally in Russian
+- tts narrates the SPECIFIC examples in Russian (not abstract — say the actual words)
 - caption: engaging, ends with a question to boost comments\
 """
 
@@ -856,8 +865,18 @@ RULES:
 - The hook must be a CLAIM, not a question. It must feel slightly wrong on first read — that's what drives engagement.
 - Don't be edgy without substance. The claim must have a defensible argument behind it.
 - Don't insult the audience. Insult the METHOD/TOOL/MYTH, not people.
-- Hot take is about English-learning approach, slang, common myths — NOT about specific people, brands, religions, politics.
+- Hot take is about English-learning APPROACH, METHODS, COMMON MYTHS, BAD ADVICE — not vocab topics.
+- If the topic is a vocab/grammar topic (e.g. "false friends", "phrasal verbs"), reframe as a method critique
+  (e.g. "Заучивать false friends списками — пустая трата времени. Вот почему 👇")
+  AND still include 2-3 SPECIFIC English examples on slides.
 - Max 3 lines per slide. SHORT text — TikTok readers scroll fast.
+
+🎯 CONCRETENESS RULES (MOST IMPORTANT — make the video actionable):
+- Even hot takes must teach. Show AT LEAST 2 specific English words/phrases on slides as examples.
+- Each argument slide should include a concrete English word/phrase + Russian explanation.
+- ❌ ABSTRACT FAIL: ["Ложные друзья переоценены", "Зачем зацикливаться?", "Учить легко!"]  (viewer learns 0 words)
+- ✅ CONCRETE WIN: ["Списки false friends — фигня", "ACTUAL ≠ актуальный — это вы и так знаете", "лучше — учить в контексте"]
+- The "soft resolution" slide must give a CONCRETE alternative action, not abstract advice.
 
 🌍 LANGUAGE RULES (CRITICAL — audience is Russian):
 - ALL slide text default = РУССКИЙ. The provocative claim, arguments, resolution — all Russian.
