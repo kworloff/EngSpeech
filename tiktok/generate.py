@@ -735,11 +735,22 @@ STYLES:
   S = small muted text (42px) — example sentence or note
   G = empty gap line (no text field needed)
 
+🌍 LANGUAGE RULES (CRITICAL — audience is Russian-speaking learners):
+- ALL hooks, intros, questions, exclamations, explanations, takeaways = РУССКИЙ
+- ONLY the English vocabulary/phrase being TAUGHT = ENGLISH
+- Russian = the GLUE that holds the video together. English = the JEWEL it surrounds.
+- DO NOT make slides entirely in English. A slide that's all English fails — the viewer can't read it.
+- Pattern per slide: [Russian hook/context] + [English target word/phrase] + [Russian payoff/translation]
+- ❌ BAD: ["Discover", "FALSE FRIENDS", "Don't get tricked!"]  (all English)
+- ✅ GOOD: ["Знаешь подвох?", "FALSE FRIENDS", "осторожно — ловушка!"]
+- Use English ONLY for the target language items. Pronunciation tips, idiom literal meanings,
+  example sentences with English — that's fine. Everything else: Russian.
+
 RULES:
 - 4-6 slides. First slide = hook that makes someone stop scrolling
-- Slide 1: bold claim or word in T style + 1 line M
+- Slide 1: Russian provocative hook + the target English word/phrase in T or B style
 - Slides 2-4: reveal, contrast, explain (use RED for wrong, GREEN for correct, YELLOW for key terms)
-- Last slide: memorable takeaway or example
+- Last slide: memorable takeaway in Russian + maybe one final English example
 - Max 3 lines per slide (excluding gaps). Short text per line.
 - tts narrates the content naturally in Russian
 - caption: engaging, ends with a question to boost comments\
@@ -792,7 +803,15 @@ POSSIBLE COMPARISON ANGLES (pick one per video, or mix):
 - "A1/A2 vs B2+ / Native"
 - "британский vs американский"
 - "школьный английский vs реальный"
-\
+
+🌍 LANGUAGE RULES (CRITICAL — audience is Russian):
+- left_title and right_title MUST be in Russian (e.g. "Школа", "Native", "Формально", "Неформально")
+- left_lines / right_lines: ENGLISH for the actual phrase / word being compared.
+- Optional S-style micro-comments under English phrases: RUSSIAN (e.g. "звучит сухо", "как они реально говорят")
+- Pattern per column: B-line = ENGLISH phrase, optional S-line = Russian comment.
+- ❌ BAD: titles "Formal" vs "Casual" (English), phrases also English → all English video.
+- ✅ GOOD: titles "Формально" vs "Неформально", phrases "How are you?" vs "Sup?"
+- TTS and caption — always Russian.\
 """
 
 
@@ -838,7 +857,14 @@ RULES:
 - Don't be edgy without substance. The claim must have a defensible argument behind it.
 - Don't insult the audience. Insult the METHOD/TOOL/MYTH, not people.
 - Hot take is about English-learning approach, slang, common myths — NOT about specific people, brands, religions, politics.
-- Max 3 lines per slide. SHORT text — TikTok readers scroll fast.\
+- Max 3 lines per slide. SHORT text — TikTok readers scroll fast.
+
+🌍 LANGUAGE RULES (CRITICAL — audience is Russian):
+- ALL slide text default = РУССКИЙ. The provocative claim, arguments, resolution — all Russian.
+- ENGLISH only for the specific examples being mentioned (English phrases the viewer is supposed to learn or recognize).
+- ❌ BAD: ["Watching shows = MYTH", "It's not enough", "Do active practice"]  (all English)
+- ✅ GOOD: ["Сериалы НЕ научат тебя говорить", "пассивный ввод ≠ выход", "speak it out"]
+- TTS and caption — always Russian.\
 """
 
 
