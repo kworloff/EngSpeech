@@ -36,7 +36,11 @@ MUSIC_DIR.mkdir(exist_ok=True)
 
 # ── Canvas ─────────────────────────────────────────────────────────────────────
 W, H = 1080, 1920
-FPS  = 30
+FPS  = 60          # 60 fps — TikTok's re-encoder preserves more detail on high-fps inputs
+
+# Frame-count helpers — defined in seconds so they auto-scale with FPS
+def _f(seconds: float) -> int:
+    return max(1, int(round(seconds * FPS)))
 
 # ── Palette ────────────────────────────────────────────────────────────────────
 WHITE       = (255, 255, 255)
@@ -441,8 +445,8 @@ def _render_split_content(img: Image.Image, slide,
     draw = ImageDraw.Draw(img)
 
     enter_frames = int(total_frames * 0.30)
-    LINE_STAGGER = 9
-    LINE_ENTER   = 16
+    LINE_STAGGER = _f(0.30)   # ~9 @ 30fps, ~18 @ 60fps
+    LINE_ENTER   = _f(0.53)   # ~16 @ 30fps, ~32 @ 60fps
 
     # Divider line (animated reveal)
     cx = W // 2
@@ -663,8 +667,8 @@ def render_frame(post: Post, particles: list[dict],
     exit_start   = total_frames - exit_frames
 
     # ── Cinematic transition windows
-    INTRO_FRAMES = 8   # first 8 frames: zoom-in + un-blur
-    OUTRO_FRAMES = 6   # last  6 frames: zoom-out + blur-out
+    INTRO_FRAMES = _f(0.27)   # zoom-in + un-blur
+    OUTRO_FRAMES = _f(0.20)   # zoom-out + blur-out
 
     # Overall exit fade
     if frame >= exit_start:
@@ -699,8 +703,8 @@ def render_frame(post: Post, particles: list[dict],
     base_y  = CONTENT_TOP + (CONTENT_BOT - CONTENT_TOP - total_h) // 2
 
     # ── Content lines (staggered entrance)
-    LINE_STAGGER = 10   # frames between each line starting
-    LINE_ENTER   = 18   # frames for each line to enter
+    LINE_STAGGER = _f(0.33)   # ~10 @ 30fps, ~20 @ 60fps
+    LINE_ENTER   = _f(0.60)   # ~18 @ 30fps, ~36 @ 60fps
 
     # Track hero text positions for bloom effect
     hero_blooms = []  # (x, y, color, peak_frame, size)
@@ -763,9 +767,10 @@ def render_frame(post: Post, particles: list[dict],
                 # Peak frame = when line just finished entering
                 peak_frame = line_i * LINE_STAGGER + LINE_ENTER
                 # Render bloom if frame is within ±6 of peak
-                bloom_dist = abs(frame - peak_frame)
-                if bloom_dist < 8:
-                    bloom_strength = (8 - bloom_dist) / 8.0
+                bloom_dist  = abs(frame - peak_frame)
+                bloom_range = _f(0.27)  # ~0.27 sec window
+                if bloom_dist < bloom_range:
+                    bloom_strength = (bloom_range - bloom_dist) / bloom_range
                     bloom_r = int(180 + 90 * (1 - bloom_strength))  # grows as it fades
                     img = _hero_bloom(
                         img, W // 2, draw_y, bloom_r,
@@ -862,7 +867,7 @@ async def generate_video(post: Post, out_path: Path) -> None:
             # standard: punctuate before the takeaway
             inserts[n_slides - 1] = ("•••", BRAND_LIGHT)
 
-    INSERT_FRAMES = 12   # ~0.4 sec at 30 fps
+    INSERT_FRAMES = _f(0.40)   # 0.4 sec at any FPS
 
     for si, slide in enumerate(post.slides):
         # Insert frame BEFORE this slide (if scheduled)
@@ -905,9 +910,33 @@ async def generate_video(post: Post, out_path: Path) -> None:
     if audio:
         clip = _set_audio(clip, CompositeAudioClip(audio))
 
-    clip.write_videofile(str(out_path), fps=FPS, codec="libx264",
-                         audio_codec="aac", logger=None,
-                         ffmpeg_params=["-crf", "20", "-preset", "fast"])
+    # Encode at MAX quality so TikTok's re-encoder has tons of detail to keep.
+    # • CRF 14 = visually lossless
+    # • preset slow = better compression efficiency at same CRF
+    # • maxrate cap at 14M with 16M buffer = avoids bitrate spikes which
+    #   TikTok's transcoder handles badly
+    # • yuv420p + high profile = standard mobile-compatible
+    # • +faststart = atom at the head, faster TikTok upload analysis
+    # • Audio 192kbps AAC = clean speech/music
+    clip.write_videofile(
+        str(out_path),
+        fps=FPS,
+        codec="libx264",
+        audio_codec="aac",
+        logger=None,
+        ffmpeg_params=[
+            "-crf", "14",
+            "-preset", "slow",
+            "-pix_fmt", "yuv420p",
+            "-profile:v", "high",
+            "-level", "4.2",
+            "-maxrate", "14M",
+            "-bufsize", "16M",
+            "-movflags", "+faststart",
+            "-b:a", "192k",
+            "-ar", "48000",
+        ],
+    )
 
     if os.path.exists(tts_tmp.name):
         os.unlink(tts_tmp.name)
