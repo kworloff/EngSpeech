@@ -252,20 +252,55 @@ def _glow_text(base: Image.Image, x: int, y: int, text: str,
 
 # ── Background ─────────────────────────────────────────────────────────────────
 
-def _make_bg() -> np.ndarray:
+_BG_CACHE: np.ndarray | None = None
+
+
+def _make_bg_static() -> np.ndarray:
+    """Static gradient + vignette. Cached after first computation."""
+    global _BG_CACHE
+    if _BG_CACHE is not None:
+        return _BG_CACHE.copy()
     t   = np.linspace(0, 1, H)
     arr = np.zeros((H, W, 3), dtype=np.uint8)
     for c in range(3):
         col = (BG_TOP[c] * (1 - t) + BG_BOTTOM[c] * t).astype(np.uint8)
         arr[:, :, c] = col[:, None]
-
-    # Vignette
     cx, cy = W / 2, H / 2
     ys = np.arange(H)[:, None]; xs = np.arange(W)[None, :]
     dist    = np.sqrt(((xs - cx) / W) ** 2 + ((ys - cy) / H) ** 2)
     vignette = np.clip(1 - dist * 1.3, 0.30, 1.0)[:, :, None]
     arr = np.clip(arr * vignette, 0, 255).astype(np.uint8)
-    return arr
+    _BG_CACHE = arr
+    return arr.copy()
+
+
+def _make_bg() -> np.ndarray:
+    return _make_bg_static()
+
+
+def _add_light_sweep(arr: np.ndarray, frame: int, slide_idx: int, total_frames: int) -> np.ndarray:
+    """
+    Adds a diagonal light ray that drifts across the screen — gives a 'cinematic'
+    moving-light feel. Travels once per slide, fades in/out softly.
+    """
+    # progress in [0..1] across this slide
+    t = (frame % max(total_frames, 1)) / max(total_frames, 1)
+    # Smooth fade in then fade out
+    intensity = np.sin(np.pi * t) * 0.55  # peaks at t=0.5
+    if intensity < 0.05:
+        return arr
+
+    # Diagonal band — angle ~22°, width 380 px, center moves left→right
+    cx = -300 + (W + 600) * t
+    ys = np.arange(H)[:, None].astype(np.float32)
+    xs = np.arange(W)[None, :].astype(np.float32)
+    # Distance from diagonal line (angle 22° = slope ~0.4)
+    band_dist = np.abs((xs - cx) - 0.4 * (ys - H / 2))
+    band = np.clip(1.0 - band_dist / 190.0, 0.0, 1.0)
+    band = band ** 2  # softer falloff
+    add = (band[:, :, None] * intensity * np.array([60, 70, 130], dtype=np.float32)).astype(np.int16)
+    out = arr.astype(np.int16) + add
+    return np.clip(out, 0, 255).astype(np.uint8)
 
 
 # ── Badge ──────────────────────────────────────────────────────────────────────
@@ -295,15 +330,19 @@ def _measure_text(font: ImageFont.FreeTypeFont, text: str, emoji_scale: float = 
 
 def _draw_text_with_emoji(img: Image.Image, x: int, y: int, text: str,
                           font: ImageFont.FreeTypeFont, color: tuple, anchor: str = "mm") -> None:
-    """Draws text. Uses pilmoji for emoji support if available, else strips emoji."""
+    """Draws text. Uses pilmoji for emoji support if available + network ok,
+    else strips emoji and draws clean."""
+    def _draw_clean():
+        clean = _EMOJI_RE.sub('', text).strip()
+        if clean:
+            ImageDraw.Draw(img).text((x, y), clean, font=font, fill=color, anchor=anchor)
+
     if not _has_emoji(text):
         ImageDraw.Draw(img).text((x, y), text, font=font, fill=color, anchor=anchor)
         return
 
     if not _HAS_PILMOJI:
-        # Fallback: strip emoji
-        clean = _EMOJI_RE.sub('', text).strip()
-        ImageDraw.Draw(img).text((x, y), clean, font=font, fill=color, anchor=anchor)
+        _draw_clean()
         return
 
     # pilmoji uses top-left anchor — compute offset to emulate "mm"
@@ -318,8 +357,12 @@ def _draw_text_with_emoji(img: Image.Image, x: int, y: int, text: str,
     else:
         tx, ty = x, y
 
-    with Pilmoji(img) as pm:
-        pm.text((tx, ty), text, font=font, fill=color, emoji_scale_factor=1.0)
+    try:
+        with Pilmoji(img) as pm:
+            pm.text((tx, ty), text, font=font, fill=color, emoji_scale_factor=1.0)
+    except Exception:
+        # Network down / CDN error — strip emoji and draw clean
+        _draw_clean()
 
 
 def _draw_badge(img: Image.Image, post: Post, frame: int, total_frames: int) -> None:
@@ -503,13 +546,110 @@ def _render_split_content(img: Image.Image, slide,
     return img
 
 
+# ── Cinematic transitions ─────────────────────────────────────────────────────
+
+def _apply_zoom_blur(img: Image.Image, scale: float, blur: float) -> Image.Image:
+    """Apply uniform scale and gaussian blur to the whole image."""
+    if abs(scale - 1.0) < 0.005 and blur < 0.2:
+        return img
+    if blur > 0.2:
+        img = img.filter(ImageFilter.GaussianBlur(blur))
+    if abs(scale - 1.0) >= 0.005:
+        new_w, new_h = int(W * scale), int(H * scale)
+        scaled = img.resize((new_w, new_h), Image.LANCZOS)
+        # Center crop / pad to W×H
+        if scale > 1.0:
+            ox, oy = (new_w - W) // 2, (new_h - H) // 2
+            img = scaled.crop((ox, oy, ox + W, oy + H))
+        else:
+            canvas = Image.new("RGB", (W, H), (0, 0, 0))
+            ox, oy = (W - new_w) // 2, (H - new_h) // 2
+            canvas.paste(scaled, (ox, oy))
+            img = canvas
+    return img
+
+
+def _render_insert_frame(post: Post, label: str, color: tuple,
+                         particles: list[dict], frame: int, total: int) -> np.ndarray:
+    """
+    A short attention-grab frame between slides. Big single word/symbol
+    centered, with scale-pop + glow burst + flash background.
+    `total` = frames in this insert (e.g. 12 = 0.4 sec @ 30fps).
+    """
+    arr = _make_bg()
+    arr = _add_light_sweep(arr, frame, 99, total)
+    # Brief BG flash (first half)
+    t = frame / max(total - 1, 1)
+    if t < 0.45:
+        flash = (1 - t / 0.45) * 0.65
+        flash_layer = np.array([color[0], color[1], color[2]], dtype=np.float32)
+        arr = np.clip(
+            arr.astype(np.float32) * (1 - flash * 0.3) + flash_layer * flash * 0.45,
+            0, 255,
+        ).astype(np.uint8)
+    arr = _render_particles(arr, particles, frame + 17000)
+    arr = _add_grain(arr, frame + 17000)
+
+    img = Image.fromarray(arr)
+
+    # Scale-pop label
+    pop = _ease_out_back(min(1.0, frame / max(total * 0.45, 1)), overshoot=1.6)
+    out_t = max(0.0, (frame - total * 0.65) / max(total * 0.35, 1))
+    out_t = _ease_in_out(min(1.0, out_t))
+    scale = 0.6 + 0.45 * pop - 0.18 * out_t
+    alpha = int(255 * (1.0 - out_t))
+
+    size  = int(180 * scale)
+    f     = _fnt(max(80, size), bold=True)
+    cx, cy = W // 2, H // 2
+
+    # Big halo behind
+    halo = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    hd   = ImageDraw.Draw(halo)
+    halo_r = int(220 + 80 * pop)
+    hd.ellipse(
+        [cx - halo_r, cy - halo_r, cx + halo_r, cy + halo_r],
+        fill=(*color, int(110 * pop * (1 - out_t))),
+    )
+    halo = halo.filter(ImageFilter.GaussianBlur(halo_r // 3))
+    img.paste(halo, mask=halo)
+
+    if _has_emoji(label):
+        _draw_text_with_emoji(img, cx, cy, label, f, color)
+    else:
+        _glow_text(img, cx, cy, label, f, color, radius=20, strength=0.85)
+
+    # Badge + footer stay
+    _draw_badge(img, post, frame, total)
+    _draw_footer(img)
+
+    return np.array(img)
+
+
+def _hero_bloom(img: Image.Image, x: int, y: int, radius_px: int,
+                color: tuple, strength: float) -> Image.Image:
+    """A radial bloom — expanding white-ish halo around a hero word."""
+    if strength <= 0:
+        return img
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ld    = ImageDraw.Draw(layer)
+    alpha = int(170 * strength)
+    ld.ellipse(
+        [x - radius_px, y - radius_px, x + radius_px, y + radius_px],
+        fill=(*color, alpha),
+    )
+    layer = layer.filter(ImageFilter.GaussianBlur(radius_px // 2))
+    return Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
+
+
 # ── Main renderer ──────────────────────────────────────────────────────────────
 
 def render_frame(post: Post, particles: list[dict],
                  slide_idx: int, frame: int, total_frames: int) -> np.ndarray:
 
-    # ── Background
+    # ── Background (gradient + light sweep + particles + grain)
     arr = _make_bg()
+    arr = _add_light_sweep(arr, frame, slide_idx, total_frames)
     arr = _render_particles(arr, particles, frame + slide_idx * 300)
     arr = _add_grain(arr, frame + slide_idx * 300)
 
@@ -521,6 +661,10 @@ def render_frame(post: Post, particles: list[dict],
     exit_frames  = int(total_frames * 0.12)   # last 12% = exit
     hold_start   = enter_frames
     exit_start   = total_frames - exit_frames
+
+    # ── Cinematic transition windows
+    INTRO_FRAMES = 8   # first 8 frames: zoom-in + un-blur
+    OUTRO_FRAMES = 6   # last  6 frames: zoom-out + blur-out
 
     # Overall exit fade
     if frame >= exit_start:
@@ -538,6 +682,15 @@ def render_frame(post: Post, particles: list[dict],
         draw_after = ImageDraw.Draw(img)
         _draw_progress(draw_after, slide_idx, len(post.slides))
         _draw_footer(img)
+        # Cinematic transition for split slides too
+        if frame < INTRO_FRAMES:
+            t = frame / max(INTRO_FRAMES - 1, 1)
+            ease = _ease_out_cubic(t)
+            img = _apply_zoom_blur(img, 1.06 - 0.06 * ease, 6.0 * (1.0 - ease))
+        elif frame >= total_frames - OUTRO_FRAMES:
+            t = (frame - (total_frames - OUTRO_FRAMES)) / max(OUTRO_FRAMES, 1)
+            ease = _ease_in_out(t)
+            img = _apply_zoom_blur(img, 1.0 - 0.06 * ease, 5.0 * ease)
         return np.array(img)
 
     # ── Slide layout
@@ -548,6 +701,9 @@ def render_frame(post: Post, particles: list[dict],
     # ── Content lines (staggered entrance)
     LINE_STAGGER = 10   # frames between each line starting
     LINE_ENTER   = 18   # frames for each line to enter
+
+    # Track hero text positions for bloom effect
+    hero_blooms = []  # (x, y, color, peak_frame, size)
 
     y = base_y
     for line_i, (ln, wrapped, lh) in enumerate(layout):
@@ -580,6 +736,8 @@ def render_frame(post: Post, particles: list[dict],
             breathe_off = 0
 
         f = _fnt(ln.size, ln.bold)
+        # Hero text: bloom appears just as the text settles (~70-100% of entrance)
+        is_hero = ln.bold and ln.size >= 90
         for wl in wrapped:
             draw_y = y + lh // 2 + slide_off + breathe_off
 
@@ -600,6 +758,22 @@ def render_frame(post: Post, particles: list[dict],
                 rgba_col = (*ln.color, alpha)
                 draw.text((W // 2, draw_y), wl, font=f, fill=rgba_col, anchor="mm")
 
+            # Record hero bloom — fires once near end of entrance for big bold text
+            if is_hero and alpha > 200:
+                # Peak frame = when line just finished entering
+                peak_frame = line_i * LINE_STAGGER + LINE_ENTER
+                # Render bloom if frame is within ±6 of peak
+                bloom_dist = abs(frame - peak_frame)
+                if bloom_dist < 8:
+                    bloom_strength = (8 - bloom_dist) / 8.0
+                    bloom_r = int(180 + 90 * (1 - bloom_strength))  # grows as it fades
+                    img = _hero_bloom(
+                        img, W // 2, draw_y, bloom_r,
+                        ln.color if ln.color != WHITE else BRAND_LIGHT,
+                        bloom_strength * 0.6,
+                    )
+                    draw = ImageDraw.Draw(img)
+
             y += lh
 
     # ── Badge + progress
@@ -608,6 +782,22 @@ def render_frame(post: Post, particles: list[dict],
 
     # ── Footer (always visible)
     _draw_footer(img)
+
+    # ── Cinematic transitions (zoom + blur in/out)
+    if frame < INTRO_FRAMES:
+        # Slide zoom-in: starts 1.06 scale + 6 blur, settles to 1.0 + 0
+        t = frame / max(INTRO_FRAMES - 1, 1)
+        ease = _ease_out_cubic(t)
+        scale = 1.06 - 0.06 * ease
+        blur  = 6.0 * (1.0 - ease)
+        img = _apply_zoom_blur(img, scale, blur)
+    elif frame >= total_frames - OUTRO_FRAMES:
+        # Slide zoom-out: scale 1.0 → 0.94 + blur 0 → 5
+        t = (frame - (total_frames - OUTRO_FRAMES)) / max(OUTRO_FRAMES, 1)
+        ease = _ease_in_out(t)
+        scale = 1.0 - 0.06 * ease
+        blur  = 5.0 * ease
+        img = _apply_zoom_blur(img, scale, blur)
 
     return np.array(img)
 
@@ -657,7 +847,30 @@ async def generate_video(post: Post, out_path: Path) -> None:
     particles = _make_particles(seed=hash(post.slug) % 10000)
     frames: list[np.ndarray] = []
 
+    # Choose insert frames for this post — punch transitions between slides.
+    # Style depends on format. Inserts only if 4+ slides.
+    inserts: dict[int, tuple[str, tuple]] = {}
+    n_slides = len(post.slides)
+    if n_slides >= 4:
+        if post.format == "hot_take":
+            inserts[1] = ("СТОП.", RED)
+            if n_slides >= 5:
+                inserts[n_slides - 1] = ("ВНИМАНИЕ", YELLOW)
+        elif post.format == "split":
+            inserts[1] = ("vs", PURPLE)
+        else:
+            # standard: punctuate before the takeaway
+            inserts[n_slides - 1] = ("•••", BRAND_LIGHT)
+
+    INSERT_FRAMES = 12   # ~0.4 sec at 30 fps
+
     for si, slide in enumerate(post.slides):
+        # Insert frame BEFORE this slide (if scheduled)
+        if si in inserts:
+            label, color = inserts[si]
+            for fi in range(INSERT_FRAMES):
+                frames.append(_render_insert_frame(post, label, color, particles, fi, INSERT_FRAMES))
+
         n = int(FPS * slide.duration)
         for fi in range(n):
             frames.append(render_frame(post, particles, si, fi, n))
