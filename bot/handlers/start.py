@@ -3,10 +3,10 @@ from aiogram.filters import CommandObject, CommandStart
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.keyboards.main_kb import info_kb, level_picker, main_menu, onboarding_start, upgrade_inline, upsell_nudge_kb
+from bot.keyboards.main_kb import info_kb, main_menu, onboarding_start, upgrade_inline, upsell_nudge_kb
 from db.models import CefrLevel, User
 from services.funnel_service import log_event
-from services.xp_service import get_progress, initial_xp_for_level, progress_bar
+from services.xp_service import get_progress, progress_bar
 
 router = Router()
 
@@ -90,7 +90,7 @@ async def cmd_start(
             "<a href=\"https://telegra.ph/Polzovatelskoe-soglashenie-04-01-19\">Пользовательским соглашением</a>"
             " и "
             "<a href=\"https://telegra.ph/Politika-konfidencialnosti-04-01-26\">Политикой конфиденциальности</a>.\n\n"
-            "Для начала определим твой уровень:",
+            "Для начала пройдём короткую калибровку уровня — 4-6 вопросов:",
             reply_markup=onboarding_start(),
         )
     else:
@@ -105,52 +105,6 @@ async def cmd_start(
             "Выбери раздел в меню ниже 👇",
             reply_markup=main_menu(),
         )
-
-
-@router.callback_query(F.data == "onboard:know_level")
-async def onboard_know_level(call: CallbackQuery) -> None:
-    await call.message.edit_text(
-        "📊 <b>Выбери свой уровень английского</b>\n"
-        "\n"
-        "A1  ·  Начинающий\n"
-        "A2  ·  Базовый\n"
-        "B1  ·  Средний\n"
-        "B2  ·  Выше среднего\n"
-        "C1  ·  Продвинутый\n"
-        "C2  ·  Мастер\n",
-        reply_markup=level_picker(),
-    )
-
-
-
-@router.callback_query(F.data.startswith("set_level:"))
-async def set_level(call: CallbackQuery, user: User, session: AsyncSession) -> None:
-    level = call.data.split(":")[1]
-    user.level = level
-    user.xp = max(user.xp, initial_xp_for_level(level))
-    await log_event(session, user.id, "onboarding_complete")
-    await session.commit()
-
-    title, desc = LEVEL_DESCRIPTIONS.get(level, ("—", ""))
-    path = LEVEL_PATH.get(level, "")
-
-    await call.message.edit_text(
-        f"✅ <b>Уровень установлен</b>\n"
-        "\n"
-        f"<b>{level} · {title}</b>\n"
-        f"<i>{desc}</i>\n\n"
-        f"{path}"
-    )
-    await call.message.answer(
-        "🚀 <b>Всё готово! Добро пожаловать.</b>\n"
-        "\n"
-        "💬  <b>Чат</b> — живой диалог с AI на английском\n"
-        "📚  <b>Словарь</b> — слова с умными карточками\n"
-        "📊  <b>Прогресс</b> — твоя статистика и рост\n"
-        "💎  <b>Тарифы</b> — расширенные возможности\n\n"
-        "Просто напиши что-нибудь по-английски 👇",
-        reply_markup=main_menu(),
-    )
 
 
 # ── Menu button handlers ───────────────────────────────────────────────────────

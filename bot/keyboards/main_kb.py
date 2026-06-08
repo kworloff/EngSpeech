@@ -50,26 +50,8 @@ def about_back_kb() -> InlineKeyboardMarkup:
 
 def onboarding_start() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="✅  Знаю свой уровень", callback_data="onboard:know_level", style="success")],
-        [InlineKeyboardButton(text="🎯  Определить уровень тестом", callback_data="onboard:take_test", style="primary")],
+        [InlineKeyboardButton(text="🎯  Пройти тест на уровень", callback_data="onboard:take_test", style="primary")],
         [InlineKeyboardButton(text="📖  О боте — что я умею", callback_data="about:main")],
-    ])
-
-
-def level_picker() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [
-            InlineKeyboardButton(text="A1 · Начинающий", callback_data="set_level:A1"),
-            InlineKeyboardButton(text="A2 · Базовый", callback_data="set_level:A2"),
-        ],
-        [
-            InlineKeyboardButton(text="B1 · Средний", callback_data="set_level:B1"),
-            InlineKeyboardButton(text="B2 · Выше среднего", callback_data="set_level:B2"),
-        ],
-        [
-            InlineKeyboardButton(text="C1 · Продвинутый", callback_data="set_level:C1"),
-            InlineKeyboardButton(text="C2 · Мастер", callback_data="set_level:C2"),
-        ],
     ])
 
 

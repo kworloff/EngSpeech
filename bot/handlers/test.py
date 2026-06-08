@@ -16,8 +16,12 @@ from services.xp_service import XP_REWARDS, initial_xp_for_level
 
 router = Router()
 
-TOTAL_QUESTIONS = 20
-START_LEVEL_IDX = 2  # B1
+# Adaptive binary search across the 6 CEFR levels.
+# Start at the TOP (C2), each answer narrows [lo, hi] band, midpoint is the
+# next probe. Worst case 4 questions for an exact level + 1 confirmation = 5.
+START_LEVEL_IDX = len(LEVELS) - 1   # C2
+MAX_QUESTIONS   = 8                 # safety cap (band normally collapses in ≤5)
+CONFIRM_AT_END  = 1                 # ask 1 extra confirmation at final level
 
 LEVEL_LABELS = {
     "A1": "Начинающий", "A2": "Базовый", "B1": "Средний",
@@ -37,21 +41,28 @@ def _answer_kb(q_id: int, options: list[str]) -> InlineKeyboardMarkup:
     ])
 
 
-def _calculate_level(results: list[dict]) -> str:
-    scores = {lvl: {"correct": 0, "total": 0} for lvl in LEVELS}
-    for r in results:
-        scores[r["level"]]["total"] += 1
-        if r["correct"]:
-            scores[r["level"]]["correct"] += 1
-    final = "A1"
-    for lvl in LEVELS:
-        s = scores[lvl]
-        if s["total"] > 0 and s["correct"] / s["total"] >= 0.5:
-            final = lvl
-    return final
+def _next_idx(lo: int, hi: int, current: int, was_correct: bool) -> tuple[int, int, int | None]:
+    """
+    Advance the binary search after an answer.
+    Returns (new_lo, new_hi, next_idx) — next_idx is None if band has collapsed (done).
+    """
+    if was_correct:
+        # User is at LEAST at `current` level
+        lo = max(lo, current)
+    else:
+        # User is BELOW `current` level
+        hi = min(hi, current - 1)
+
+    if lo >= hi:
+        return lo, hi, None
+
+    # Bisect — bias up so we test the harder side first
+    nxt = (lo + hi + 1) // 2
+    return lo, hi, nxt
 
 
 def _pick_question(level_idx: int, asked_ids: list[int]) -> dict | None:
+    """Pick a question at level_idx, or nearest neighbour if exhausted."""
     pool = [q for q in get_questions_by_level(LEVELS[level_idx]) if q["id"] not in asked_ids]
     if pool:
         return random.choice(pool)
@@ -77,13 +88,30 @@ async def _send_question(target: CallbackQuery | Message, state: FSMContext) -> 
 
     q_num = data["q_count"] + 1
     type_label = TYPE_LABELS.get(q["type"], "")
-    parts = [f"❓ <b>Вопрос {q_num} из {TOTAL_QUESTIONS}</b>  ·  {type_label}\n"]
+    level_label = f"<i>{LEVELS[data['level_idx']]}</i>"
+    parts = [f"❓ <b>Вопрос {q_num}</b>  ·  {type_label}  ·  {level_label}\n"]
     if q.get("text"):
         parts.append(f"<blockquote>{q['text']}</blockquote>\n")
     parts.append(f"<b>{q['question']}</b>")
 
     msg = target.message if isinstance(target, CallbackQuery) else target
     await msg.answer("\n".join(parts), reply_markup=_answer_kb(q["id"], q["options"]))
+
+
+def _final_level_from_state(data: dict) -> str:
+    """If a level was finalized via binary-search + confirmation, use that.
+    Otherwise fall back to: max level user answered correctly (else A1)."""
+    finalized = data.get("finalized_level")
+    if finalized:
+        return finalized
+    results = data.get("results", [])
+    if not results:
+        return "A1"
+    levels_correct = [r["level"] for r in results if r["correct"]]
+    if not levels_correct:
+        return "A1"
+    idx = max(LEVELS.index(lv) for lv in levels_correct)
+    return LEVELS[idx]
 
 
 async def _finish_test(
@@ -96,7 +124,7 @@ async def _finish_test(
     results: list[dict] = data.get("results", [])
     await state.clear()
 
-    final_level = _calculate_level(results)
+    final_level = _final_level_from_state(data)
 
     if user and session:
         user.level = final_level
@@ -179,18 +207,22 @@ async def _finish_test(
 @router.callback_query(F.data == "onboard:take_test")
 async def start_test(call: CallbackQuery, state: FSMContext) -> None:
     await call.message.edit_text(
-        "🎯 <b>Тест на определение уровня</b>\n\n"
-        f"<b>{TOTAL_QUESTIONS} вопросов</b> — грамматика, лексика, чтение\n"
-        "Адаптируется под твой уровень в процессе.\n"
-        "Результаты и разбор ошибок — в конце.\n\n"
-        "Поехали! 👇"
+        "🎯 <b>Калибровка уровня</b>\n\n"
+        "Адаптивный тест: <b>4–6 вопросов</b>, начинаем с самого сложного (C2).\n"
+        "Если ответ верный — следующий вопрос сложнее, если нет — проще.\n"
+        "Так за 4-6 шагов находим твой точный уровень от A1 до C2.\n\n"
+        "Поехали 👇"
     )
     await state.set_state(LevelTest.in_progress)
     await state.update_data(
         level_idx=START_LEVEL_IDX,
+        lo=0,
+        hi=len(LEVELS) - 1,
         asked_ids=[],
         results=[],
         q_count=0,
+        confirm_left=0,
+        finalized_level=None,
     )
     await _send_question(call, state)
 
@@ -223,12 +255,52 @@ async def handle_answer(
     results: list[dict] = data["results"]
     results.append({"q_id": q_id, "level": q["level"], "correct": is_correct, "user_answer": user_answer})
 
-    q_count = data["q_count"] + 1
-    level_idx = min(5, data["level_idx"] + 1) if is_correct else max(0, data["level_idx"] - 1)
+    q_count       = data["q_count"] + 1
+    lo            = data.get("lo", 0)
+    hi            = data.get("hi", len(LEVELS) - 1)
+    current       = data["level_idx"]
+    confirm_left  = data.get("confirm_left", 0)
+    finalized     = data.get("finalized_level")
 
-    await state.update_data(level_idx=level_idx, results=results, q_count=q_count)
+    if confirm_left > 0:
+        # Confirmation phase — already collapsed band, just confirming
+        confirm_left -= 1
+        if not is_correct and finalized is not None and LEVELS.index(finalized) > 0:
+            # Got confirmation wrong → drop one level
+            finalized = LEVELS[LEVELS.index(finalized) - 1]
+        next_idx = LEVELS.index(finalized) if finalized else lo
+        await state.update_data(
+            level_idx=next_idx, results=results, q_count=q_count,
+            lo=lo, hi=hi, confirm_left=confirm_left, finalized_level=finalized,
+        )
+        if confirm_left <= 0 or q_count >= MAX_QUESTIONS:
+            await _finish_test(call, state, user, session)
+        else:
+            await _send_question(call, state)
+        return
 
-    if q_count >= TOTAL_QUESTIONS:
+    # Binary search phase
+    new_lo, new_hi, next_idx = _next_idx(lo, hi, current, is_correct)
+
+    if next_idx is None:
+        # Band collapsed → start confirmation phase at `new_lo`
+        finalized = LEVELS[new_lo]
+        await state.update_data(
+            level_idx=new_lo, results=results, q_count=q_count,
+            lo=new_lo, hi=new_hi,
+            confirm_left=CONFIRM_AT_END, finalized_level=finalized,
+        )
+        if CONFIRM_AT_END <= 0 or q_count >= MAX_QUESTIONS:
+            await _finish_test(call, state, user, session)
+        else:
+            await _send_question(call, state)
+        return
+
+    await state.update_data(
+        level_idx=next_idx, results=results, q_count=q_count,
+        lo=new_lo, hi=new_hi, confirm_left=0, finalized_level=None,
+    )
+    if q_count >= MAX_QUESTIONS:
         await _finish_test(call, state, user, session)
     else:
         await _send_question(call, state)
@@ -239,4 +311,18 @@ async def cmd_resetlevel(message: Message, state: FSMContext, user: User, sessio
     await state.clear()
     user.level = CefrLevel.UNKNOWN
     await session.commit()
-    await message.answer("🔄 Уровень сброшен. Нажми /start чтобы пройти тест заново.")
+    await message.answer(
+        "🔄 <b>Уровень сброшен.</b> Начнём калибровку.",
+    )
+    await state.set_state(LevelTest.in_progress)
+    await state.update_data(
+        level_idx=START_LEVEL_IDX,
+        lo=0,
+        hi=len(LEVELS) - 1,
+        asked_ids=[],
+        results=[],
+        q_count=0,
+        confirm_left=0,
+        finalized_level=None,
+    )
+    await _send_question(message, state)
