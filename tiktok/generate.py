@@ -704,6 +704,44 @@ async def generate_video(post: Post, out_path: Path) -> None:
 
 # ── AI content generator ───────────────────────────────────────────────────────
 
+_STRATEGY_BLOCK = """
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎬 HOOKS — first 3 seconds decide the video. Use one of these patterns:
+  ✅ Вопрос-крючок:      "Знаешь подвох?"  "Ты в курсе?"  "Сможешь?"
+  ✅ Контраст:           "Школа vs Жизнь"  "Учебник vs Native"
+  ✅ Цена ошибки:        "За это слово увольняют"  "Один звук — и ты в неловкой ситуации"
+  ✅ Цифра + обещание:   "3 слова которые ты учишь зря"  "5 фраз для интервью"
+  ✅ Соц.доказательство: "99% русских говорят это неправильно"  "Все путают эти 2 слова"
+  ✅ POV / ситуация:     "POV: тебя позвали на интервью"  "Ты на свидании и…"
+
+🚫 BANNED hooks (instant scroll-past):
+  ❌ "Привет, сегодня я расскажу..."
+  ❌ "Hi guys"
+  ❌ "А вы знали что..."
+  ❌ Logo / brand mention в первом кадре
+
+📝 CAPTION RULES (always Russian, always 2-3 sentences):
+  - 1-2 lines суть видео (что узнал)
+  - ОБЯЗАТЕЛЬНО заканчивается ОТКРЫТЫМ вопросом-триггером комментариев:
+    "А ты как говоришь?"  "Согласен?"  "Знал?"  "У кого было такое?"  "Чё думаешь?"
+  - Без markdown, без ссылок (TikTok режет охват за ссылки в caption).
+
+🏷 HASHTAG PYRAMID (15-20 total, exactly this structure):
+  Tier 1 — 3 широких (1M+):    #english #английскийязык #learnenglish
+  Tier 2 — 5 средних:          подобрать 5 по теме видео (#falsefriends, #phrasalverbs, #englishtips и т.п.)
+  Tier 3 — 7-8 нишевых:        #engspeech #разговорныйанглийский #английскийпорусски и др. узкие
+  Tier 4 — 2-3 трендовых дня:  свежие relevant hashtags (#английскийдляновичков и т.п.)
+  ❌ NEVER use: #fyp #foryou #foryoupage #viral (myths, kill reach)
+
+🎯 TOPIC FOCUS (these work in our niche):
+  ✅ False friends  ·  Silent letters  ·  Phrasal verbs  ·  Современный сленг
+  ✅ Произношение для русских (W vs V, TH, R)  ·  Грамматические ловушки
+  ❌ AVOID basic grammar (be/am/is, what is your name) — flop topics
+  ❌ AVOID "Топ-10 фраз для собеседования" cliché — overdone
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+"""
+
+
 _AI_SYSTEM = """\
 You are a viral TikTok script writer for EngSpeech — English learning for Russian-speaking audience.
 Create punchy, viral short-video scripts that stop the scroll.
@@ -887,22 +925,47 @@ RULES:
 """
 
 
+# Topic pool — only categories proven to perform in our niche.
+# Grouped so weekly batches can diversify across categories.
 _RANDOM_TOPICS = [
-    "Actually vs Currently — false friends",
-    "5 ways to say you're tired",
-    "DEBT — silent letters",
-    "Make vs Do — the real difference",
-    "Slay, Rizz, No Cap — 2024 slang",
-    "EVENTUALLY vs ACTUALLY",
-    "Look UP, Look OUT, Look AFTER — phrasal verbs",
-    "Abbreviate — how NOT to say it",
-    "UPSET — it's not what you think",
-    "Say vs Tell vs Speak vs Talk",
-    "Will vs Going To — quick rule",
-    "NERVOUS vs ANGRY — Russian confusion",
-    "Top 5 interview phrases",
-    "DESPITE vs ALTHOUGH",
-    "Literally vs Figuratively",
+    # ── False Friends (TOP category)
+    "ACTUAL vs АКТУАЛЬНЫЙ — самая частая ошибка",
+    "MAGAZINE ≠ магазин — что это на самом деле",
+    "FABRIC ≠ фабрика — типичная ловушка",
+    "ACCURATE vs АККУРАТНЫЙ — false friend",
+    "SYMPATHY ≠ симпатия — англичане удивятся",
+    "INTELLIGENT vs ИНТЕЛЛИГЕНТНЫЙ — разница",
+    "BISCUIT ≠ бисквит — что заказать в кафе",
+    # ── Silent letters
+    "Silent B — почему debt, doubt, subtle?",
+    "Silent K — knight, know, knife",
+    "Silent G — gnome, gnaw, foreign",
+    "Silent letters topic — 5 примеров",
+    # ── Phrasal verbs (high engagement)
+    "GET UP, GET ON, GET OVER — разница",
+    "LOOK UP / LOOK OUT / LOOK AFTER",
+    "BREAK UP, BREAK DOWN, BREAK INTO",
+    "PUT OFF vs PUT UP WITH — разница",
+    "PICK UP — 5 значений в реальной речи",
+    # ── Modern slang (2026)
+    "Slay, Bussin, No Cap — что это в 2026",
+    "RIZZ — главное слово gen Z",
+    "DELULU — что значит и когда говорят",
+    "Сленг 2026: Vibe, Lit, Slaps",
+    # ── Pronunciation for Russians
+    "W vs V — самая частая ошибка русских",
+    "TH звук — простая техника",
+    "Английская R — как поставить",
+    "Schwa /ə/ — секрет естественного звука",
+    # ── Grammar traps
+    "Present Perfect vs Past Simple — за 30 сек",
+    "Will vs Going To — точное правило",
+    "Conditional 1 vs 2 — простой способ запомнить",
+    # ── Common confusions
+    "MAKE vs DO — реальная разница",
+    "SAY vs TELL vs SPEAK vs TALK",
+    "BORROW vs LEND — никогда не путай",
+    "DESPITE vs ALTHOUGH — точное правило",
 ]
 
 
@@ -969,9 +1032,9 @@ async def suggest_topics_ai(n: int, api_key: str) -> list[str]:
 
 
 _FORMAT_PROMPTS = {
-    "standard": _AI_SYSTEM,
-    "split":    _AI_SYSTEM_SPLIT,
-    "hot_take": _AI_SYSTEM_HOT,
+    "standard": _AI_SYSTEM     + _STRATEGY_BLOCK,
+    "split":    _AI_SYSTEM_SPLIT + _STRATEGY_BLOCK,
+    "hot_take": _AI_SYSTEM_HOT  + _STRATEGY_BLOCK,
 }
 
 
@@ -1098,42 +1161,105 @@ async def _render(post: Post, folder_name: str) -> None:
 
 # ── CLI ────────────────────────────────────────────────────────────────────────
 
+# Weighted format distribution per the strategy doc:
+# 40% standard, 40% split, ~3% hot_take (≈ 1 per week of 28 videos).
+# For small batches we cap hot_take at most 1.
+_FORMAT_WEIGHTS = {"standard": 0.42, "split": 0.42, "hot_take": 0.16}
+
+
+def _pick_format_for_batch(n: int) -> list[str]:
+    """Distribute formats according to strategy weights, ensuring at most ~1 hot_take per ≥4 videos."""
+    formats: list[str] = []
+    n_hot = 0
+    for _ in range(n):
+        r = random.random()
+        if r < _FORMAT_WEIGHTS["standard"]:
+            formats.append("standard")
+        elif r < _FORMAT_WEIGHTS["standard"] + _FORMAT_WEIGHTS["split"]:
+            formats.append("split")
+        else:
+            # Hot take — limit to ≤1 per 7 videos to avoid burnout / repor­ts
+            if n_hot < max(1, n // 7):
+                formats.append("hot_take")
+                n_hot += 1
+            else:
+                formats.append(random.choice(["standard", "split"]))
+    return formats
+
+
+# Weekly content plan per the strategy doc:
+# 3 split + 3 standard + 1 hot_take, with format spread across the week.
+_WEEKLY_PLAN = [
+    ("split",    "MON"),
+    ("standard", "TUE"),
+    ("split",    "WED"),
+    ("standard", "THU"),
+    ("hot_take", "FRI"),
+    ("standard", "SAT"),
+    ("split",    "SUN"),
+]
+
+
 async def main() -> None:
     parser = argparse.ArgumentParser(description="EngSpeech TikTok video generator")
     parser.add_argument("--topic",  type=str, help='Single AI topic, e.g. "MAKE vs DO"')
     parser.add_argument("--topics", type=str, help='Comma-separated topics')
-    parser.add_argument("--count",  type=int, help="Generate N random AI topics")
-    parser.add_argument("--format", type=str, default="random",
-                        choices=["standard", "split", "hot_take", "random"],
-                        help="Video format. 'random' picks one per topic.")
+    parser.add_argument("--count",  type=int, help="Generate N random AI topics (weighted formats)")
+    parser.add_argument("--format", type=str, default="weighted",
+                        choices=["standard", "split", "hot_take", "weighted", "random"],
+                        help="Format. 'weighted' = 42/42/16 by strategy. 'random' = uniform.")
+    parser.add_argument("--batch",  type=str, choices=["week"],
+                        help="Pre-set batches: 'week' = 7 videos following weekly plan from tiktok.md")
     args = parser.parse_args()
 
     api_key = _load_api_key()
 
-    if args.topic:
+    # ── Topic selection
+    if args.batch == "week":
+        print("📅 Weekly content plan — 7 videos (3 split / 3 standard / 1 hot_take).\n")
+        plan = _WEEKLY_PLAN
+        print("Asking AI for 7 topics covering working categories...")
+        topics = await suggest_topics_ai(7, api_key)
+        topics_with_fmt = list(zip(topics, [p[0] for p in plan], [p[1] for p in plan]))
+    elif args.topic:
         topics = [args.topic]
+        topics_with_fmt = [(args.topic, args.format if args.format not in ("weighted", "random") else "standard", None)]
     elif args.topics:
         topics = [t.strip() for t in args.topics.split(",") if t.strip()]
+        fmts = _resolve_formats(args.format, len(topics))
+        topics_with_fmt = list(zip(topics, fmts, [None] * len(topics)))
     elif args.count:
         print(f"Asking AI to suggest {args.count} topics...")
         topics = await suggest_topics_ai(args.count, api_key)
         print(f"Topics: {topics}\n")
+        fmts = _resolve_formats(args.format, len(topics))
+        topics_with_fmt = list(zip(topics, fmts, [None] * len(topics)))
     else:
-        topics = (await suggest_topics_ai(1, api_key))
+        topics = await suggest_topics_ai(1, api_key)
+        topics_with_fmt = [(topics[0], args.format if args.format not in ("weighted", "random") else random.choice(["standard", "split"]), None)]
 
-    print(f"Generating {len(topics)} video(s) via AI  (format={args.format})...\n")
-    for topic in topics:
-        fmt = args.format if args.format != "random" else random.choice(["standard", "split", "hot_take"])
-        print(f"→ [{fmt}] {topic}")
+    print(f"Generating {len(topics_with_fmt)} video(s)...\n")
+    for topic, fmt, day_tag in topics_with_fmt:
+        tag = f"  ({day_tag})" if day_tag else ""
+        print(f"→ [{fmt}]{tag} {topic}")
         try:
             post = await generate_post_ai(topic, api_key, fmt=fmt)
             print(f"  [{post.tag}]  slug={post.slug}")
-            await _render(post, post.slug)
+            folder_name = f"{day_tag.lower()}_{post.slug}" if day_tag else post.slug
+            await _render(post, folder_name)
         except Exception as e:
             print(f"  ✗ Error: {e}")
         print()
 
     print(f"Done. Output in {OUT_DIR}")
+
+
+def _resolve_formats(format_arg: str, n: int) -> list[str]:
+    if format_arg == "weighted":
+        return _pick_format_for_batch(n)
+    if format_arg == "random":
+        return [random.choice(["standard", "split", "hot_take"]) for _ in range(n)]
+    return [format_arg] * n
 
 
 if __name__ == "__main__":
