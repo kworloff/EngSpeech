@@ -8,9 +8,29 @@
 <div class="alert {% if result.failed == 0 %}alert-success{% else %}alert-warning{% endif %}" style="font-size:14px;">
   Рассылка завершена.
   Отправлено: <strong>{{ result.sent }}</strong>,
-  Ошибок: <strong>{{ result.failed }}</strong>,
+  Ошибок: <strong>{{ result.failed }}</strong>{% if result.blocked %} (из них <span class="text-danger">🚫 заблокировали бота: <strong>{{ result.blocked }}</strong></span>){% endif %},
   Всего получателей: <strong>{{ result.total }}</strong>
-  (сегмент: <strong>{{ result.segment }}</strong>).
+  (сегмент: <strong>{{ result.segment }}</strong>{% if not result.include_blocked %}, заблокировавшие исключены{% endif %}).
+</div>
+{% endif %}
+
+{% if audience %}
+<div class="card" style="max-width:640px; margin-bottom:16px;">
+  <div class="card-title" style="font-size:13px; margin-bottom:12px;">📊 Аудитория</div>
+  <table class="table" style="margin:0; font-size:13px;">
+    <thead><tr><th>Сегмент</th><th class="text-success">🟢 активные</th><th class="text-danger">🚫 заблокировали бота</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Все</strong></td><td class="mono">{{ audience.all.active }}</td><td class="mono text-danger">{{ audience.all.blocked }}</td></tr>
+      {% for plan in ['free','basic','pro','premium'] %}
+        {% if audience[plan] and (audience[plan].active or audience[plan].blocked) %}
+        <tr><td>{{ plan | upper }}</td><td class="mono">{{ audience[plan].active }}</td><td class="mono text-danger">{{ audience[plan].blocked }}</td></tr>
+        {% endif %}
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="text-muted" style="font-size:12px; margin-top:8px;">
+    🚫 — пользователи, которые заблокировали бота. По умолчанию исключаются из рассылки.
+  </div>
 </div>
 {% endif %}
 
@@ -47,6 +67,12 @@
       <label>Текст сообщения (поддерживается HTML: &lt;b&gt;, &lt;i&gt;, &lt;a&gt;, &lt;code&gt; и т.д.)</label>
       <textarea name="text" id="broadcastText" rows="8" placeholder="Введите текст рассылки...&#10;&#10;Поддерживается HTML-разметка Telegram:&#10;&lt;b&gt;жирный&lt;/b&gt;, &lt;i&gt;курсив&lt;/i&gt;, &lt;a href=&quot;...&quot;&gt;ссылка&lt;/a&gt;" required></textarea>
     </div>
+    <div class="form-group">
+      <label style="font-weight:normal;">
+        <input type="checkbox" name="include_blocked" value="1">
+        Включить пользователей, которые заблокировали бота (отправка к ним вернёт ошибку, но обновит статус)
+      </label>
+    </div>
     <button type="submit" class="btn btn-danger" onclick="return confirm('Вы уверены? Сообщение будет отправлено всем пользователям выбранного сегмента.')">
       📢 Отправить рассылку
     </button>
@@ -71,7 +97,7 @@
 <div class="section-title">История рассылок</div>
 <div class="card">
   <table class="table">
-    <thead><tr><th>Дата</th><th>Сегмент</th><th>Отправлено</th><th>Ошибки</th><th>Текст</th></tr></thead>
+    <thead><tr><th>Дата</th><th>Сегмент</th><th>Отправлено</th><th>Ошибки</th><th>🚫 заблок.</th><th>Текст</th></tr></thead>
     <tbody>
     {% for h in history %}
     <tr>
@@ -79,6 +105,7 @@
       <td>{{ h.segment }}</td>
       <td class="text-success">{{ h.sent }}</td>
       <td class="text-danger">{{ h.failed }}</td>
+      <td class="text-danger">{{ h.blocked or 0 }}</td>
       <td class="text-muted" style="max-width:200px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">{{ h.text }}</td>
     </tr>
     {% endfor %}

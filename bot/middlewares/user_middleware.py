@@ -29,6 +29,12 @@ class UserMiddleware(BaseMiddleware):
             )
             await reset_daily_limits_if_needed(session, user)
 
+            # User reached us → они нас явно разблокировали (если были помечены)
+            if user.is_blocked:
+                user.is_blocked = False
+                user.blocked_at = None
+                await session.commit()
+
             if user.is_banned and tg_user.id != ADMIN_ID:
                 if hasattr(event, "answer"):
                     await event.answer("🚫 Ваш аккаунт заблокирован. Обратитесь в поддержку.")

@@ -38,6 +38,7 @@
           <th>Тариф</th>
           <th>XP</th>
           <th>Стрик</th>
+          <th>Статус</th>
           <th>Регистрация</th>
           <th></th>
         </tr>
@@ -53,12 +54,13 @@
           <td><span class="badge badge-{{ u.subscription }}">{{ u.subscription | upper }}</span></td>
           <td class="text-accent mono">{{ u.xp }}</td>
           <td>{% if u.streak > 0 %}🔥 {{ u.streak }}{% else %}<span class="text-muted">0</span>{% endif %}</td>
+          <td>{% if u.is_blocked %}<span class="text-danger" title="Заблокировал бота{% if u.blocked_at %} · {{ u.blocked_at.strftime('%d.%m.%Y') }}{% endif %}">🚫 блок бота</span>{% elif u.is_banned %}<span class="text-danger">⛔ забанен</span>{% else %}<span class="text-success">🟢 активен</span>{% endif %}</td>
           <td class="text-muted">{{ u.created_at.strftime('%d.%m.%Y') if u.created_at else '—' }}</td>
           <td><a href="/crm/users/{{ u.id }}" class="btn btn-secondary btn-sm">Открыть</a></td>
         </tr>
         {% else %}
         <tr>
-          <td colspan="9" class="text-muted" style="text-align:center; padding:24px;">Пользователи не найдены</td>
+          <td colspan="10" class="text-muted" style="text-align:center; padding:24px;">Пользователи не найдены</td>
         </tr>
         {% endfor %}
       </tbody>

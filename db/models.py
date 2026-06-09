@@ -42,6 +42,8 @@ class User(Base):
     subscription_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     subscription_via_promo: Mapped[bool] = mapped_column(Boolean, default=False)
     is_banned: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_blocked: Mapped[bool] = mapped_column(Boolean, default=False, index=True)  # user blocked the bot
+    blocked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     tokens: Mapped[int] = mapped_column(Integer, default=0)
 
     messages_today: Mapped[int] = mapped_column(Integer, default=0)
