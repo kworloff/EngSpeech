@@ -18,8 +18,26 @@ from sqlalchemy import select
 
 from services.ai_service import extract_content_vocab, generate_content_quiz
 from services.content_service import fetch_content
+from services.course_service import (
+    GATE_THRESHOLD,
+    SECTIONS,
+    SECTION_BY_SLUG,
+    avg_score,
+    ensure_progress,
+    final_quiz_score,
+    get_course,
+    get_courses_for_section,
+    get_progress,
+    get_progress_map,
+    get_section_stats,
+    is_unlocked_with,
+    medal_for,
+    progress_bar,
+    record_final_quiz,
+    record_lesson_result,
+)
 from services.funnel_service import log_event
-from services.lesson_service import check_lesson_answer, generate_lesson
+from services.lesson_service import check_lesson_answer, generate_course_final_quiz, generate_lesson
 from services.token_service import TOKEN_COSTS, deduct_tokens
 from services.vocab_service import save_words
 from services.xp_service import award_xp
@@ -142,29 +160,373 @@ async def menu_real_english(message: Message, user: User) -> None:
     )
 
 
+def _sections_kb(stats: dict[str, int]) -> InlineKeyboardMarkup:
+    buttons = []
+    for s in SECTIONS:
+        count = stats.get(s["slug"], 0)
+        if count == 0:
+            continue
+        suffix = f"  ·  {count} {_pluralize_courses(count)}"
+        buttons.append([InlineKeyboardButton(
+            text=f"{s['emoji']} {s['title']}{suffix}",
+            callback_data=f"lesson:section:{s['slug']}",
+        )])
+    buttons.append([InlineKeyboardButton(
+        text="🎓 По моим слабым местам",
+        callback_data="lesson:weak",
+    )])
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def _pluralize_courses(n: int) -> str:
+    if 11 <= n % 100 <= 14:
+        return "курсов"
+    last = n % 10
+    if last == 1:
+        return "курс"
+    if 2 <= last <= 4:
+        return "курса"
+    return "курсов"
+
+
+async def _render_sections(target, user: User, session: AsyncSession) -> None:
+    stats = await get_section_stats(session)
+    streak = int(getattr(user, "streak", 0) or 0)
+    streak_line = f"\n\n🔥 <i>Твой стрик: {streak} {'день' if streak == 1 else 'дня' if 2 <= streak % 10 <= 4 and not (11 <= streak % 100 <= 14) else 'дней'}</i>" if streak else ""
+    text = (
+        "📚 <b>Разделы уроков</b>\n"
+        "━━━━━━━━━━━━━━━━━\n\n"
+        "Структурированные курсы — теория, упражнения, прогресс.\n"
+        "Выбери раздел 👇" + streak_line
+    )
+    await target.answer(text, reply_markup=_sections_kb(stats))
+
+
 @router.message(F.text == "🎯 Уроки")
-async def menu_lessons(message: Message, user: User) -> None:
+async def menu_lessons(message: Message, user: User, session: AsyncSession) -> None:
+    await _render_sections(message, user, session)
+
+
+@router.callback_query(F.data == "lesson:sections")
+async def cb_lesson_sections(call: CallbackQuery, user: User, session: AsyncSession) -> None:
+    try:
+        await call.answer()
+    except Exception:
+        pass
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+    await _render_sections(call.message, user, session)
+
+
+# ── Раздел → список курсов с прогрессом ──────────────────────────────────────
+
+_STATUS_DONE     = "🟢"
+_STATUS_PROGRESS = "🟡"
+_STATUS_NEXT     = "🔥"
+_STATUS_LOCKED   = "🔒"
+
+
+def _course_status(progress, total: int, unlocked: bool) -> str:
+    if not unlocked:
+        return _STATUS_LOCKED
+    if progress and progress.completed_at:
+        return _STATUS_DONE
+    if progress and progress.current_idx > 0:
+        return _STATUS_PROGRESS
+    return _STATUS_NEXT
+
+
+def _section_kb(courses, progress_map, user_unlock_map) -> InlineKeyboardMarkup:
+    buttons = []
+    for c in courses:
+        unlocked = user_unlock_map.get(c.id, False)
+        if not unlocked:
+            buttons.append([InlineKeyboardButton(
+                text=f"🔒 {c.level} · {c.title}",
+                callback_data=f"lesson:locked:{c.id}",
+            )])
+            continue
+        p = progress_map.get(c.id)
+        total = len(c.topics or [])
+        done = p.current_idx if p else 0
+        status = _course_status(p, total, True)
+        buttons.append([InlineKeyboardButton(
+            text=f"{status} {c.level} · {c.title}  {done}/{total}",
+            callback_data=f"lesson:course:{c.id}",
+        )])
+    buttons.append([InlineKeyboardButton(text="◀️ Назад", callback_data="lesson:sections")])
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+@router.callback_query(F.data.startswith("lesson:section:"))
+async def cb_lesson_section(call: CallbackQuery, user: User, session: AsyncSession) -> None:
+    try:
+        await call.answer()
+    except Exception:
+        pass
+    slug = call.data.split(":")[2]
+    section = SECTION_BY_SLUG.get(slug)
+    if not section:
+        return
+    courses = await get_courses_for_section(session, slug)
+    progress_map = await get_progress_map(session, user.id, [c.id for c in courses])
+    unlock_map = {c.id: await is_unlocked_with(progress_map, c) for c in courses}
+
+    lines = [
+        f"{section['emoji']} <b>{section['title'].upper()}</b>",
+        "━━━━━━━━━━━━━━━━━",
+        "",
+    ]
+    for c in courses:
+        unlocked = unlock_map[c.id]
+        p = progress_map.get(c.id)
+        total = len(c.topics or [])
+        done = p.current_idx if p else 0
+        status = _course_status(p, total, unlocked)
+        bar = progress_bar(done, total)
+        # Medal: prefer final quiz score, fall back to average lesson score
+        fq = final_quiz_score(p)
+        medal = medal_for(fq) if fq is not None else (
+            medal_for(avg_score(p)) if p and p.completed_at else ""
+        )
+
+        if not unlocked:
+            gate = await get_course(session, c.gate_course_id) if c.gate_course_id else None
+            gate_title = gate.title if gate else "предыдущий курс"
+            lines.append(
+                f"{_STATUS_LOCKED} <b>{c.level} · {c.title}</b>\n"
+                f"   <i>откроется на {GATE_THRESHOLD}% курса «{gate_title}»</i>\n"
+            )
+            continue
+
+        meta = "пройден" if (p and p.completed_at) else (
+            "в процессе" if done > 0 else "следующий"
+        )
+        lines.append(
+            f"{status} <b>{c.level} · {c.title}</b>  {medal}\n"
+            f"   <code>{bar}</code>  {done}/{total} · <i>{meta}</i>\n"
+        )
+
+    try:
+        await call.message.edit_text("\n".join(lines), reply_markup=_section_kb(courses, progress_map, unlock_map))
+    except TelegramBadRequest:
+        await call.message.answer("\n".join(lines), reply_markup=_section_kb(courses, progress_map, unlock_map))
+
+
+@router.callback_query(F.data.startswith("lesson:locked:"))
+async def cb_locked(call: CallbackQuery) -> None:
+    await call.answer("Этот курс пока заблокирован — пройди предыдущий ≥70%.", show_alert=True)
+
+
+# ── Курс → список уроков + кнопка начала ─────────────────────────────────────
+
+def _course_kb(course, progress) -> InlineKeyboardMarkup:
+    total = len(course.topics or [])
+    cur = progress.current_idx if progress else 0
+    fq = final_quiz_score(progress)
+    buttons = []
+    if cur < total:
+        label = "▶️ Начать урок" if cur == 0 else "▶️ Продолжить"
+        buttons.append([InlineKeyboardButton(
+            text=f"{label}  ({cur + 1}/{total})",
+            callback_data=f"lesson:course_next:{course.id}",
+        )])
+    else:
+        if fq is None:
+            buttons.append([InlineKeyboardButton(
+                text="🎯 Финальный квиз — 10 вопросов",
+                callback_data=f"lesson:course_quiz:{course.id}",
+            )])
+        else:
+            buttons.append([InlineKeyboardButton(
+                text=f"🔁 Перепройти финальный квиз  ({fq}%)",
+                callback_data=f"lesson:course_quiz:{course.id}",
+            )])
+        buttons.append([InlineKeyboardButton(
+            text="🔄 Пройти курс ещё раз",
+            callback_data=f"lesson:course_restart:{course.id}",
+        )])
+    buttons.append([InlineKeyboardButton(
+        text="◀️ К курсам",
+        callback_data=f"lesson:section:{course.section_slug}",
+    )])
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+@router.callback_query(F.data.startswith("lesson:course:"))
+async def cb_course(call: CallbackQuery, user: User, session: AsyncSession) -> None:
+    try:
+        await call.answer()
+    except Exception:
+        pass
+    cid = int(call.data.split(":")[2])
+    course = await get_course(session, cid)
+    if not course:
+        return
+    progress = await get_progress(session, user.id, cid)
+    cur = progress.current_idx if progress else 0
+    topics = course.topics or []
+    total = len(topics)
+    scores = {s.get("idx"): int(s.get("pct", 0)) for s in (progress.scores or [])} if progress else {}
+
+    bar = progress_bar(cur, total, width=10)
+    section = SECTION_BY_SLUG.get(course.section_slug, {})
+    head_emoji = section.get("emoji", "📘")
+
+    lines = [
+        f"{head_emoji} <b>{course.level} · {course.title.upper()}</b>",
+        "━━━━━━━━━━━━━━━━━",
+        f"<code>{bar}</code>  {cur}/{total}",
+        "",
+        f"<i>{course.description}</i>" if course.description else "",
+        "",
+    ]
+    for i, topic in enumerate(topics):
+        if i < cur:
+            pct = scores.get(i, 0)
+            badge = "✅" + (f"  <i>{pct}%</i>" if pct else "")
+            lines.append(f"{badge}  {i + 1}. {topic}")
+        elif i == cur:
+            lines.append(f"{_STATUS_NEXT}  <b>{i + 1}. {topic}</b>  ← ты тут")
+        else:
+            lines.append(f"{_STATUS_LOCKED}  <i>{i + 1}. {topic}</i>")
+    if cur >= total:
+        lines.append("")
+        lines.append("🎓 <b>Курс пройден!</b>")
+        fq = final_quiz_score(progress)
+        if fq is None:
+            lines.append("🎯 <i>Доступен финальный квиз на 10 вопросов</i>")
+        else:
+            lines.append(f"🎯 Финальный квиз: <b>{fq}%</b> {medal_for(fq)}")
+
+    try:
+        await call.message.edit_text("\n".join(l for l in lines if l != ""), reply_markup=_course_kb(course, progress))
+    except TelegramBadRequest:
+        await call.message.answer("\n".join(l for l in lines if l != ""), reply_markup=_course_kb(course, progress))
+
+
+@router.callback_query(F.data.startswith("lesson:course_next:"))
+async def cb_course_next(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
+    try:
+        await call.answer()
+    except Exception:
+        pass
+    cid = int(call.data.split(":")[2])
+    course = await get_course(session, cid)
+    if not course:
+        return
+    progress = await ensure_progress(session, user.id, cid)
+    topics = course.topics or []
+    if progress.current_idx >= len(topics):
+        await call.message.answer("🎓 Этот курс уже пройден. Начни заново или выбери другой.")
+        return
+    topic = topics[progress.current_idx]
+    # Save course context in FSM so _finish_lesson can advance progress
+    await state.update_data(course_id=cid, course_lesson_idx=progress.current_idx)
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+    await session.commit()
+    await _start_lesson(call.message, user, session, state, topic)
+
+
+@router.callback_query(F.data.startswith("lesson:course_quiz:"))
+async def cb_course_quiz(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
+    try:
+        await call.answer()
+    except Exception:
+        pass
+    cid = int(call.data.split(":")[2])
+    course = await get_course(session, cid)
+    if not course:
+        return
+    progress = await get_progress(session, user.id, cid)
+    total = len(course.topics or [])
+    if not progress or progress.current_idx < total:
+        await call.answer("Сначала пройди все уроки курса.", show_alert=True)
+        return
+
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+    await call.message.bot.send_chat_action(call.message.chat.id, "typing")
+
+    use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
+    quiz = await generate_course_final_quiz(course.title, course.topics or [], user.level, use_pro=use_pro)
+    if not quiz:
+        await call.message.answer("Не получилось собрать квиз. Попробуй ещё раз.")
+        return
+
+    await state.set_state(Lesson.in_progress)
+    await state.update_data(
+        topic=f"Финальный квиз: {course.title}",
+        lesson={"exercises": quiz["exercises"]},
+        idx=0,
+        correct=0,
+        course_id=cid,
+        course_final_quiz=True,
+    )
+
+    section = SECTION_BY_SLUG.get(course.section_slug, {})
+    emoji = section.get("emoji", "📘")
+    n = len(quiz["exercises"])
+    await call.message.answer(
+        f"🎯 <b>Финальный квиз — {course.title.upper()}</b>\n"
+        f"━━━━━━━━━━━━━━━━━\n\n"
+        f"{emoji} {n} вопросов по всем темам курса.\n"
+        f"≥80% — золотая медаль 🥇\n\n"
+        f"<i>Поехали 👇</i>"
+    )
+    await _send_exercise(call.message, state)
+
+
+@router.callback_query(F.data.startswith("lesson:course_restart:"))
+async def cb_course_restart(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
+    try:
+        await call.answer()
+    except Exception:
+        pass
+    cid = int(call.data.split(":")[2])
+    progress = await get_progress(session, user.id, cid)
+    if progress:
+        progress.current_idx = 0
+        progress.completed_at = None
+        await session.commit()
+    # Re-render the course
+    call.data = f"lesson:course:{cid}"
+    await cb_course(call, user, session)
+
+
+# ── Старое меню weak-topics — переоткрываем как раздел ───────────────────────
+
+@router.callback_query(F.data == "lesson:weak")
+async def cb_lesson_weak(call: CallbackQuery, user: User) -> None:
+    try:
+        await call.answer()
+    except Exception:
+        pass
     weak = user.weak_topics or []
     has_history = bool(user.lessons_history)
     if not weak:
-        await message.answer(
-            "🎯 <b>Уроки</b>\n\n"
+        await call.message.answer(
+            "🎓 <b>По моим слабым местам</b>\n\n"
             "У тебя пока нет определённых слабых мест.\n"
             "Пройди тест уровня командой /resetlevel — после него подберём персональные уроки.\n\n"
             "А пока — попробуй случайный урок 👇",
             reply_markup=_menu_kb(weak, has_history),
         )
         return
-
     text = (
-        "🎯 <b>Уроки по твоим слабым местам</b>\n\n"
+        "🎓 <b>По моим слабым местам</b>\n\n"
         "Выбери тему — короткое объяснение и 5 заданий с проверкой.\n"
-        "За каждое верное упражнение +5 XP, за прохождение +5 XP.\n"
-        "Освоение темы (≥80%) — бонус +50 XP.\n"
         "Закроешь тему на ≥80% — она уйдёт из списка слабых.\n\n"
         "<b>Твои темы:</b>"
     )
-    await message.answer(text, reply_markup=_menu_kb(weak, has_history))
+    await call.message.answer(text, reply_markup=_menu_kb(weak, has_history))
 
 
 def _lesson_paywall_kb() -> InlineKeyboardMarkup:
@@ -316,7 +678,59 @@ async def _finish_lesson(target, state: FSMContext, user: User, session: AsyncSe
     total = len(data["lesson"].get("exercises", []))
     correct = data["correct"]
     percent = int(correct / total * 100) if total else 0
+    course_id = data.get("course_id")
+    course_lesson_idx = data.get("course_lesson_idx")
+    is_course_final = bool(data.get("course_final_quiz"))
     await state.clear()
+
+    # ── Финальный квиз курса — отдельный финиш с медалью ──
+    if is_course_final and course_id is not None:
+        progress = await record_final_quiz(session, user.id, int(course_id), percent)
+        course = await get_course(session, int(course_id))
+        await award_xp(session, user, "lesson_complete")
+        if percent >= 80:
+            await award_xp(session, user, "lesson_mastered")
+        await session.commit()
+        medal = medal_for(percent)
+        result_line = "🏆 <b>Курс отжат на максимум!</b>" if percent >= 80 else \
+                      ("👍 <b>Хороший результат</b>" if percent >= 60 else "📚 <i>Можешь лучше — попробуй ещё раз.</i>")
+        await target.answer(
+            f"🎯 <b>Финальный квиз завершён</b>\n"
+            f"━━━━━━━━━━━━━━━━━\n\n"
+            f"Курс: <b>{course.title if course else ''}</b>\n"
+            f"Результат: <b>{correct} / {total}</b> · {percent}% {medal}\n\n"
+            f"{result_line}",
+            reply_markup=_course_finish_kb(int(course_id)),
+        )
+        return
+
+    # Advance course progress (if this lesson was launched from a structured course)
+    course_complete_text = ""
+    if course_id is not None and course_lesson_idx is not None:
+        progress = await record_lesson_result(
+            session, user.id, int(course_id), int(course_lesson_idx), percent,
+        )
+        course = await get_course(session, int(course_id))
+        if course:
+            total_in_course = len(course.topics or [])
+            if percent >= GATE_THRESHOLD:
+                if progress.completed_at and progress.current_idx >= total_in_course:
+                    avg = avg_score(progress)
+                    medal = medal_for(avg)
+                    course_complete_text = (
+                        f"\n\n🎓 <b>Курс «{course.title}» пройден!</b> {medal}\n"
+                        f"Средний результат: <b>{avg}%</b>"
+                    )
+                else:
+                    course_complete_text = (
+                        f"\n\n📘 <i>Курс «{course.title}»: "
+                        f"{progress.current_idx}/{total_in_course}</i>"
+                    )
+            else:
+                course_complete_text = (
+                    f"\n\n📘 <i>В курсе «{course.title}» урок не зачтён "
+                    f"(нужно ≥{GATE_THRESHOLD}%) — попробуй снова.</i>"
+                )
 
     # История уроков: лучший результат + кол-во попыток
     history = dict(user.lessons_history or {})
@@ -368,15 +782,24 @@ async def _finish_lesson(target, state: FSMContext, user: User, session: AsyncSe
         if attempts > 1 else ""
     )
 
+    finish_kb = _course_finish_kb(int(course_id)) if course_id is not None else _finish_kb(topic)
     await target.answer(
         f"🎓 <b>Урок завершён</b>\n\n"
         f"Тема: <b>{topic}</b>\n"
         f"Результат: <b>{correct} / {total}</b> · {percent}%{history_line}\n"
         f"+5 XP за прохождение"
         + penalty_text
-        + bonus_text,
-        reply_markup=_finish_kb(topic),
+        + bonus_text
+        + course_complete_text,
+        reply_markup=finish_kb,
     )
+
+
+def _course_finish_kb(course_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="▶️ К курсу", callback_data=f"lesson:course:{course_id}")],
+        [InlineKeyboardButton(text="📚 К разделам", callback_data="lesson:sections")],
+    ])
 
 
 # ── Triggers ──────────────────────────────────────────────────────────────────

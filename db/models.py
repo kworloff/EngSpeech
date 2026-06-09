@@ -219,3 +219,35 @@ class GiftCode(Base):
     days: Mapped[int] = mapped_column(Integer)
     activated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LessonCourse(Base):
+    """Структурированный курс — упорядоченный список тем, который пользователь проходит последовательно."""
+    __tablename__ = "lesson_courses"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    section_slug: Mapped[str] = mapped_column(String(32), index=True)  # grammar / phrasal / false_friends / pronunciation / slang
+    slug: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    title: Mapped[str] = mapped_column(String(128))
+    description: Mapped[str] = mapped_column(String(256), default="")
+    level: Mapped[str] = mapped_column(String(8))     # A1..C2
+    order: Mapped[int] = mapped_column(Integer, default=0)
+    topics: Mapped[list] = mapped_column(JSONB, default=list)   # ["Present Perfect basics", "just/already/yet", ...]
+    gate_course_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("lesson_courses.id", ondelete="SET NULL"), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class UserCourseProgress(Base):
+    """Прогресс пользователя по курсу: индекс текущего урока + массив результатов."""
+    __tablename__ = "user_course_progress"
+    __table_args__ = (
+        UniqueConstraint("user_id", "course_id", name="uq_user_course"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    course_id: Mapped[int] = mapped_column(Integer, ForeignKey("lesson_courses.id", ondelete="CASCADE"), index=True)
+    current_idx: Mapped[int] = mapped_column(Integer, default=0)       # индекс следующего урока для прохождения
+    scores: Mapped[list] = mapped_column(JSONB, default=list)          # [{"idx":0,"pct":80}, ...]
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

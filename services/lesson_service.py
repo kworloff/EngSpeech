@@ -56,6 +56,38 @@ Return ONLY valid JSON, no markdown, no other text:
 Exercises must be at level {level} difficulty and laser-focused on the grammar/vocabulary rule of the topic."""
 
 
+COURSE_FINAL_QUIZ_PROMPT = """You are an English teacher building a FINAL QUIZ that covers an entire course at level {level}.
+
+Course title: "{course_title}"
+Course topics (these were the lessons taught in order):
+{topics_block}
+
+Generate ONE comprehensive final quiz of EXACTLY 10 exercises that tests the student on ALL course topics combined. Mix exercise types:
+- ~4 "choice" (4 options)
+- ~3 "fill" (fill-in-the-blank — the blank must replace a grammar element, never a noun)
+- ~3 "translate" (Ru→En)
+
+STRICT rules:
+1. EVERY topic from the list above must be represented by at least 1 exercise.
+2. Difficulty matches level {level}.
+3. Hints must point to the RULE/CATEGORY, never reveal the answer word.
+4. For "fill": never put the answer or its translation in the prompt.
+5. For "choice": all 4 options must be plausible — wrong options should be common mistakes.
+
+Return ONLY valid JSON, no markdown:
+
+{{
+  "exercises": [
+    {{"type": "choice", "prompt": "...", "options": ["a","b","c","d"], "correct": 1, "hint": "..."}},
+    {{"type": "fill", "prompt": "I ___ never been there.", "answer": "have", "hint": "Какой вспомогательный глагол для I/you/we/they?"}},
+    {{"type": "translate", "prompt": "Я ещё не закончил.", "answer": "I haven't finished yet", "hint": "Подумай о позиции наречия."}},
+    ...
+  ]
+}}
+
+Total: exactly 10 exercises."""
+
+
 CHECK_LESSON_ANSWER_PROMPT = """You are checking a student's answer to an English grammar exercise. The student is being graded on grammar completeness, not just on the topic-specific part.
 
 Reply with valid JSON only, no other text:
@@ -107,6 +139,43 @@ async def generate_lesson(topic: str, level: str, use_pro: bool = False) -> dict
         data = json.loads(raw)
         # Валидация структуры
         if not isinstance(data.get("exercises"), list) or len(data["exercises"]) < 3:
+            return None
+        return data
+    except Exception:
+        return None
+
+
+async def generate_course_final_quiz(
+    course_title: str, topics: list[str], level: str, use_pro: bool = False,
+) -> dict | None:
+    """Generate a 10-question final quiz covering all course topics."""
+    topics_block = "\n".join(f"- {t}" for t in topics)
+    system = COURSE_FINAL_QUIZ_PROMPT.format(
+        level=level, course_title=course_title, topics_block=topics_block,
+    )
+    model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
+    try:
+        async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
+            response = await client.post(
+                "/chat/completions",
+                headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
+                json={
+                    "model": model,
+                    "messages": [
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": f"Generate the final quiz for course «{course_title}»."},
+                    ],
+                },
+                timeout=60,
+            )
+            response.raise_for_status()
+        raw = response.json()["choices"][0]["message"]["content"].strip()
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
+                raw = raw[4:]
+        data = json.loads(raw)
+        if not isinstance(data.get("exercises"), list) or len(data["exercises"]) < 6:
             return None
         return data
     except Exception:
