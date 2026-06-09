@@ -107,7 +107,7 @@ class Line:
 
 @dataclass
 class Slide:
-    lines:       list
+    lines:       list  = field(default_factory=list)
     duration:    float = 2.8
     # Split-screen mode (used when post.format == "split"):
     is_split:    bool  = False
@@ -115,6 +115,10 @@ class Slide:
     right_title: str   = ""
     left_lines:  list  = field(default_factory=list)   # list of Line
     right_lines: list  = field(default_factory=list)
+    # Free-form sub-format payload for non-standard formats
+    # kind ∈ "" | "quiz_question" | "quiz_timer" | "quiz_reveal" | "dict" | "pov"
+    kind:        str   = ""
+    data:        dict  = field(default_factory=dict)
 
 
 @dataclass
@@ -126,7 +130,7 @@ class Post:
     slug:      str  = "post"
     caption:   str  = ""
     hashtags:  str  = ""
-    format:    str  = "standard"   # "standard" | "split" | "hot_take"
+    format:    str  = "standard"   # "standard"|"split"|"hot_take"|"quiz"|"dict"|"pov"
 
 
 def _T(t, c=WHITE):  return Line(t, c, 108, bold=True)
@@ -646,10 +650,561 @@ def _hero_bloom(img: Image.Image, x: int, y: int, radius_px: int,
     return Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
 
 
+# ── Alternate backgrounds (for new formats) ───────────────────────────────────
+
+_PAPER_CACHE: np.ndarray | None = None
+
+def _make_bg_paper() -> np.ndarray:
+    """Cream paper background for dict-style cards. Subtle warm vignette, no glow."""
+    global _PAPER_CACHE
+    if _PAPER_CACHE is not None:
+        return _PAPER_CACHE.copy()
+    base = np.array([248, 244, 232], dtype=np.uint8)
+    arr = np.tile(base, (H, W, 1)).reshape(H, W, 3).astype(np.uint8)
+    # very subtle warm vignette
+    cx, cy = W / 2, H / 2
+    ys = np.arange(H)[:, None]; xs = np.arange(W)[None, :]
+    d = np.sqrt(((xs - cx) / W) ** 2 + ((ys - cy) / H) ** 2)
+    v = np.clip(1 - d * 0.35, 0.85, 1.0)[:, :, None]
+    arr = np.clip(arr * v, 0, 255).astype(np.uint8)
+    _PAPER_CACHE = arr
+    return arr.copy()
+
+
+_POV_CACHE: np.ndarray | None = None
+
+def _make_bg_cinema() -> np.ndarray:
+    """Cinematic dark background with letterbox bars baked in."""
+    global _POV_CACHE
+    if _POV_CACHE is not None:
+        return _POV_CACHE.copy()
+    arr = np.zeros((H, W, 3), dtype=np.uint8)
+    # deep slate gradient
+    t = np.linspace(0, 1, H)
+    top = np.array([14, 14, 22], dtype=np.float32)
+    bot = np.array([22, 18, 38], dtype=np.float32)
+    for c in range(3):
+        col = (top[c] * (1 - t) + bot[c] * t)
+        arr[:, :, c] = col[:, None]
+    cx, cy = W / 2, H / 2
+    ys = np.arange(H)[:, None]; xs = np.arange(W)[None, :]
+    d = np.sqrt(((xs - cx) / W) ** 2 + ((ys - cy) / H) ** 2)
+    v = np.clip(1 - d * 1.0, 0.20, 1.0)[:, :, None]
+    arr = np.clip(arr * v, 0, 255).astype(np.uint8)
+    # Letterbox black bars (cinematic 2.35:1 feel inside 9:16)
+    arr[:240, :, :] = 0
+    arr[-240:, :, :] = 0
+    _POV_CACHE = arr
+    return arr.copy()
+
+
+# ── Chat / iMessage helpers ──── (reserved for future formats) ────────────────
+
+
+# ── Quiz renderer ─────────────────────────────────────────────────────────────
+
+def _quiz_option_card(img: Image.Image, x: int, y: int, w: int, h: int,
+                      letter: str, text: str,
+                      state: str = "idle",         # "idle" | "correct" | "wrong"
+                      alpha: int = 255) -> Image.Image:
+    """Draw one A/B/C option as a rounded card. Composites only the card region (fast)."""
+    if state == "correct":
+        fill   = (24, 70, 44, int(220 * alpha / 255))
+        border = (*GREEN, alpha)
+        accent = GREEN
+    elif state == "wrong":
+        fill   = (70, 22, 28, int(160 * alpha / 255))
+        border = (*RED, int(180 * alpha / 255))
+        accent = RED
+    else:
+        fill   = (28, 26, 70, int(210 * alpha / 255))
+        border = (*BRAND_LIGHT, int(180 * alpha / 255))
+        accent = BRAND_LIGHT
+
+    # Build a small RGBA overlay only the size of the card region — avoids
+    # alpha-compositing the full 1080×1920 canvas per card.
+    pad = 8
+    ow, oh = w + pad * 2, h + pad * 2
+    overlay = Image.new("RGBA", (ow, oh), (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+    od.rounded_rectangle([pad, pad, pad + w, pad + h], radius=28, fill=fill,
+                         outline=border, width=4)
+
+    chip_r = h // 2 - 14
+    cx_local = pad + 30 + chip_r
+    cy_local = pad + h // 2
+    od.ellipse([cx_local - chip_r, cy_local - chip_r,
+                cx_local + chip_r, cy_local + chip_r],
+               fill=(*accent, int(230 * alpha / 255)))
+
+    img.paste(overlay, (x - pad, y - pad), overlay)
+    draw = ImageDraw.Draw(img)
+    cx = x + 30 + chip_r
+    cy = y + h // 2
+    f_letter = _fnt(56, bold=True)
+    draw.text((cx, cy), letter, font=f_letter, fill=(WHITE if state != "idle" else (10, 10, 30)), anchor="mm")
+
+    # Option text
+    f_text = _fnt(48, bold=True)
+    tx = x + 30 + chip_r * 2 + 36
+    # wrap if needed
+    max_text_w = w - (tx - x) - 60
+    lines = _wrap(text, f_text, max_text_w)
+    line_h = f_text.getbbox("Ag")[3] + 12
+    total_h = line_h * len(lines)
+    ty = y + h // 2 - total_h // 2 + line_h // 2 - 4
+    for ln_text in lines:
+        draw.text((tx, ty), ln_text, font=f_text, fill=WHITE, anchor="lm")
+        ty += line_h
+
+    if state == "correct":
+        # checkmark on the right
+        rx = x + w - 60
+        ry = y + h // 2
+        draw.text((rx, ry), "✓", font=_fnt(72, bold=True), fill=GREEN, anchor="mm")
+    elif state == "wrong":
+        rx = x + w - 60
+        ry = y + h // 2
+        draw.text((rx, ry), "✕", font=_fnt(64, bold=True), fill=RED, anchor="mm")
+
+    return img
+
+
+def _render_quiz_slide(post: Post, slide, particles, slide_idx, frame, total_frames):
+    arr = _make_bg()
+    arr = _add_light_sweep(arr, frame, slide_idx, total_frames)
+    arr = _render_particles(arr, particles, frame + slide_idx * 300)
+    arr = _add_grain(arr, frame + slide_idx * 300)
+    img = Image.fromarray(arr)
+
+    enter_frames = int(total_frames * 0.30)
+    exit_frames  = int(total_frames * 0.12)
+    exit_start   = total_frames - exit_frames
+    if frame >= exit_start:
+        exit_t = (frame - exit_start) / max(exit_frames, 1)
+        exit_alpha = int((1 - _ease_in_out(exit_t)) * 255)
+    else:
+        exit_alpha = 255
+
+    data = slide.data or {}
+
+    if slide.kind == "quiz_cta":
+        n_total = int(data.get("count", 0) or 0)
+        # Big headline
+        head_y = 600
+        hp = _ease_out_back(min(1.0, frame / max(_f(0.30), 1)), overshoot=1.3)
+        if hp > 0:
+            ha = int(min(1.0, frame / max(_f(0.25), 1)) * exit_alpha)
+            hf = _fnt(108, bold=True)
+            for i, ln in enumerate(["СКОЛЬКО", "УГАДАЛ?"]):
+                _glow_text(img, W // 2, head_y + i * 130, ln, hf, YELLOW,
+                           radius=18, strength=0.8)
+        # Score chip
+        chip_y = head_y + 320
+        cp = (frame - _f(0.35)) / _f(0.40) if frame >= _f(0.35) else 0
+        cp = _ease_out_back(max(0.0, min(1.0, cp)), overshoot=1.5)
+        if cp > 0 and n_total:
+            ca = int(cp * exit_alpha)
+            chip_text = f"_ / {n_total}"
+            cf = _fnt(140, bold=True)
+            tw = cf.getbbox(chip_text)[2] + 100
+            th = 200
+            cx = (W - tw) // 2
+            overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            od = ImageDraw.Draw(overlay)
+            od.rounded_rectangle([cx, chip_y, cx + tw, chip_y + th], radius=40,
+                                 fill=(30, 28, 80, int(220 * ca / 255)),
+                                 outline=(*BRAND_LIGHT, ca), width=5)
+            img = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
+            ImageDraw.Draw(img).text((W // 2, chip_y + th // 2), chip_text,
+                                     font=cf, fill=WHITE, anchor="mm")
+        # CTA line
+        cta_y = chip_y + 320
+        tp = (frame - _f(0.70)) / _f(0.40) if frame >= _f(0.70) else 0
+        tp = _ease_out_cubic(max(0.0, min(1.0, tp)))
+        if tp > 0:
+            ta = int(tp * exit_alpha)
+            tf = _fnt(56, bold=True)
+            ImageDraw.Draw(img).text((W // 2, cta_y), "Пиши в комментах ↓",
+                                     font=tf, fill=(*GREEN, ta), anchor="mm")
+        # Badge + progress + footer
+        _draw_badge(img, post, frame, total_frames)
+        _draw_progress(ImageDraw.Draw(img), slide_idx, len(post.slides))
+        _draw_footer(img)
+        return np.array(img)
+
+    if slide.kind == "quiz_timer":
+        # Big pulsing countdown number that morphs 3 → 2 → 1.
+        seconds = data.get("seconds", 3)
+        # Divide slide into `seconds` segments
+        seg = total_frames // max(seconds, 1)
+        which = min(seconds - 1 - (frame // max(seg, 1)), seconds - 1)
+        which = max(0, which)
+        label = str(seconds - which)
+
+        # pulse on each second
+        seg_progress = (frame % max(seg, 1)) / max(seg, 1)
+        pop = _ease_out_back(min(1.0, seg_progress * 2.0), overshoot=1.5) * (1 - seg_progress * 0.4)
+        size = int(420 + 140 * pop)
+
+        f = _fnt(size, bold=True)
+        c = ORANGE if label == "1" else (YELLOW if label == "2" else BRAND_LIGHT)
+
+        # halo
+        halo = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        hd = ImageDraw.Draw(halo)
+        hr = int(280 + pop * 100)
+        hd.ellipse([W//2 - hr, H//2 - hr, W//2 + hr, H//2 + hr],
+                   fill=(*c, int(110 * pop)))
+        halo = halo.filter(ImageFilter.GaussianBlur(hr // 3))
+        img.paste(halo, mask=halo)
+
+        _glow_text(img, W // 2, H // 2, label, f, c, radius=24, strength=0.9)
+
+        # Question above
+        q = data.get("question", "")
+        if q:
+            qf = _fnt(54, bold=True)
+            for ln in _wrap(q, qf, W - 200)[:2]:
+                ImageDraw.Draw(img).text((W // 2, 540), ln, font=qf, fill=WHITE, anchor="mm")
+                break  # only first line near top
+
+    elif slide.kind in ("quiz_question", "quiz_reveal"):
+        question = data.get("question", "")
+        options  = data.get("options", [])   # list of {letter, text, correct}
+
+        # Question — large, top
+        qf = _fnt(58, bold=True)
+        q_prog = _ease_out_cubic(min(1.0, frame / max(int(total_frames * 0.18), 1)))
+        wrapped_q = _wrap(question, qf, W - 160)
+        line_h = qf.getbbox("Ag")[3] + 16
+        q_y = 430
+        q_alpha = int(q_prog * exit_alpha)
+        for line in wrapped_q[:2]:
+            ImageDraw.Draw(img).text((W // 2, q_y), line, font=qf,
+                                     fill=(*WHITE, q_alpha), anchor="mm")
+            q_y += line_h
+        # accent underline
+        ImageDraw.Draw(img).line([(W // 2 - 120, q_y + 4), (W // 2 + 120, q_y + 4)],
+                                 fill=(*BRAND_LIGHT, int(180 * exit_alpha / 255)), width=4)
+
+        # Options: 3 cards stacked
+        n_opts = max(1, len(options))
+        card_w = W - 160
+        # On reveal slide, leave room below cards for explanation
+        card_h = 140 if slide.kind == "quiz_reveal" else 170
+        card_gap = 26
+        block_h = n_opts * card_h + (n_opts - 1) * card_gap
+        zone_top = q_y + 80
+        zone_bot = (CONTENT_BOT - 170) if slide.kind == "quiz_reveal" else (CONTENT_BOT - 40)
+        start_y = zone_top + max(0, ((zone_bot - zone_top) - block_h) // 2)
+        card_x = (W - card_w) // 2
+
+        for i, opt in enumerate(options[:3]):
+            card_start = int(total_frames * 0.18) + i * _f(0.18)
+            cp = (frame - card_start) / _f(0.40) if frame >= card_start else 0
+            cp = max(0.0, min(1.0, cp))
+            if cp <= 0:
+                continue
+            ease = _ease_out_back(cp, overshoot=1.2)
+            slide_off = int((1 - ease) * 80)
+            a = int(ease * exit_alpha)
+            y = start_y + i * (card_h + card_gap) + slide_off
+
+            state = "idle"
+            if slide.kind == "quiz_reveal":
+                # reveal kicks in slightly after entrance
+                reveal_start = int(total_frames * 0.42)
+                if frame >= reveal_start:
+                    state = "correct" if opt.get("correct") else "wrong"
+
+            img = _quiz_option_card(img, card_x, y, card_w, card_h,
+                                    opt.get("letter", "A"), opt.get("text", ""),
+                                    state=state, alpha=a)
+
+        # On reveal slide — small explanation under cards
+        if slide.kind == "quiz_reveal":
+            exp = data.get("explanation", "")
+            if exp:
+                ef = _fnt(34)
+                exp_line_h = ef.getbbox("Ag")[3] + 10
+                wrapped_e = _wrap(exp, ef, W - 200)[:2]
+                # Pin explanation to a fixed band above the footer (avoids overlap)
+                exp_bottom = FOOTER_Y - 110
+                ey = exp_bottom - exp_line_h * (len(wrapped_e) - 1)
+                for ln in wrapped_e:
+                    ImageDraw.Draw(img).text((W // 2, ey), ln, font=ef,
+                                             fill=MUTED, anchor="mm")
+                    ey += exp_line_h
+
+    # Badge / progress / footer
+    _draw_badge(img, post, frame, total_frames)
+    _draw_progress(ImageDraw.Draw(img), slide_idx, len(post.slides))
+    _draw_footer(img)
+    return np.array(img)
+
+
+# ── Dictionary-card renderer ──────────────────────────────────────────────────
+
+def _render_dict_slide(post: Post, slide, slide_idx, frame, total_frames):
+    """Minimalist black-on-cream dictionary entry."""
+    arr = _make_bg_paper()
+    # subtle grain
+    arr = _add_grain(arr, frame + slide_idx * 47, strength=3.0)
+    img = Image.fromarray(arr)
+    draw = ImageDraw.Draw(img)
+
+    INK       = (22, 20, 18)
+    INK_SOFT  = (88, 80, 72)
+    ACCENT    = (160, 30, 30)   # dictionary red
+
+    enter_frames = int(total_frames * 0.30)
+    exit_frames  = int(total_frames * 0.12)
+    exit_start   = total_frames - exit_frames
+    if frame >= exit_start:
+        exit_t = (frame - exit_start) / max(exit_frames, 1)
+        exit_alpha = int((1 - _ease_in_out(exit_t)) * 255)
+    else:
+        exit_alpha = 255
+
+    d = slide.data or {}
+    word     = d.get("word", "")
+    ipa      = d.get("ipa", "")
+    pos      = d.get("pos", "")
+    meanings = d.get("meanings", [])
+    example  = d.get("example", "")
+    note     = d.get("note", "")          # e.g. "≠ актуальный"
+    russian  = d.get("russian_hook", "")  # tiny Russian top hook
+
+    # Top hook (small uppercase) — gives Russian context
+    if russian:
+        hf = _fnt(36, bold=True)
+        ImageDraw.Draw(img).text((W // 2, 320), russian.upper(), font=hf,
+                                 fill=INK_SOFT, anchor="mm")
+        # tiny rule under it
+        ImageDraw.Draw(img).line([(W // 2 - 60, 360), (W // 2 + 60, 360)],
+                                 fill=ACCENT, width=3)
+
+    # Word — huge, top-left aligned style but centered
+    word_y = 500
+    wp = _ease_out_back(min(1.0, frame / max(int(total_frames * 0.18), 1)), overshoot=1.2)
+    if wp > 0:
+        wf = _fnt(160, bold=True)
+        # entrance fade
+        wa = int(min(1.0, frame / max(int(total_frames * 0.15), 1)) * exit_alpha)
+        slide_off = int((1 - wp) * 30)
+        ImageDraw.Draw(img).text((W // 2, word_y + slide_off), word, font=wf,
+                                 fill=(*INK, wa), anchor="mm")
+
+    # IPA + pos under word
+    meta_y = word_y + 130
+    mp = (frame - _f(0.20)) / _f(0.35) if frame >= _f(0.20) else 0
+    mp = max(0.0, min(1.0, mp))
+    if mp > 0:
+        ma = int(mp * exit_alpha)
+        if ipa:
+            ipf = _fnt(52)
+            ImageDraw.Draw(img).text((W // 2 - 40, meta_y), ipa, font=ipf,
+                                     fill=(*INK_SOFT, ma), anchor="rm")
+        if pos:
+            pf = _fnt(44, bold=True)
+            ImageDraw.Draw(img).text((W // 2 + 40, meta_y), pos, font=pf,
+                                     fill=(*ACCENT, ma), anchor="lm")
+
+    # Horizontal rule
+    rule_y = meta_y + 70
+    rp = (frame - _f(0.30)) / _f(0.35) if frame >= _f(0.30) else 0
+    rp = _ease_out_cubic(max(0.0, min(1.0, rp)))
+    if rp > 0:
+        rule_w = int((W - 200) * rp)
+        rx0 = (W - rule_w) // 2
+        ImageDraw.Draw(img).line([(rx0, rule_y), (rx0 + rule_w, rule_y)],
+                                 fill=(*INK, int(180 * exit_alpha / 255)), width=2)
+
+    # Meanings (numbered)
+    list_y = rule_y + 50
+    mf = _fnt(54, bold=True)
+    nf = _fnt(54, bold=True)
+    line_h = mf.getbbox("Ag")[3] + 26
+    for i, meaning in enumerate(meanings[:3]):
+        item_start = _f(0.40) + i * _f(0.22)
+        ip = (frame - item_start) / _f(0.35) if frame >= item_start else 0
+        ip = _ease_out_cubic(max(0.0, min(1.0, ip)))
+        if ip <= 0:
+            continue
+        ia = int(ip * exit_alpha)
+        slide_off = int((1 - ip) * 30)
+        # number
+        ImageDraw.Draw(img).text((140, list_y + slide_off), f"{i+1}.", font=nf,
+                                 fill=(*ACCENT, ia), anchor="lm")
+        # meaning text — wrap
+        wrapped = _wrap(meaning, mf, W - 280)
+        for j, wl in enumerate(wrapped[:2]):
+            ImageDraw.Draw(img).text((220, list_y + slide_off + j * line_h),
+                                     wl, font=mf, fill=(*INK, ia), anchor="lm")
+        list_y += line_h * max(1, len(wrapped[:2])) + 14
+
+    # Example (italic-like — use muted color)
+    if example:
+        ep = (frame - _f(1.10)) / _f(0.40) if frame >= _f(1.10) else 0
+        ep = _ease_out_cubic(max(0.0, min(1.0, ep)))
+        if ep > 0:
+            ea = int(ep * exit_alpha)
+            ef = _fnt(42)
+            ex_y = list_y + 30
+            quote = f"«{example}»"
+            for wl in _wrap(quote, ef, W - 220)[:2]:
+                ImageDraw.Draw(img).text((W // 2, ex_y), wl, font=ef,
+                                         fill=(*INK_SOFT, ea), anchor="mm")
+                ex_y += ef.getbbox("Ag")[3] + 12
+
+    # Bottom note (false-friend warning)
+    if note:
+        nfp = (frame - _f(1.50)) / _f(0.40) if frame >= _f(1.50) else 0
+        nfp = _ease_out_cubic(max(0.0, min(1.0, nfp)))
+        if nfp > 0:
+            na = int(nfp * exit_alpha)
+            nff = _fnt(46, bold=True)
+            ny = CONTENT_BOT - 80
+            ImageDraw.Draw(img).text((W // 2, ny), note, font=nff,
+                                     fill=(*ACCENT, na), anchor="mm")
+
+    # Custom badge for dict — paper style
+    _draw_dict_badge(img, post.tag, post.tag_color)
+    _draw_progress_dark(ImageDraw.Draw(img), slide_idx, len(post.slides))
+    _draw_dict_footer(img)
+    return np.array(img)
+
+
+def _draw_dict_badge(img: Image.Image, tag: str, color: tuple) -> None:
+    draw = ImageDraw.Draw(img)
+    tf = _fnt(38, bold=True)
+    tw = _measure_text(tf, tag) + 56
+    th = 64
+    tx = (W - tw) // 2
+    ty = 220
+    INK = (22, 20, 18)
+    draw.rounded_rectangle([tx, ty, tx + tw, ty + th], radius=32,
+                           outline=INK, width=3)
+    _draw_text_with_emoji(img, W // 2, ty + th // 2, tag, tf, INK, anchor="mm")
+
+
+def _draw_progress_dark(draw: ImageDraw.ImageDraw, current: int, total: int) -> None:
+    dot_r = 6; gap = 22
+    width = total * (dot_r * 2) + (total - 1) * gap
+    sx = (W - width) // 2
+    y = 180
+    for i in range(total):
+        x = sx + i * (dot_r * 2 + gap) + dot_r
+        col = (22, 20, 18) if i == current else (200, 190, 170)
+        draw.ellipse([x - dot_r, y - dot_r, x + dot_r, y + dot_r], fill=col)
+
+
+def _draw_dict_footer(img: Image.Image) -> None:
+    draw = ImageDraw.Draw(img)
+    INK = (22, 20, 18)
+    draw.line([(W // 2 - 70, FOOTER_Y - 44), (W // 2 + 70, FOOTER_Y - 44)],
+              fill=(160, 30, 30), width=2)
+    draw.text((W // 2, FOOTER_Y), "@engspeechtg",
+              font=_fnt(52, bold=True), fill=INK, anchor="mm")
+    draw.text((W // 2, FOOTER_Y + 64), "engspeech dictionary",
+              font=_fnt(34), fill=(120, 110, 100), anchor="mm")
+
+
+# ── POV renderer ──────────────────────────────────────────────────────────────
+
+def _render_pov_slide(post: Post, slide, particles, slide_idx, frame, total_frames):
+    """Cinematic POV: context tag → big quoted English line → reaction line."""
+    arr = _make_bg_cinema()
+    arr = _add_light_sweep(arr, frame, slide_idx, total_frames)
+    arr = _render_particles(arr, particles, frame + slide_idx * 300)
+    arr = _add_grain(arr, frame + slide_idx * 300, strength=8.0)
+    img = Image.fromarray(arr)
+
+    exit_frames = int(total_frames * 0.12)
+    exit_start = total_frames - exit_frames
+    if frame >= exit_start:
+        exit_t = (frame - exit_start) / max(exit_frames, 1)
+        exit_alpha = int((1 - _ease_in_out(exit_t)) * 255)
+    else:
+        exit_alpha = 255
+
+    d = slide.data or {}
+    context  = d.get("context", "")       # "POV: ты на собеседовании"
+    line_en  = d.get("line_en", "")       # "I'm so embarrassed"
+    reaction = d.get("reaction", "")      # "ты только что сказал «беременна»"
+    line_color = COLOR_MAP.get(d.get("color", "YELLOW"), YELLOW)
+
+    # Context — small label near top of safe zone (above letterbox area is black)
+    cp = _ease_out_cubic(min(1.0, frame / max(_f(0.30), 1)))
+    if cp > 0 and context:
+        ca = int(cp * exit_alpha)
+        cf = _fnt(46, bold=True)
+        ImageDraw.Draw(img).text((W // 2, 380), context.upper(), font=cf,
+                                 fill=(*BRAND_LIGHT, ca), anchor="mm")
+        bb = cf.getbbox(context.upper())
+        tw = bb[2] - bb[0]
+        ImageDraw.Draw(img).line([(W // 2 - tw // 2, 416),
+                                  (W // 2 + tw // 2, 416)],
+                                 fill=(*BRAND_LIGHT, int(180 * exit_alpha / 255)),
+                                 width=3)
+
+    # Main quoted line — huge subtitle look
+    lp = (frame - _f(0.25)) / _f(0.55) if frame >= _f(0.25) else 0
+    lp = max(0.0, min(1.0, lp))
+    if lp > 0 and line_en:
+        ease = _ease_out_back(lp, overshoot=1.25)
+        la = int(ease * exit_alpha)
+        slide_off = int((1 - ease) * 60)
+        f_big = _fnt(96, bold=True)
+        quote = f"«{line_en}»"
+        wrapped = _wrap(quote, f_big, W - 160)
+        line_h = f_big.getbbox("Ag")[3] + 30
+        block_h = line_h * len(wrapped)
+        # Center vertically (between context and reaction zones)
+        cy = H // 2 - block_h // 2
+        for wl in wrapped[:3]:
+            # glow halo
+            if la > 60:
+                layer = img.copy()
+                _glow_text(layer, W // 2, cy + slide_off, wl, f_big, line_color,
+                           radius=22, strength=0.75)
+                img = Image.blend(img, layer, la / 255)
+            cy += line_h
+
+    # Reaction — small italics under main line, in muted
+    rp = (frame - _f(0.85)) / _f(0.45) if frame >= _f(0.85) else 0
+    rp = _ease_out_cubic(max(0.0, min(1.0, rp)))
+    if rp > 0 and reaction:
+        ra = int(rp * exit_alpha)
+        rf = _fnt(44)
+        ry = H // 2 + 280
+        for wl in _wrap(reaction, rf, W - 220)[:2]:
+            ImageDraw.Draw(img).text((W // 2, ry), wl, font=rf,
+                                     fill=(*MUTED, ra), anchor="mm")
+            ry += rf.getbbox("Ag")[3] + 12
+
+    # Badge / progress sit just below top letterbox bar
+    _draw_badge(img, post, frame, total_frames)
+    _draw_progress(ImageDraw.Draw(img), slide_idx, len(post.slides))
+    _draw_footer(img)
+    return np.array(img)
+
+
 # ── Main renderer ──────────────────────────────────────────────────────────────
 
 def render_frame(post: Post, particles: list[dict],
                  slide_idx: int, frame: int, total_frames: int) -> np.ndarray:
+
+    slide = post.slides[slide_idx]
+
+    # ── Dispatch to alternate renderers based on slide.kind / post.format
+    if slide.kind == "dict" or post.format == "dict":
+        return _render_dict_slide(post, slide, slide_idx, frame, total_frames)
+    if slide.kind == "pov" or post.format == "pov":
+        return _render_pov_slide(post, slide, particles, slide_idx, frame, total_frames)
+    if slide.kind.startswith("quiz") or post.format == "quiz":
+        return _render_quiz_slide(post, slide, particles, slide_idx, frame, total_frames)
 
     # ── Background (gradient + light sweep + particles + grain)
     arr = _make_bg()
@@ -676,8 +1231,6 @@ def render_frame(post: Post, particles: list[dict],
         exit_alpha = int((1 - _ease_in_out(exit_t)) * 255)
     else:
         exit_alpha = 255
-
-    slide = post.slides[slide_idx]
 
     # ── Split-screen branch
     if slide.is_split:
@@ -863,8 +1416,16 @@ async def generate_video(post: Post, out_path: Path) -> None:
                 inserts[n_slides - 1] = ("ВНИМАНИЕ", YELLOW)
         elif post.format == "split":
             inserts[1] = ("vs", PURPLE)
-        else:
-            # standard: punctuate before the takeaway
+        elif post.format == "quiz":
+            # punch insert right before the reveal slide of the (first) quiz
+            for i, sl in enumerate(post.slides):
+                if sl.kind == "quiz_reveal":
+                    inserts[i] = ("ОТВЕТ", GREEN)
+                    break
+        elif post.format in ("dict", "pov"):
+            # different aesthetic — skip the brand-bg inserts
+            pass
+        elif post.format == "standard":
             inserts[n_slides - 1] = ("•••", BRAND_LIGHT)
 
     INSERT_FRAMES = _f(0.40)   # 0.4 sec at any FPS
@@ -925,8 +1486,8 @@ async def generate_video(post: Post, out_path: Path) -> None:
         audio_codec="aac",
         logger=None,
         ffmpeg_params=[
-            "-crf", "14",
-            "-preset", "slow",
+            "-crf", "16",
+            "-preset", "medium",
             "-pix_fmt", "yuv420p",
             "-profile:v", "high",
             "-level", "4.2",
@@ -1167,6 +1728,116 @@ RULES:
 """
 
 
+_AI_SYSTEM_QUIZ = """\
+You are a viral TikTok script writer for EngSpeech (English for Russian speakers).
+Format: QUIZ — interactive question with 3 options A/B/C, countdown timer, reveal.
+
+Return ONLY valid JSON:
+{
+  "tag": "🎯 КВИЗ",
+  "tag_color": "PURPLE",
+  "slug": "short_english_slug",
+  "tts": "Russian voice-over for ALL quizzes back to back: read each question + options + answer briefly, build pacing. END with 'Сколько угадал? Пиши в комментах'. ~1 short sentence per quiz item + final CTA.",
+  "caption": "Russian description — tease the theme, ends with 'Сколько из N угадал? Пиши в комментах ↓'",
+  "hashtags": "15-20 hashtags mixed Russian/English",
+  "quizzes": [
+    {
+      "question": "Russian question about a CONCRETE English word/phrase, e.g. 'Что значит ACTUAL?' or 'Как сказать «я смущён» по-английски?'",
+      "options": [
+        {"letter": "A", "text": "Russian short option (≤4 words)", "correct": false},
+        {"letter": "B", "text": "Russian short option (≤4 words)", "correct": true},
+        {"letter": "C", "text": "Russian short option (≤4 words)", "correct": false}
+      ],
+      "explanation": "1 short Russian sentence why B is correct. Mention the actual English word."
+    }
+  ]
+}
+
+RULES:
+- Generate EXACTLY 5-6 quiz items in the "quizzes" array. Each item = 3 slides (question→timer→reveal).
+- All quizzes must share a THEME (one topic — e.g. all false friends, all phrasal verbs, all silent letters). Build difficulty: easier → harder.
+- Each QUESTION targets a DIFFERENT specific English word/phrase — no repeats.
+- The QUESTION must be SHORT, in Russian, asking about a SPECIFIC English word/phrase.
+- Options are SHORT (max 4 words each), one of them clearly correct.
+- Exactly ONE option has "correct": true.
+- The English target word/phrase MUST appear in the question text in CAPS — e.g. "Что значит ACTUAL?", "Как сказать «договорились»?" with ACTUAL/BREAK UP/etc visible.
+- explanation: 1 short sentence, Russian, ends with the correct English answer in CAPS.
+- LANGUAGE: TTS, caption, options, explanation all in Russian. Only the target English word(s) in English.\
+"""
+
+
+_AI_SYSTEM_DICT = """\
+You are a viral TikTok script writer for EngSpeech (English for Russian speakers).
+Format: DICTIONARY CARDS — Oxford-style entries on cream paper. 3-4 words shown one per slide.
+
+Return ONLY valid JSON:
+{
+  "tag": "📖 СЛОВАРЬ",
+  "tag_color": "RED",
+  "slug": "short_english_slug",
+  "tts": "Russian voice-over reading each entry word, its meaning, example. 4-6 sentences.",
+  "caption": "Russian description — what 3-4 words you learn. Comment-bait ('Какое слово удивило?')",
+  "hashtags": "15-20 hashtags mixed Russian/English",
+  "entries": [
+    {
+      "russian_hook": "ОПТИОНАЛЬНО — 2-4 words Russian uppercase hook ('ловушка', 'не путай!') — appears small on top",
+      "word": "actual",
+      "ipa": "/ˈæktʃuəl/",
+      "pos": "adj.",
+      "meanings": ["фактический, реальный", "существующий"],
+      "example": "the actual cost was higher",
+      "note": "≠ актуальный"
+    }
+  ]
+}
+
+RULES:
+- 3-4 entries. Each becomes ONE slide. Pick words that share a theme (false friends, silent letters, slang, etc.).
+- word: the English lemma in lowercase (we render it huge).
+- ipa: real IPA transcription with slashes.
+- pos: short part of speech: adj. / n. / v. / phr. / sl.
+- meanings: 1-2 short Russian glosses (max ~3 words each).
+- example: ONE short English example sentence (no quotes — we add them).
+- note: SHORT comparison / warning in Russian — for false friends "≠ X", for slang "= sl.", for silent letters "B молчит" etc. Optional but recommended.
+- russian_hook: optional 2-4 word uppercase Russian hook ("ЛОВУШКА", "НЕ ПУТАЙ!", "СЛЕНГ 2026"). Use it sparingly — not on every slide.
+- LANGUAGE: word/ipa/example in English. Everything else Russian. TTS / caption Russian.\
+"""
+
+
+_AI_SYSTEM_POV = """\
+You are a viral TikTok script writer for EngSpeech (English for Russian speakers).
+Format: POV — cinematic mini-scenes. Each slide = ONE situation with a punchline English line.
+
+Return ONLY valid JSON:
+{
+  "tag": "🎬 POV",
+  "tag_color": "YELLOW",
+  "slug": "short_english_slug",
+  "tts": "Russian voice-over telling the scenes like a story. 4-6 sentences. Russian only.",
+  "caption": "Russian description — 1 line setup + comment-bait ('У кого было такое?')",
+  "hashtags": "15-20 hashtags mixed Russian/English",
+  "scenes": [
+    {
+      "context": "POV: ты на собеседовании в США",
+      "line_en": "I'm so embarrassed about my English",
+      "reaction": "ты только что сказал «я беременна»",
+      "color": "RED"
+    }
+  ]
+}
+
+RULES:
+- 4-5 scenes. Each becomes ONE slide (context → big English line → small Russian reaction).
+- context: Russian, starts with "POV:" or similar, sets the scene in 4-8 words.
+- line_en: the actual English phrase the character says, SHORT (max 6-8 words). This is the JEWEL of each slide — must be the lesson.
+- reaction: Russian, 1 short line explaining the cringe / punch / nuance (max 6-8 words).
+- color: GREEN if line_en is CORRECT/native, RED if it's a typical Russian-speaker mistake, YELLOW if neutral/funny.
+- Theme each video around ONE situation type: dating / job interview / restaurant / airport / shopping / school / texting friends.
+- Mix scenes: maybe 1-2 wrong (RED), 1-2 right (GREEN), 1 funny (YELLOW). Build a mini-story arc: mess up → fix → win.
+- LANGUAGE: context + reaction = Russian. line_en = ENGLISH. TTS + caption = Russian.\
+"""
+
+
 # Topic pool — only categories proven to perform in our niche.
 # Grouped so weekly batches can diversify across categories.
 _RANDOM_TOPICS = [
@@ -1211,6 +1882,26 @@ _RANDOM_TOPICS = [
 ]
 
 
+def _extract_json(raw: str) -> dict:
+    """Parse JSON content, tolerating markdown code fences (Anthropic often wraps)."""
+    if not raw:
+        raise ValueError("empty model response")
+    s = raw.strip()
+    if s.startswith("```"):
+        s = s.split("\n", 1)[1] if "\n" in s else s[3:]
+        if s.endswith("```"):
+            s = s[:-3]
+        s = s.strip()
+        if s.startswith("json"):
+            s = s[4:].lstrip()
+    # Trim to outermost {...}
+    i = s.find("{")
+    j = s.rfind("}")
+    if i >= 0 and j > i:
+        s = s[i:j + 1]
+    return json.loads(s)
+
+
 def _load_api_key() -> str:
     key = os.getenv("OPENROUTER_API_KEY", "")
     if not key:
@@ -1243,10 +1934,10 @@ async def suggest_topics_ai(n: int, api_key: str) -> list[str]:
                     headers={"Authorization": f"Bearer {api_key}",
                              "HTTP-Referer": "https://t.me/engspeech_bot"},
                     json={
-                        "model": "openai/gpt-4o",
+                        "model": "anthropic/claude-sonnet-4.5",
                         "messages": [{"role": "user", "content": prompt}],
-                        "response_format": {"type": "json_object"},
                         "temperature": 1.0,
+                        "max_tokens": 1024,
                     },
                 )
                 resp.raise_for_status()
@@ -1255,7 +1946,7 @@ async def suggest_topics_ai(n: int, api_key: str) -> list[str]:
             if not raw:
                 last_err = f"empty content (finish_reason={payload.get('choices', [{}])[0].get('finish_reason')})"
                 continue
-            data = json.loads(raw)
+            data = _extract_json(raw)
             if isinstance(data, list):
                 topics = data
             else:
@@ -1274,9 +1965,12 @@ async def suggest_topics_ai(n: int, api_key: str) -> list[str]:
 
 
 _FORMAT_PROMPTS = {
-    "standard": _AI_SYSTEM     + _STRATEGY_BLOCK,
+    "standard": _AI_SYSTEM       + _STRATEGY_BLOCK,
     "split":    _AI_SYSTEM_SPLIT + _STRATEGY_BLOCK,
-    "hot_take": _AI_SYSTEM_HOT  + _STRATEGY_BLOCK,
+    "hot_take": _AI_SYSTEM_HOT   + _STRATEGY_BLOCK,
+    "quiz":     _AI_SYSTEM_QUIZ  + _STRATEGY_BLOCK,
+    "dict":     _AI_SYSTEM_DICT  + _STRATEGY_BLOCK,
+    "pov":      _AI_SYSTEM_POV   + _STRATEGY_BLOCK,
 }
 
 
@@ -1316,18 +2010,18 @@ async def generate_post_ai(topic: str, api_key: str, fmt: str = "standard") -> P
             headers={"Authorization": f"Bearer {api_key}",
                      "HTTP-Referer": "https://t.me/engspeech_bot"},
             json={
-                "model": "openai/gpt-4o",
+                "model": "anthropic/claude-sonnet-4.5",
                 "messages": [
                     {"role": "system", "content": system_prompt},
-                    {"role": "user",   "content": f"Topic: {topic}"},
+                    {"role": "user",   "content": f"Topic: {topic}\n\nReturn ONLY the JSON object. No prose, no markdown fences."},
                 ],
-                "response_format": {"type": "json_object"},
                 "temperature": 0.9,
+                "max_tokens": 4096,
             },
         )
         resp.raise_for_status()
 
-    d = json.loads(resp.json()["choices"][0]["message"]["content"])
+    d = _extract_json(resp.json()["choices"][0]["message"]["content"])
 
     def _strip_emoji(s: str) -> str:
         import re
@@ -1354,6 +2048,99 @@ async def generate_post_ai(topic: str, api_key: str, fmt: str = "standard") -> P
             caption   = d.get("caption", ""),
             hashtags  = d.get("hashtags", ""),
             format    = "split",
+        )
+
+    if fmt == "quiz":
+        quizzes_in = d.get("quizzes", [])[:6]
+        for q in quizzes_in:
+            question   = _strip_emoji(q.get("question", ""))
+            options    = q.get("options", [])
+            options    = [{"letter": o.get("letter", "A"),
+                           "text":   _strip_emoji(o.get("text", "")),
+                           "correct": bool(o.get("correct"))}
+                          for o in options[:3]]
+            # ensure exactly one correct
+            if not any(o["correct"] for o in options) and options:
+                options[0]["correct"] = True
+            explanation = _strip_emoji(q.get("explanation", ""))
+            # Slide 1: question + options idle
+            slides.append(Slide(
+                kind="quiz_question", duration=3.0,
+                data={"question": question, "options": options},
+            ))
+            # Slide 2: countdown timer
+            slides.append(Slide(
+                kind="quiz_timer", duration=3.0,
+                data={"question": question, "seconds": 3},
+            ))
+            # Slide 3: reveal
+            slides.append(Slide(
+                kind="quiz_reveal", duration=3.6,
+                data={"question": question, "options": options,
+                      "explanation": explanation},
+            ))
+        # Final CTA slide — "сколько угадал? пиши в комментах"
+        if quizzes_in:
+            slides.append(Slide(
+                kind="quiz_cta", duration=3.6,
+                data={"count": len(quizzes_in)},
+            ))
+        return Post(
+            tag       = d.get("tag", "🎯 КВИЗ"),
+            tag_color = COLOR_MAP.get(d.get("tag_color", "PURPLE"), PURPLE),
+            slides    = slides,
+            tts       = d.get("tts", ""),
+            slug      = d.get("slug", "quiz"),
+            caption   = d.get("caption", ""),
+            hashtags  = d.get("hashtags", ""),
+            format    = "quiz",
+        )
+
+    if fmt == "dict":
+        for e in d.get("entries", [])[:4]:
+            slides.append(Slide(
+                kind="dict", duration=3.2,
+                data={
+                    "word":         _strip_emoji(e.get("word", "")),
+                    "ipa":          e.get("ipa", ""),
+                    "pos":          _strip_emoji(e.get("pos", "")),
+                    "meanings":     [_strip_emoji(m) for m in e.get("meanings", [])],
+                    "example":      _strip_emoji(e.get("example", "")),
+                    "note":         _strip_emoji(e.get("note", "")),
+                    "russian_hook": _strip_emoji(e.get("russian_hook", "")),
+                },
+            ))
+        return Post(
+            tag       = d.get("tag", "📖 СЛОВАРЬ"),
+            tag_color = COLOR_MAP.get(d.get("tag_color", "RED"), RED),
+            slides    = slides,
+            tts       = d.get("tts", ""),
+            slug      = d.get("slug", "dict"),
+            caption   = d.get("caption", ""),
+            hashtags  = d.get("hashtags", ""),
+            format    = "dict",
+        )
+
+    if fmt == "pov":
+        for s in d.get("scenes", [])[:5]:
+            slides.append(Slide(
+                kind="pov", duration=3.0,
+                data={
+                    "context":  _strip_emoji(s.get("context", "")),
+                    "line_en":  _strip_emoji(s.get("line_en", "")),
+                    "reaction": _strip_emoji(s.get("reaction", "")),
+                    "color":    s.get("color", "YELLOW"),
+                },
+            ))
+        return Post(
+            tag       = d.get("tag", "🎬 POV"),
+            tag_color = COLOR_MAP.get(d.get("tag_color", "YELLOW"), YELLOW),
+            slides    = slides,
+            tts       = d.get("tts", ""),
+            slug      = d.get("slug", "pov"),
+            caption   = d.get("caption", ""),
+            hashtags  = d.get("hashtags", ""),
+            format    = "pov",
         )
 
     # Standard / Hot Take share the same slide structure
@@ -1406,26 +2193,39 @@ async def _render(post: Post, folder_name: str) -> None:
 # Weighted format distribution per the strategy doc:
 # 40% standard, 40% split, ~3% hot_take (≈ 1 per week of 28 videos).
 # For small batches we cap hot_take at most 1.
-_FORMAT_WEIGHTS = {"standard": 0.42, "split": 0.42, "hot_take": 0.16}
+_FORMAT_WEIGHTS = {
+    "standard": 0.26,
+    "split":    0.22,
+    "quiz":     0.18,
+    "dict":     0.16,
+    "pov":      0.12,
+    "hot_take": 0.06,
+}
 
 
 def _pick_format_for_batch(n: int) -> list[str]:
-    """Distribute formats according to strategy weights, ensuring at most ~1 hot_take per ≥4 videos."""
+    """Distribute formats according to strategy weights — proportional cap on hot_take."""
+    items   = list(_FORMAT_WEIGHTS.items())
     formats: list[str] = []
-    n_hot = 0
+    n_hot   = 0
+    hot_cap = max(1, n // 7)
+    cum: list[tuple[str, float]] = []
+    acc = 0.0
+    for k, v in items:
+        acc += v
+        cum.append((k, acc))
     for _ in range(n):
-        r = random.random()
-        if r < _FORMAT_WEIGHTS["standard"]:
-            formats.append("standard")
-        elif r < _FORMAT_WEIGHTS["standard"] + _FORMAT_WEIGHTS["split"]:
-            formats.append("split")
-        else:
-            # Hot take — limit to ≤1 per 7 videos to avoid burnout / repor­ts
-            if n_hot < max(1, n // 7):
-                formats.append("hot_take")
-                n_hot += 1
-            else:
-                formats.append(random.choice(["standard", "split"]))
+        r = random.random() * acc
+        picked = items[-1][0]
+        for k, c in cum:
+            if r < c:
+                picked = k
+                break
+        if picked == "hot_take" and n_hot >= hot_cap:
+            picked = random.choice(["standard", "split", "quiz", "dict", "pov"])
+        if picked == "hot_take":
+            n_hot += 1
+        formats.append(picked)
     return formats
 
 
@@ -1448,8 +2248,9 @@ async def main() -> None:
     parser.add_argument("--topics", type=str, help='Comma-separated topics')
     parser.add_argument("--count",  type=int, help="Generate N random AI topics (weighted formats)")
     parser.add_argument("--format", type=str, default="weighted",
-                        choices=["standard", "split", "hot_take", "weighted", "random"],
-                        help="Format. 'weighted' = 42/42/16 by strategy. 'random' = uniform.")
+                        choices=["standard", "split", "hot_take", "quiz", "dict", "pov",
+                                 "weighted", "random"],
+                        help="Format. 'weighted' = strategy mix. 'random' = uniform across all.")
     parser.add_argument("--batch",  type=str, choices=["week"],
                         help="Pre-set batches: 'week' = 7 videos following weekly plan from tiktok.md")
     args = parser.parse_args()
@@ -1478,7 +2279,10 @@ async def main() -> None:
         topics_with_fmt = list(zip(topics, fmts, [None] * len(topics)))
     else:
         topics = await suggest_topics_ai(1, api_key)
-        topics_with_fmt = [(topics[0], args.format if args.format not in ("weighted", "random") else random.choice(["standard", "split"]), None)]
+        topics_with_fmt = [(topics[0],
+                            args.format if args.format not in ("weighted", "random")
+                            else random.choice(["standard", "split", "quiz", "dict", "pov"]),
+                            None)]
 
     print(f"Generating {len(topics_with_fmt)} video(s)...\n")
     for topic, fmt, day_tag in topics_with_fmt:
@@ -1500,7 +2304,8 @@ def _resolve_formats(format_arg: str, n: int) -> list[str]:
     if format_arg == "weighted":
         return _pick_format_for_batch(n)
     if format_arg == "random":
-        return [random.choice(["standard", "split", "hot_take"]) for _ in range(n)]
+        return [random.choice(["standard", "split", "hot_take", "quiz", "dict", "pov"])
+                for _ in range(n)]
     return [format_arg] * n
 
 
