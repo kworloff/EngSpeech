@@ -32,17 +32,6 @@ def _scenarios_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-@router.message(F.text == "🎭 Сценарии")
-async def menu_scenarios(message: Message, user: User) -> None:
-    await message.answer(
-        "🎭 <b>Ролевые сценарии</b>\n\n"
-        "Выбери ситуацию — я войду в роль и мы проведём реальный диалог на английском.\n"
-        "Обратная связь и XP работают как в обычном чате.\n\n"
-        "Чтобы выйти из сценария — нажми <b>🆕 Новый диалог</b>.",
-        reply_markup=_scenarios_kb(),
-    )
-
-
 @router.callback_query(F.data == "scenario:back")
 async def cb_scenario_back(call: CallbackQuery) -> None:
     try:

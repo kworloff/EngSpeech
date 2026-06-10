@@ -167,6 +167,25 @@ async def cb_practice_scenarios(call: CallbackQuery) -> None:
     )
 
 
+# Legacy-кнопки старых reply-клавиатур (до рефакторинга меню 12.5)
+@router.message(F.text.in_({"📅 Задания", "🎯 Уроки", "🌍 Реальный English"}))
+async def menu_legacy_learn(message: Message, user: User) -> None:
+    await message.answer(
+        "Меню обновилось! Учебные разделы теперь здесь 👇",
+        reply_markup=main_menu(),
+    )
+    await message.answer("🎯 <b>Учиться</b>", reply_markup=learn_menu_kb())
+
+
+@router.message(F.text == "🎭 Сценарии")
+async def menu_legacy_practice(message: Message, user: User) -> None:
+    await message.answer(
+        "Меню обновилось! Практика теперь здесь 👇",
+        reply_markup=main_menu(),
+    )
+    await message.answer("🎭 <b>Практика</b>", reply_markup=practice_menu_kb())
+
+
 @router.message(F.text == "ℹ️ Помощь")
 async def menu_info(message: Message) -> None:
     await message.answer(

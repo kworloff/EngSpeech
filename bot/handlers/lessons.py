@@ -133,29 +133,6 @@ def _finish_kb(topic: str) -> InlineKeyboardMarkup:
     ])
 
 
-def _real_english_kb() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(
-            text="🔗 Урок из своего контента",
-            callback_data="lesson:content",
-            style="primary",
-        )],
-        [InlineKeyboardButton(
-            text="💼 Mock Interview — собеседование на английском",
-            callback_data="interview:open",
-        )],
-    ])
-
-
-@router.message(F.text == "🌍 Реальный English")
-async def menu_real_english(message: Message, user: User) -> None:
-    await message.answer(
-        "🌍 <b>Реальный English</b>\n\n"
-        "Практика в реальных ситуациях — контент, собеседования, живой язык.\n",
-        reply_markup=_real_english_kb(),
-    )
-
-
 def _sections_kb(stats: dict[str, int]) -> InlineKeyboardMarkup:
     buttons = []
     for s in SECTIONS:
@@ -196,11 +173,6 @@ async def _render_sections(target, user: User, session: AsyncSession) -> None:
         "Выбери раздел 👇" + streak_line
     )
     await target.answer(text, reply_markup=_sections_kb(stats))
-
-
-@router.message(F.text == "🎯 Уроки")
-async def menu_lessons(message: Message, user: User, session: AsyncSession) -> None:
-    await _render_sections(message, user, session)
 
 
 @router.callback_query(F.data == "lesson:sections")
