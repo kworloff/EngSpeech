@@ -27,6 +27,43 @@
   color: var(--accent);
 }
 
+/* ── Home screen banner ── */
+.hs-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 20px 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  flex-shrink: 0;
+}
+.hs-text {
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text);
+}
+.hs-add {
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.hs-close {
+  border: none;
+  background: none;
+  color: var(--hint);
+  font-size: 14px;
+  padding: 4px;
+  cursor: pointer;
+}
+
 /* ── Bottom nav ── */
 .bottom-nav {
   display: flex;

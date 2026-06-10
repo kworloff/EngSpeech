@@ -2,6 +2,7 @@ import { Routes, Route, NavLink } from 'react-router-dom'
 import VocabPage from './pages/VocabPage'
 import ProgressPage from './pages/ProgressPage'
 import Logo from './components/Logo'
+import HomeScreenBanner from './components/HomeScreenBanner'
 import './App.css'
 
 const CardsIcon = (
@@ -29,6 +30,8 @@ function App() {
           <b>Eng</b>Speech
         </span>
       </header>
+
+      <HomeScreenBanner />
 
       <Routes>
         <Route path="/" element={<VocabPage />} />
