@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.routers import progress, vocab
@@ -17,12 +17,12 @@ app.include_router(vocab.router)
 app.include_router(progress.router)
 
 
-@app.get("/api/health")
+@app.get("/health")
 async def health():
     return {"ok": True}
 
 
-@app.get("/api/debug/me")
+@app.get("/debug/me")
 async def debug_me(tg: dict = Depends(auth.get_tg_user)):
     from db.session import async_session_maker
     from db.models import User
