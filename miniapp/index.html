@@ -17,6 +17,23 @@
   </head>
   <body>
     <div id="root"></div>
+    <div id="fallback" style="color:#fff;padding:24px;font-size:18px;position:fixed;top:0;left:0;right:0;">
+      Страница загружается...
+    </div>
+    <script>
+      // Hide fallback when React mounts
+      document.addEventListener('DOMContentLoaded', function() {
+        setTimeout(function() {
+          var fb = document.getElementById('fallback');
+          var root = document.getElementById('root');
+          if (root && root.children.length > 0) {
+            fb.style.display = 'none';
+          } else {
+            fb.innerText = 'React не запустился. root пустой.';
+          }
+        }, 3000);
+      });
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
