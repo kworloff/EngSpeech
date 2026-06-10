@@ -1,0 +1,88 @@
+import { useEffect, useState } from 'react'
+import { getDueWords, reviewWord } from '../api/vocab'
+import type { Word } from '../api/vocab'
+
+type SwipeDir = 'left' | 'right' | null
+
+export default function VocabPage() {
+  const [words, setWords] = useState<Word[]>([])
+  const [idx, setIdx] = useState(0)
+  const [flipped, setFlipped] = useState(false)
+  const [swipe, setSwipe] = useState<SwipeDir>(null)
+  const [loading, setLoading] = useState(true)
+  const [done, setDone] = useState(false)
+
+  useEffect(() => {
+    getDueWords()
+      .then((w) => { setWords(w); setLoading(false) })
+      .catch(() => setLoading(false))
+  }, [])
+
+  const current = words[idx]
+
+  async function handleReview(knew: boolean) {
+    if (!current) return
+    setSwipe(knew ? 'right' : 'left')
+    await reviewWord(current.id, knew)
+    setTimeout(() => {
+      setSwipe(null)
+      setFlipped(false)
+      if (idx + 1 >= words.length) {
+        setDone(true)
+      } else {
+        setIdx((i) => i + 1)
+      }
+    }, 350)
+  }
+
+  if (loading) return <div className="page-center">Загрузка...</div>
+
+  if (!words.length || done) {
+    return (
+      <div className="page-center">
+        <div className="done-icon">🎉</div>
+        <h2>Все карточки пройдены!</h2>
+        <p>Возвращайся завтра — новые слова уже ждут.</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="vocab-page">
+      <div className="vocab-header">
+        <span className="vocab-count">{idx + 1} / {words.length}</span>
+        <span className="vocab-label">к повторению</span>
+      </div>
+
+      <div
+        className={`card-wrap ${swipe === 'right' ? 'swipe-right' : ''} ${swipe === 'left' ? 'swipe-left' : ''}`}
+        onClick={() => setFlipped((f) => !f)}
+      >
+        <div className={`card ${flipped ? 'flipped' : ''}`}>
+          <div className="card-front">
+            <div className="card-word">{current.word}</div>
+            {current.transcription && (
+              <div className="card-transcription">{current.transcription}</div>
+            )}
+            <div className="card-hint">нажми чтобы перевернуть</div>
+          </div>
+          <div className="card-back">
+            <div className="card-translation">{current.translation}</div>
+            {current.example && (
+              <div className="card-example">"{current.example}"</div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="vocab-actions">
+        <button className="btn-no" onClick={() => handleReview(false)}>
+          ✗ Не знал
+        </button>
+        <button className="btn-yes" onClick={() => handleReview(true)}>
+          ✓ Знал
+        </button>
+      </div>
+    </div>
+  )
+}

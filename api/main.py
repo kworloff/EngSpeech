@@ -1,0 +1,21 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from api.routers import progress, vocab
+
+app = FastAPI(title="EngSpeech Mini App API", docs_url=None, redoc_url=None)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://engspeech.fun", "http://localhost:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(vocab.router)
+app.include_router(progress.router)
+
+
+@app.get("/api/health")
+async def health():
+    return {"ok": True}

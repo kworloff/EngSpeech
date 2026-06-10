@@ -4,3 +4,5 @@ __pycache__/
 .venv/
 venv/
 .claude/
+miniapp/dist
+miniapp/node_modules
