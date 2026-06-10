@@ -31,11 +31,11 @@ class WordOut(BaseModel):
     id: int
     word: str
     translation: str
-    transcription: str | None
-    example: str | None
-    interval: int
-    ease_factor: float
-    next_review: datetime | None
+    transcription: str | None = None
+    examples: list = []
+    interval: int = 1
+    ease_factor: float = 2.5
+    next_review: datetime | None = None
 
     model_config = {"from_attributes": True}
 

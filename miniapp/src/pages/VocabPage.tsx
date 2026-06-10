@@ -81,8 +81,8 @@ export default function VocabPage() {
           </div>
           <div className="card-back">
             <div className="card-translation">{current.translation}</div>
-            {current.example && (
-              <div className="card-example">"{current.example}"</div>
+            {current.examples?.[0] && (
+              <div className="card-example">"{current.examples[0]}"</div>
             )}
           </div>
         </div>

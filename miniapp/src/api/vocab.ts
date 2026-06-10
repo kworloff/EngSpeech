@@ -5,7 +5,7 @@ export interface Word {
   word: string
   translation: string
   transcription: string | null
-  example: string | null
+  examples: string[]
   interval: number
   ease_factor: number
   next_review: string | null
