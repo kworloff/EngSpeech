@@ -1,11 +1,10 @@
 import axios from 'axios'
-import WebApp from '@twa-dev/sdk'
+import { getInitData } from '../tg'
 
 const client = axios.create({ baseURL: '/api' })
 
-// Attach Telegram initData as auth header on every request
 client.interceptors.request.use((config) => {
-  const initData = WebApp.initData
+  const initData = getInitData()
   if (initData) {
     config.headers['X-Telegram-Init-Data'] = initData
   }
