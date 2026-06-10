@@ -16,7 +16,18 @@ export default function VocabPage() {
   useEffect(() => {
     getDueWords()
       .then((w) => { setWords(w); setLoading(false) })
-      .catch((e) => { setError(e?.response?.data?.detail ?? 'Ошибка загрузки'); setLoading(false) })
+      .catch(async (e) => {
+        // Try debug endpoint to show tg_id info
+        try {
+          const { data } = await import('axios').then(m => m.default.get('/api/debug/me', {
+            headers: { 'X-Telegram-Init-Data': (window as any).Telegram?.WebApp?.initData ?? '' }
+          }))
+          setError(`${e?.response?.data?.detail ?? 'Ошибка'} | tg_id=${data.tg_id} found=${data.user_found}`)
+        } catch {
+          setError(e?.response?.data?.detail ?? 'Ошибка загрузки')
+        }
+        setLoading(false)
+      })
   }, [])
 
   const current = words[idx]

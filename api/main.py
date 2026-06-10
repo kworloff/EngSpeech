@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.routers import progress, vocab
+from api import auth
 
 app = FastAPI(title="EngSpeech Mini App API", docs_url=None, redoc_url=None)
 
@@ -19,3 +20,17 @@ app.include_router(progress.router)
 @app.get("/api/health")
 async def health():
     return {"ok": True}
+
+
+@app.get("/api/debug/me")
+async def debug_me(tg: dict = Depends(auth.get_tg_user)):
+    from db.session import async_session_maker
+    from db.models import User
+    async with async_session_maker() as s:
+        user = await s.get(User, tg.get("id"))
+    return {
+        "tg_id": tg.get("id"),
+        "tg_id_type": type(tg.get("id")).__name__,
+        "user_found": user is not None,
+        "tg_raw": tg,
+    }
