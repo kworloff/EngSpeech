@@ -3,7 +3,7 @@ from aiogram.filters import CommandObject, CommandStart
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.keyboards.main_kb import info_kb, main_menu, onboarding_start, upgrade_inline, upsell_nudge_kb
+from bot.keyboards.main_kb import info_kb, learn_menu_kb, main_menu, onboarding_start, practice_menu_kb, upgrade_inline, upsell_nudge_kb
 from db.models import CefrLevel, User
 from services.funnel_service import log_event
 from services.xp_service import get_progress, progress_bar
@@ -124,6 +124,47 @@ async def menu_chat(message: Message, user: User) -> None:
     )
 
 
+
+
+@router.message(F.text == "🎯 Учиться")
+async def menu_learn(message: Message, user: User) -> None:
+    if user.level == CefrLevel.UNKNOWN:
+        await message.answer("Сначала определи уровень — нажми /start")
+        return
+    await message.answer(
+        "🎯 <b>Учиться</b>\n\n"
+        "Курсы, ежедневные задания и практика с преподавателем.",
+        reply_markup=learn_menu_kb(),
+    )
+
+
+@router.message(F.text == "🎭 Практика")
+async def menu_practice(message: Message, user: User) -> None:
+    if user.level == CefrLevel.UNKNOWN:
+        await message.answer("Сначала определи уровень — нажми /start")
+        return
+    await message.answer(
+        "🎭 <b>Практика</b>\n\n"
+        "Ролевые сценарии и shadowing для разговорного английского.",
+        reply_markup=practice_menu_kb(),
+    )
+
+
+@router.callback_query(F.data == "practice:scenarios")
+async def cb_practice_scenarios(call: CallbackQuery) -> None:
+    from bot.handlers.scenarios import _scenarios_kb
+    await call.answer()
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+    await call.message.answer(
+        "🎭 <b>Ролевые сценарии</b>\n\n"
+        "Выбери ситуацию — я войду в роль и мы проведём реальный диалог на английском.\n"
+        "Обратная связь и XP работают как в обычном чате.\n\n"
+        "Чтобы выйти из сценария — нажми <b>🆕 Новый диалог</b>.",
+        reply_markup=_scenarios_kb(),
+    )
 
 
 @router.message(F.text == "ℹ️ Помощь")

@@ -112,9 +112,7 @@ def _tools_menu_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📸 Перевод картинок", callback_data="tools:open:image", style="primary")],
         [InlineKeyboardButton(text="✍️ Проверка грамматики", callback_data="tools:open:grammar")],
-        [InlineKeyboardButton(text="🔄 Рерайтер", callback_data="tools:open:rewrite")],
-        [InlineKeyboardButton(text="📧 Email помощник", callback_data="tools:open:email")],
-        [InlineKeyboardButton(text="🔍 Анализ уровня текста", callback_data="tools:open:level")],
+        [InlineKeyboardButton(text="✨ Улучшить текст", callback_data="tools:open:improve")],
     ])
 
 
@@ -148,13 +146,11 @@ async def menu_tools(message: Message, state: FSMContext) -> None:
 
 # ── Заглушки для пока нереализованных инструментов ────────────────────────────
 
-@router.callback_query(F.data.in_({"tools:open:grammar", "tools:open:rewrite", "tools:open:email", "tools:open:level"}))
+@router.callback_query(F.data.in_({"tools:open:grammar", "tools:open:improve"}))
 async def cb_tool_coming_soon(call: CallbackQuery) -> None:
     names = {
         "tools:open:grammar": "✍️ Проверка грамматики",
-        "tools:open:rewrite": "🔄 Рерайтер",
-        "tools:open:email":   "📧 Email помощник",
-        "tools:open:level":   "🔍 Анализ уровня текста",
+        "tools:open:improve": "✨ Улучшить текст",
     }
     await call.answer(f"{names[call.data]} — скоро будет доступно!", show_alert=True)
 

@@ -11,11 +11,9 @@ from services.user_service import get_or_create_user, reset_daily_limits_if_need
 
 _MENU_FEATURES = {
     "💬 Чат": "chat",
-    "🎯 Уроки": "lessons",
-    "🎭 Сценарии": "scenarios",
+    "🎯 Учиться": "learn_menu",
+    "🎭 Практика": "practice_menu",
     "📚 Словарь": "vocab",
-    "📅 Задания": "daily",
-    "🌍 Реальный English": "real_english",
     "🛠 Инструменты": "tools",
 }
 
@@ -34,6 +32,9 @@ def _callback_feature(cb: str) -> str | None:
         "interview:open": "interview",
         "shadow:menu": "shadowing",
         "checkin:menu": "checkin",
+        "checkin:start_direct": "checkin",
+        "daily:menu": "daily",
+        "practice:scenarios": "scenarios",
         "analytics:show": "analytics",
         "onboard:take_test": "level_test",
     }.get(cb)

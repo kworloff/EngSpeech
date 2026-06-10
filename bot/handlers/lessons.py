@@ -144,10 +144,6 @@ def _real_english_kb() -> InlineKeyboardMarkup:
             text="💼 Mock Interview — собеседование на английском",
             callback_data="interview:open",
         )],
-        [InlineKeyboardButton(
-            text="⚔️ Дуэль с другом",
-            callback_data="duel:open",
-        )],
     ])
 
 

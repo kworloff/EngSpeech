@@ -1,21 +1,36 @@
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton
 
-MENU_BUTTONS = {"💬 Чат", "📚 Словарь", "💎 Тарифы", "👤 Профиль", "🎯 Уроки", "📅 Задания", "🎭 Сценарии", "ℹ️ Помощь", "🌍 Реальный English", "🛠 Инструменты"}
+MENU_BUTTONS = {"💬 Чат", "📚 Словарь", "💎 Тарифы", "👤 Профиль", "🎯 Учиться", "🎭 Практика", "🛠 Инструменты", "ℹ️ Помощь"}
 
 
 def main_menu() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
             [KeyboardButton(text="💬 Чат")],
-            [KeyboardButton(text="🎯 Уроки"), KeyboardButton(text="🎭 Сценарии")],
-            [KeyboardButton(text="📚 Словарь"), KeyboardButton(text="📅 Задания")],
-            [KeyboardButton(text="🌍 Реальный English"), KeyboardButton(text="🛠 Инструменты")],
+            [KeyboardButton(text="🎯 Учиться"), KeyboardButton(text="🎭 Практика")],
+            [KeyboardButton(text="📚 Словарь"), KeyboardButton(text="🛠 Инструменты")],
             [KeyboardButton(text="👤 Профиль"), KeyboardButton(text="💎 Тарифы")],
             [KeyboardButton(text="ℹ️ Помощь")],
         ],
         resize_keyboard=True,
         input_field_placeholder="Напиши что-нибудь по-английски...",
     )
+
+
+def learn_menu_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📖 Курсы и уроки", callback_data="lesson:sections", style="primary")],
+        [InlineKeyboardButton(text="📅 Задания + Чек-ин", callback_data="daily:menu")],
+        [InlineKeyboardButton(text="💼 Mock Interview", callback_data="interview:open")],
+        [InlineKeyboardButton(text="🔗 Урок из своего контента", callback_data="lesson:content")],
+    ])
+
+
+def practice_menu_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🎭 Ролевые сценарии", callback_data="practice:scenarios", style="primary")],
+        [InlineKeyboardButton(text="🎙 Shadowing", callback_data="shadow:menu")],
+    ])
 
 
 def info_kb() -> InlineKeyboardMarkup:
@@ -60,15 +75,23 @@ def chat_actions() -> InlineKeyboardMarkup:
         [
             InlineKeyboardButton(text="📚 Слова", callback_data="chat:vocab", style="primary"),
             InlineKeyboardButton(text="💡 Подробнее", callback_data="chat:explain"),
+            InlineKeyboardButton(text="🆕 Новый диалог", callback_data="chat:newchat"),
+        ],
+        [
+            InlineKeyboardButton(text="⋯ Ещё", callback_data="chat:more"),
+        ],
+    ])
+
+
+def chat_more_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
             InlineKeyboardButton(text="🔄 Иначе", callback_data="chat:rephrase"),
-        ],
-        [
             InlineKeyboardButton(text="🔤 Перевести слово", callback_data="chat:translate"),
-            InlineKeyboardButton(text="💭 Я имел в виду...", callback_data="chat:clarify"),
         ],
         [
+            InlineKeyboardButton(text="💭 Я имел в виду...", callback_data="chat:clarify"),
             InlineKeyboardButton(text="📊 Оценить сессию", callback_data="chat:assess"),
-            InlineKeyboardButton(text="🆕 Новый диалог", callback_data="chat:newchat", style="danger"),
         ],
         [
             InlineKeyboardButton(text="🧹 Очистить чат", callback_data="chat:clear", style="danger"),

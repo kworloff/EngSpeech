@@ -42,31 +42,78 @@ def _mark_done(user: User, task: str) -> None:
     user.activity_log = log
 
 
-def _daily_kb(done: set) -> InlineKeyboardMarkup:
+def _daily_kb(done: set, checkin_done: bool, checkin_topic: str | None, checkin_streak: int) -> InlineKeyboardMarkup:
     def btn(emoji: str, label: str, task: str, cb: str, style: str | None = None):
         prefix = "✅ " if task in done else ""
-        kwargs = {"text": f"{prefix}{emoji} {label} (Daily)", "callback_data": cb}
+        kwargs = {"text": f"{prefix}{emoji} {label}", "callback_data": cb}
         if style:
             kwargs["style"] = style
         return InlineKeyboardButton(**kwargs)
 
-    return InlineKeyboardMarkup(inline_keyboard=[
+    rows = [
         [btn("📖", "Слово дня",  "word",   "daily:word",   "primary")],
         [btn("💬", "Фраза дня",  "phrase", "daily:phrase")],
         [btn("🧠", "Мини-тест",  "quiz",   "daily:quiz",   "success")],
-    ])
+    ]
+
+    # Check-in section
+    if checkin_topic:
+        if checkin_done:
+            rows.append([InlineKeyboardButton(
+                text="✅ Check-in выполнен",
+                callback_data="checkin:menu",
+            )])
+        else:
+            rows.append([InlineKeyboardButton(
+                text="🌅 Начать Check-in",
+                callback_data="checkin:start_direct",
+                style="success",
+            )])
+    else:
+        rows.append([InlineKeyboardButton(
+            text="🌅 Настроить Daily Check-in",
+            callback_data="checkin:set_topic",
+        )])
+
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-@router.message(F.text == "📅 Задания")
-async def menu_daily(message: Message, user: User) -> None:
+def _daily_screen_text(user: User) -> str:
     done = _get_done(user)
-    await message.answer(
-        "📅 <b>Ежедневные задания</b>\n\n"
-        "Новое слово, идиома и мини-тест каждый день.\n"
-        f"Уровень: <b>{user.level}</b>\n\n"
-        "Выбери с чего начать:",
-        reply_markup=_daily_kb(done),
+    all_done = {"word", "phrase", "quiz"}.issubset(done)
+    streak = user.checkin_streak or 0
+    streak_line = f"\n🔥 Стрик: <b>{streak} дн.</b>" if streak > 0 else ""
+    status = "✅ Все задания выполнены!" if all_done else f"Уровень: <b>{user.level}</b>"
+    return (
+        "📅 <b>Задания на сегодня</b>\n\n"
+        f"{status}{streak_line}\n\n"
+        "Слово, фраза и мини-тест — каждый день новые. Check-in — 3 вопроса по твоей теме."
     )
+
+
+async def _send_daily_menu(target: Message, user: User) -> None:
+    done = _get_done(user)
+    checkin_done = user.checkin_last_date == date.today() if user.checkin_last_date else False
+    await target.answer(
+        _daily_screen_text(user),
+        reply_markup=_daily_kb(done, checkin_done, user.checkin_topic, user.checkin_streak or 0),
+    )
+
+
+@router.callback_query(F.data == "daily:menu")
+async def cb_daily_menu(call: CallbackQuery, user: User) -> None:
+    await call.answer()
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+    await _send_daily_menu(call.message, user)
+
+
+@router.callback_query(F.data == "checkin:start_direct")
+async def cb_checkin_start_direct(call: CallbackQuery, user: User, state: FSMContext) -> None:
+    from bot.handlers.checkin import cb_checkin_start
+    await cb_checkin_start(call, user, state)
 
 
 @router.callback_query(F.data == "daily:word")

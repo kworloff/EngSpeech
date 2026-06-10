@@ -10,7 +10,7 @@ from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.filters.admin import ADMIN_ID
-from bot.keyboards.main_kb import MENU_BUTTONS, chat_actions, upgrade_inline, upsell_nudge_kb
+from bot.keyboards.main_kb import MENU_BUTTONS, chat_actions, chat_more_kb, upgrade_inline, upsell_nudge_kb
 from bot.states.onboarding import Chat
 from core.config import settings
 from db.models import SubscriptionPlan, User
@@ -293,6 +293,12 @@ async def _notify_level_up(target, new_level: str | None) -> None:
 
 
 # ── Chat action callbacks ──────────────────────────────────────────────────────
+
+@router.callback_query(F.data == "chat:more")
+async def cb_chat_more(call: CallbackQuery) -> None:
+    await call.answer()
+    await call.message.answer("Дополнительные действия:", reply_markup=chat_more_kb())
+
 
 @router.callback_query(F.data == "chat:explain")
 async def cb_explain(call: CallbackQuery, user: User, session: AsyncSession, state: FSMContext) -> None:
