@@ -10,12 +10,13 @@ export default function VocabPage() {
   const [flipped, setFlipped] = useState(false)
   const [swipe, setSwipe] = useState<SwipeDir>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
 
   useEffect(() => {
     getDueWords()
       .then((w) => { setWords(w); setLoading(false) })
-      .catch(() => setLoading(false))
+      .catch((e) => { setError(e?.response?.data?.detail ?? 'Ошибка загрузки'); setLoading(false) })
   }, [])
 
   const current = words[idx]
@@ -36,6 +37,7 @@ export default function VocabPage() {
   }
 
   if (loading) return <div className="page-center">Загрузка...</div>
+  if (error) return <div className="page-center" style={{color:'#e05252'}}>⚠️ {error}</div>
 
   if (!words.length || done) {
     return (

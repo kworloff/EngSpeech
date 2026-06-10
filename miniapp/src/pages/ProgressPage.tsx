@@ -22,7 +22,7 @@ export default function ProgressPage() {
   useEffect(() => {
     getProgress()
       .then((p) => { setData(p); setLoading(false) })
-      .catch(() => setLoading(false))
+      .catch((e) => { setData(null); setLoading(false); console.error(e) })
   }, [])
 
   if (loading) return <div className="page-center">Загрузка...</div>
