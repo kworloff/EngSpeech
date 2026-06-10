@@ -24,7 +24,7 @@ function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <Logo size={26} />
+        <Logo size={30} />
         <span className="topbar-title">
           <b>Eng</b>Speech
         </span>
