@@ -38,7 +38,7 @@ export default function VocabPage() {
   }
 
   if (loading) return <div className="page-center">Загрузка...</div>
-  if (error) return <div className="page-center" style={{color:'#e05252'}}>⚠️ {error}</div>
+  if (error) return <div className="page-center" style={{color:'var(--danger)'}}>{error}</div>
 
   if (!words.length || done) {
     return (
@@ -80,10 +80,10 @@ export default function VocabPage() {
 
       <div className="vocab-actions">
         <button className="btn-no" onClick={() => handleReview(false)}>
-          ✗ Не знал
+          Не знал
         </button>
         <button className="btn-yes" onClick={() => handleReview(true)}>
-          ✓ Знал
+          Знал
         </button>
       </div>
     </div>

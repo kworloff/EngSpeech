@@ -1,11 +1,35 @@
 import { Routes, Route, NavLink } from 'react-router-dom'
 import VocabPage from './pages/VocabPage'
 import ProgressPage from './pages/ProgressPage'
+import Logo from './components/Logo'
 import './App.css'
+
+const CardsIcon = (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="6" width="13" height="15" rx="2.5" />
+    <path d="M8 3.5h10.5A2.5 2.5 0 0 1 21 6v12" />
+  </svg>
+)
+
+const ChartIcon = (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+    <path d="M4 20V10" />
+    <path d="M10 20V4" />
+    <path d="M16 20v-7" />
+    <path d="M22 20H2" />
+  </svg>
+)
 
 function App() {
   return (
     <div className="app">
+      <header className="topbar">
+        <Logo size={26} />
+        <span className="topbar-title">
+          <b>Eng</b>Speech
+        </span>
+      </header>
+
       <Routes>
         <Route path="/" element={<VocabPage />} />
         <Route path="/progress" element={<ProgressPage />} />
@@ -13,11 +37,11 @@ function App() {
 
       <nav className="bottom-nav">
         <NavLink to="/" end className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
-          <span className="nav-icon">📚</span>
+          {CardsIcon}
           <span>Словарь</span>
         </NavLink>
         <NavLink to="/progress" className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
-          <span className="nav-icon">📈</span>
+          {ChartIcon}
           <span>Прогресс</span>
         </NavLink>
       </nav>
