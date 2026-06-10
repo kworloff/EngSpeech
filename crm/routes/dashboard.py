@@ -7,7 +7,31 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crm.templating import templates
 from crm.deps import get_db, require_admin
-from db.models import FunnelEvent, Payment, SubscriptionPlan, User
+from db.models import FeatureEvent, FunnelEvent, Payment, SubscriptionPlan, User
+
+FEATURE_LABELS = {
+    "chat": "💬 Чат (текст)",
+    "voice": "🎤 Голосовые",
+    "lessons": "🎯 Уроки",
+    "courses": "📘 Курсы",
+    "scenarios": "🎭 Сценарии",
+    "vocab": "📚 Словарь",
+    "daily": "📅 Задания",
+    "checkin": "✅ Чек-ин",
+    "shadowing": "🗣 Shadowing",
+    "duel": "⚔️ Дуэли",
+    "interview": "💼 Интервью",
+    "analytics": "📊 Аналитика",
+    "real_english": "🌍 Реальный English",
+    "translate_reply": "↩️ Перевод пересланного",
+    "level_test": "🧪 Тест уровня",
+    "tools": "🛠 Инструменты (меню)",
+    "tools_image": "📸 Перевод картинок",
+    "tools_grammar": "✍️ Грамматика",
+    "tools_rewrite": "🔄 Рерайтер",
+    "tools_email": "📧 Email",
+    "tools_level": "🔍 Анализ уровня",
+}
 
 LANG_TO_COUNTRY = {
     "ru": ("Россия", "🇷🇺"),
@@ -124,6 +148,27 @@ async def dashboard(
     ).all()
     funnel = {row.event: row.cnt for row in funnel_rows}
 
+    # Feature usage: events + unique users, 7/30 days
+    feature_usage = {}
+    for period_key, since in (("7d", seven_days_ago), ("30d", thirty_days_ago)):
+        rows = (await session.execute(
+            select(
+                FeatureEvent.feature,
+                func.count(FeatureEvent.id).label("events"),
+                func.count(func.distinct(FeatureEvent.user_id)).label("users"),
+            )
+            .where(FeatureEvent.created_at >= since)
+            .group_by(FeatureEvent.feature)
+        )).all()
+        for row in rows:
+            entry = feature_usage.setdefault(row.feature, {
+                "label": FEATURE_LABELS.get(row.feature, row.feature),
+                "events_7d": 0, "users_7d": 0, "events_30d": 0, "users_30d": 0,
+            })
+            entry[f"events_{period_key}"] = row.events
+            entry[f"users_{period_key}"] = row.users
+    feature_usage = sorted(feature_usage.values(), key=lambda x: x["users_30d"], reverse=True)
+
     # Retention: users who sent 2+ and 10+ messages total
     returned_users = (
         await session.execute(
@@ -231,6 +276,7 @@ async def dashboard(
             "top_xp": top_xp_rows,
             "top_streak": top_streak_rows,
             "funnel": funnel,
+            "feature_usage": feature_usage,
             "returned_users": returned_users,
             "engaged_users": engaged_users,
             "retention_rate": retention_rate,

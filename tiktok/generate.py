@@ -95,6 +95,37 @@ def _fnt(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
     raise RuntimeError(f"No usable font found. Install JetBrains Mono or DejaVu.")
 
 
+# Font with broader unicode coverage (IPA, special symbols) — used for IPA transcriptions
+_FONT_UNICODE = [
+    "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+    "/Library/Fonts/Arial Unicode.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    str(_HOME / "Library/Fonts/DejaVuSans.ttf"),
+    "/System/Library/Fonts/Helvetica.ttc",
+]
+
+def _fnt_ipa(size: int) -> ImageFont.FreeTypeFont:
+    for path in _FONT_UNICODE:
+        if Path(path).exists():
+            try:
+                return ImageFont.truetype(path, size)
+            except Exception:
+                continue
+    # Fallback to monospace if nothing better available
+    return _fnt(size)
+
+
+def _fit_font(text: str, max_w: int, max_size: int, min_size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
+    """Возвращает самый крупный шрифт от max_size до min_size, при котором text помещается в max_w."""
+    size = max_size
+    while size > min_size:
+        f = _fnt(size, bold)
+        if f.getbbox(text)[2] <= max_w:
+            return f
+        size -= 4
+    return _fnt(min_size, bold)
+
+
 # ── Data model ─────────────────────────────────────────────────────────────────
 
 @dataclass
@@ -985,12 +1016,11 @@ def _render_dict_slide(post: Post, slide, slide_idx, frame, total_frames):
         ImageDraw.Draw(img).line([(W // 2 - 60, 360), (W // 2 + 60, 360)],
                                  fill=ACCENT, width=3)
 
-    # Word — huge, top-left aligned style but centered
+    # Word — huge, auto-shrinks to fit
     word_y = 500
     wp = _ease_out_back(min(1.0, frame / max(int(total_frames * 0.18), 1)), overshoot=1.2)
     if wp > 0:
-        wf = _fnt(160, bold=True)
-        # entrance fade
+        wf = _fit_font(word, max_w=W - 100, max_size=160, min_size=70, bold=True)
         wa = int(min(1.0, frame / max(int(total_frames * 0.15), 1)) * exit_alpha)
         slide_off = int((1 - wp) * 30)
         ImageDraw.Draw(img).text((W // 2, word_y + slide_off), word, font=wf,
@@ -1003,7 +1033,7 @@ def _render_dict_slide(post: Post, slide, slide_idx, frame, total_frames):
     if mp > 0:
         ma = int(mp * exit_alpha)
         if ipa:
-            ipf = _fnt(52)
+            ipf = _fnt_ipa(52)            # unicode-rich font for IPA glyphs
             ImageDraw.Draw(img).text((W // 2 - 40, meta_y), ipa, font=ipf,
                                      fill=(*INK_SOFT, ma), anchor="rm")
         if pos:
@@ -1044,6 +1074,9 @@ def _render_dict_slide(post: Post, slide, slide_idx, frame, total_frames):
                                      wl, font=mf, fill=(*INK, ia), anchor="lm")
         list_y += line_h * max(1, len(wrapped[:2])) + 14
 
+    # Track the bottom of meanings to layout example/note sequentially below
+    content_bottom_y = list_y
+
     # Example (italic-like — use muted color)
     if example:
         ep = (frame - _f(1.10)) / _f(0.40) if frame >= _f(1.10) else 0
@@ -1051,21 +1084,28 @@ def _render_dict_slide(post: Post, slide, slide_idx, frame, total_frames):
         if ep > 0:
             ea = int(ep * exit_alpha)
             ef = _fnt(42)
-            ex_y = list_y + 30
+            ex_y = content_bottom_y + 40
             quote = f"«{example}»"
-            for wl in _wrap(quote, ef, W - 220)[:2]:
+            wrapped_ex = _wrap(quote, ef, W - 220)[:2]
+            for wl in wrapped_ex:
                 ImageDraw.Draw(img).text((W // 2, ex_y), wl, font=ef,
                                          fill=(*INK_SOFT, ea), anchor="mm")
                 ex_y += ef.getbbox("Ag")[3] + 12
+            content_bottom_y = ex_y
 
-    # Bottom note (false-friend warning)
+    # Note — placed right after example (with a soft separator), not pinned to bottom
     if note:
         nfp = (frame - _f(1.50)) / _f(0.40) if frame >= _f(1.50) else 0
         nfp = _ease_out_cubic(max(0.0, min(1.0, nfp)))
         if nfp > 0:
             na = int(nfp * exit_alpha)
-            nff = _fnt(46, bold=True)
-            ny = CONTENT_BOT - 80
+            nff = _fit_font(note, max_w=W - 140, max_size=46, min_size=32, bold=True)
+            ny = min(content_bottom_y + 60, FOOTER_Y - 180)
+            # subtle separator
+            ImageDraw.Draw(img).line(
+                [(W // 2 - 40, ny - 26), (W // 2 + 40, ny - 26)],
+                fill=(*ACCENT, int(140 * exit_alpha / 255)), width=2,
+            )
             ImageDraw.Draw(img).text((W // 2, ny), note, font=nff,
                                      fill=(*ACCENT, na), anchor="mm")
 
@@ -1139,13 +1179,26 @@ def _render_pov_slide(post: Post, slide, particles, slide_idx, frame, total_fram
     cp = _ease_out_cubic(min(1.0, frame / max(_f(0.30), 1)))
     if cp > 0 and context:
         ca = int(cp * exit_alpha)
-        cf = _fnt(46, bold=True)
-        ImageDraw.Draw(img).text((W // 2, 380), context.upper(), font=cf,
-                                 fill=(*BRAND_LIGHT, ca), anchor="mm")
-        bb = cf.getbbox(context.upper())
-        tw = bb[2] - bb[0]
-        ImageDraw.Draw(img).line([(W // 2 - tw // 2, 416),
-                                  (W // 2 + tw // 2, 416)],
+        max_w = W - 160
+        # Auto-shrink font until single-line fits, then fall back to 2-line wrap
+        ctx_text = context.upper()
+        size = 46
+        cf = _fnt(size, bold=True)
+        while size > 32 and cf.getbbox(ctx_text)[2] > max_w:
+            size -= 2
+            cf = _fnt(size, bold=True)
+        wrapped = _wrap(ctx_text, cf, max_w)[:2]
+        line_h = cf.getbbox("Ag")[3] + 8
+        block_h = line_h * len(wrapped)
+        y0 = 380 - block_h // 2 + line_h // 2
+        for i, ln in enumerate(wrapped):
+            ImageDraw.Draw(img).text((W // 2, y0 + i * line_h), ln, font=cf,
+                                     fill=(*BRAND_LIGHT, ca), anchor="mm")
+        # Underline spans the actual rendered last line
+        last_w = cf.getbbox(wrapped[-1])[2]
+        last_y = y0 + (len(wrapped) - 1) * line_h + line_h // 2 + 10
+        ImageDraw.Draw(img).line([(W // 2 - last_w // 2, last_y),
+                                  (W // 2 + last_w // 2, last_y)],
                                  fill=(*BRAND_LIGHT, int(180 * exit_alpha / 255)),
                                  width=3)
 
@@ -1156,8 +1209,9 @@ def _render_pov_slide(post: Post, slide, particles, slide_idx, frame, total_fram
         ease = _ease_out_back(lp, overshoot=1.25)
         la = int(ease * exit_alpha)
         slide_off = int((1 - ease) * 60)
-        f_big = _fnt(96, bold=True)
         quote = f"«{line_en}»"
+        # Auto-shrink so very long lines wrap nicely
+        f_big = _fit_font(quote, max_w=W - 160, max_size=96, min_size=64, bold=True)
         wrapped = _wrap(quote, f_big, W - 160)
         line_h = f_big.getbbox("Ag")[3] + 30
         block_h = line_h * len(wrapped)
@@ -1826,15 +1880,38 @@ Return ONLY valid JSON:
   ]
 }
 
-RULES:
-- 4-5 scenes. Each becomes ONE slide (context → big English line → small Russian reaction).
-- context: Russian, starts with "POV:" or similar, sets the scene in 4-8 words.
-- line_en: the actual English phrase the character says, SHORT (max 6-8 words). This is the JEWEL of each slide — must be the lesson.
-- reaction: Russian, 1 short line explaining the cringe / punch / nuance (max 6-8 words).
-- color: GREEN if line_en is CORRECT/native, RED if it's a typical Russian-speaker mistake, YELLOW if neutral/funny.
-- Theme each video around ONE situation type: dating / job interview / restaurant / airport / shopping / school / texting friends.
-- Mix scenes: maybe 1-2 wrong (RED), 1-2 right (GREEN), 1 funny (YELLOW). Build a mini-story arc: mess up → fix → win.
-- LANGUAGE: context + reaction = Russian. line_en = ENGLISH. TTS + caption = Russian.\
+🎬 NARRATIVE RULES (CRITICAL — без этого видео не работает):
+- The video is ONE STORY following ONE character through ONE specific situation, beat by beat.
+- Slides are SEQUENTIAL BEATS of that story — NOT independent phrases. Each slide moves the plot forward.
+- The viewer should feel: "I see this person living through it scene by scene."
+
+📐 STRUCTURE (4-5 scenes, one beat each — strict story arc):
+  Beat 1 — SETUP: первое действие героя (вход в место, первая фраза). Часто RED (типичная русская ошибка).
+  Beat 2 — COMPLICATION: становится хуже, второй косяк или непонимание собеседника. RED или YELLOW.
+  Beat 3 — TURNING POINT: герой осознаёт ошибку / собеседник реагирует. YELLOW (комично) или RED.
+  Beat 4 — FIX / NATIVE WAY: правильная фраза как сказал бы native. GREEN.
+  Beat 5 (optional) — VICTORY: герой использует выученное, всё получается. GREEN.
+
+🎯 EACH SLIDE FORMAT:
+- context: Russian, 4-8 words — что происходит ИМЕННО В ЭТОТ МОМЕНТ истории.
+  ❌ BAD (each says "POV: первое свидание"): не двигает сюжет
+  ✅ GOOD (each is a different beat):
+     1. "POV: ты заходишь в кафе на свидание"
+     2. "официант подходит — ты говоришь"
+     3. "она смотрит на тебя странно"
+     4. "ты понимаешь свою ошибку"
+     5. "пробуешь снова — как native"
+- line_en: English phrase the character says in THIS beat (max 6-8 words). Real spoken English.
+- reaction: Russian — что произошло после фразы / что не так / почему cringe / как звучит правильно.
+- color: GREEN если line_en правильный, RED если типичная русская ошибка, YELLOW для cringe/funny moment.
+
+📚 TOPIC FOCUS:
+- Theme each video around ONE situation: dating / job interview / restaurant / airport / shopping / texting friends.
+- The MISTAKES highlighted are real Russian-speaker patterns (literal translations, false friends, wrong prepositions).
+- The FIX shows the natural English version.
+- Viewer должен ВЫНЕСТИ конкретную фразу-урок в финале.
+
+LANGUAGE: context + reaction = Russian. line_en = ENGLISH. TTS + caption = Russian.\
 """
 
 
