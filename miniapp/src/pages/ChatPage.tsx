@@ -9,31 +9,51 @@ import {
 } from '../api/chat'
 import type { ChatMessage, Scenario } from '../api/chat'
 
-const METRICS_RE = /\[\[METRICS:[^\]]+\]\]\s*$/m
-
 function stripMetrics(text: string): string {
-  return text.replace(METRICS_RE, '').trimEnd()
+  // Remove [[METRICS:...]] anywhere in text (AI sometimes places it mid-stream)
+  return text.replace(/\[\[METRICS:[^\]]*\]\]/g, '').trimEnd()
 }
 
-// ── Parse HTML-like bot text to JSX-safe segments ─────────────────────────────
-// Bot uses Telegram HTML: <b>, <i>, <blockquote>, <tg-spoiler>
-// We render via dangerouslySetInnerHTML but convert spoilers to toggles
+// ── Parse bot text into HTML and spoiler segments ─────────────────────────────
+
+type Segment = { kind: 'html'; html: string } | { kind: 'spoiler'; html: string }
+
+function parseSegments(text: string): Segment[] {
+  const segments: Segment[] = []
+  const parts = text.split(/(<tg-spoiler>[\s\S]*?<\/tg-spoiler>)/gi)
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i]
+    if (!part) continue
+    const m = part.match(/^<tg-spoiler>([\s\S]*?)<\/tg-spoiler>$/i)
+    if (m) {
+      segments.push({ kind: 'spoiler', html: m[1] })
+    } else {
+      segments.push({ kind: 'html', html: part })
+    }
+  }
+  return segments
+}
 
 function BotBubble({ text }: { text: string }) {
-  // Replace tg-spoiler with a span we can toggle
-  const processed = text
-    .replace(/<tg-spoiler>([\s\S]*?)<\/tg-spoiler>/g, '<span class="chat-spoiler">$1</span>')
+  const [revealed, setRevealed] = useState(false)
+  const segments = parseSegments(text)
+  const hasSpoiler = segments.some((s) => s.kind === 'spoiler')
+
   return (
-    <div
-      className="chat-msg bot"
-      dangerouslySetInnerHTML={{ __html: processed }}
-      onClick={(e) => {
-        const t = e.target as HTMLElement
-        if (t.classList.contains('chat-spoiler')) {
-          t.classList.toggle('revealed')
-        }
-      }}
-    />
+    <div className="chat-msg bot">
+      {segments.map((seg, i) =>
+        seg.kind === 'html' ? (
+          <span key={i} dangerouslySetInnerHTML={{ __html: seg.html }} />
+        ) : revealed ? (
+          <span key={i} className="chat-spoiler revealed" dangerouslySetInnerHTML={{ __html: seg.html }} />
+        ) : null
+      )}
+      {hasSpoiler && !revealed && (
+        <button className="spoiler-btn" onClick={() => setRevealed(true)}>
+          🇷🇺 Показать перевод
+        </button>
+      )}
+    </div>
   )
 }
 

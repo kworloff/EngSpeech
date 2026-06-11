@@ -1553,21 +1553,29 @@
   font-style: italic;
 }
 
-.chat-spoiler {
-  background: rgba(128,128,128,.35);
-  color: transparent;
-  border-radius: 4px;
-  cursor: pointer;
-  user-select: none;
-  transition: color .2s, background .2s;
-  padding: 0 2px;
-}
-.chat-spoiler * { color: transparent !important; }
 .chat-spoiler.revealed {
-  background: transparent;
-  color: inherit;
+  display: block;
+  margin-top: 6px;
+  padding: 8px 10px;
+  background: rgba(128,128,128,.12);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
 }
-.chat-spoiler.revealed * { color: inherit !important; }
+
+.spoiler-btn {
+  display: inline-block;
+  margin-top: 8px;
+  background: rgba(128,128,128,.15);
+  border: none;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.spoiler-btn:active { opacity: .7; }
 
 @keyframes blink { 0%,100% { opacity:1 } 50% { opacity:0 } }
 .chat-cursor {
