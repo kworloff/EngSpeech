@@ -146,7 +146,6 @@ export default function DailyPage() {
     const d = screen.data
     return (
       <div className="daily-page">
-        <button className="back-btn" onClick={() => setScreen({ type: 'home' })}>← Назад</button>
         <div className="content-card">
           <div className="content-label">Слово дня</div>
           {d.already_done ? (
@@ -162,6 +161,7 @@ export default function DailyPage() {
             <XpChip xp={d.xp} />
           </>}
         </div>
+        <button className="back-btn-bottom" onClick={() => setScreen({ type: 'home' })}>← Назад</button>
       </div>
     )
   }
@@ -172,7 +172,6 @@ export default function DailyPage() {
     const d = screen.data
     return (
       <div className="daily-page">
-        <button className="back-btn" onClick={() => setScreen({ type: 'home' })}>← Назад</button>
         <div className="content-card">
           <div className="content-label">Фраза дня</div>
           {d.already_done ? (
@@ -186,6 +185,7 @@ export default function DailyPage() {
             <XpChip xp={d.xp} />
           </>}
         </div>
+        <button className="back-btn-bottom" onClick={() => setScreen({ type: 'home' })}>← Назад</button>
       </div>
     )
   }
@@ -217,7 +217,6 @@ export default function DailyPage() {
 
     return (
       <div className="daily-page">
-        <button className="back-btn" onClick={() => setScreen({ type: 'home' })}>← Назад</button>
         <div className="quiz-progress">
           {questions.map((_, i) => (
             <div key={i} className={`quiz-dot ${i < idx ? 'done' : i === idx ? 'active' : ''}`} />
@@ -237,11 +236,10 @@ export default function DailyPage() {
           </div>
         </div>
         <div className="quiz-nav">
-          {idx > 0 && (
-            <button className="nav-prev" onClick={() => setScreen({ type: 'quiz', questions, answers, idx: idx - 1 })}>
-              Назад
-            </button>
-          )}
+          {idx === 0
+            ? <button className="nav-prev" onClick={() => setScreen({ type: 'home' })}>← Назад</button>
+            : <button className="nav-prev" onClick={() => setScreen({ type: 'quiz', questions, answers, idx: idx - 1 })}>← Назад</button>
+          }
           {isLast
             ? <button className="nav-next primary" onClick={submit} disabled={!allAnswered || busy === 'quiz_finish'}>
                 {busy === 'quiz_finish' ? '…' : 'Завершить'}
@@ -298,7 +296,6 @@ export default function DailyPage() {
 
     return (
       <div className="daily-page">
-        <button className="back-btn" onClick={() => setScreen({ type: 'home' })}>← Назад</button>
         <div className="quiz-progress">
           {questions.map((_, i) => (
             <div key={i} className={`quiz-dot ${i < idx ? 'done' : i === idx ? 'active' : ''}`} />
@@ -320,11 +317,10 @@ export default function DailyPage() {
           />
         </div>
         <div className="quiz-nav">
-          {idx > 0 && (
-            <button className="nav-prev" onClick={() => setScreen({ type: 'checkin', data, answers, idx: idx - 1, loading: false })}>
-              Назад
-            </button>
-          )}
+          {idx === 0
+            ? <button className="nav-prev" onClick={() => setScreen({ type: 'home' })}>← Назад</button>
+            : <button className="nav-prev" onClick={() => setScreen({ type: 'checkin', data, answers, idx: idx - 1, loading: false })}>← Назад</button>
+          }
           <button
             className="nav-next primary"
             onClick={next}

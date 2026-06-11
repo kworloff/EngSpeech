@@ -407,6 +407,19 @@
   padding: 0;
   cursor: pointer;
 }
+.back-btn-bottom {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 14px;
+  border-radius: 14px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
 
 .content-card {
   background: var(--surface);
