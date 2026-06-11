@@ -343,7 +343,8 @@ export default function ChatPage() {
         try {
           const { text } = await transcribeAudio(blob)
           if (text) {
-            setInput(text)
+            if (mode === 'interview') handleSendInterview(text)
+            else handleSendChat(text)
           }
         } catch {
           showToast('Не удалось распознать речь')
