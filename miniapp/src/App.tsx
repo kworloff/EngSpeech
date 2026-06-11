@@ -2,6 +2,7 @@ import { Routes, Route, NavLink } from 'react-router-dom'
 import VocabPage from './pages/VocabPage'
 import ProgressPage from './pages/ProgressPage'
 import DailyPage from './pages/DailyPage'
+import CoursesPage from './pages/CoursesPage'
 import Logo from './components/Logo'
 import HomeScreenBanner from './components/HomeScreenBanner'
 import './App.css'
@@ -18,6 +19,14 @@ const DailyIcon = (
     <rect x="3" y="4" width="18" height="18" rx="2.5" />
     <path d="M16 2v4M8 2v4M3 10h18" />
     <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01" />
+  </svg>
+)
+
+const CoursesIcon = (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+    <path d="M9 7h6M9 11h6M9 15h4" />
   </svg>
 )
 
@@ -45,6 +54,7 @@ function App() {
       <Routes>
         <Route path="/" element={<VocabPage />} />
         <Route path="/daily" element={<DailyPage />} />
+        <Route path="/courses" element={<CoursesPage />} />
         <Route path="/progress" element={<ProgressPage />} />
       </Routes>
 
@@ -56,6 +66,10 @@ function App() {
         <NavLink to="/daily" className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
           {DailyIcon}
           <span>Сегодня</span>
+        </NavLink>
+        <NavLink to="/courses" className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
+          {CoursesIcon}
+          <span>Курсы</span>
         </NavLink>
         <NavLink to="/progress" className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
           {ChartIcon}
