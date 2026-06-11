@@ -134,6 +134,36 @@ export function streamMessage(
   })
 }
 
+export interface ShadowResult {
+  score: number
+  wrong_words: string[]
+  correct: number
+  total: number
+  xp: number
+  attempt: string
+}
+
+export async function getShadowPhrase(): Promise<{ phrase: string }> {
+  const { data } = await client.get('/chat/shadow/phrase')
+  return data
+}
+
+export async function getShadowTts(phrase: string): Promise<{ audio: string }> {
+  const { data } = await client.post('/chat/shadow/tts', { phrase })
+  return data
+}
+
+export async function scoreShadow(phrase: string, blob: Blob): Promise<ShadowResult> {
+  const ext = blob.type.includes('mp4') ? 'mp4' : blob.type.includes('ogg') ? 'ogg' : 'webm'
+  const form = new FormData()
+  form.append('phrase', phrase)
+  form.append('file', blob, `audio.${ext}`)
+  const { data } = await client.post('/chat/shadow/score', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return data
+}
+
 export type InterviewChunk =
   | { type: 'text'; text: string }
   | { type: 'done'; qnum: number; total: number; isLast: false }

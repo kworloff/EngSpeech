@@ -7,7 +7,7 @@ import tempfile
 from typing import AsyncGenerator
 
 import httpx
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -523,3 +523,77 @@ async def transcribe_voice(
     # Strip [?..?] markers (pronunciation hints)
     text = re.sub(r'\[\?(.+?)\?\]', r'\1', raw).strip()
     return {"text": text}
+
+
+# ── Shadowing ──────────────────────────────────────────────────────────────────
+
+@router.get("/shadow/phrase")
+async def get_shadow_phrase(user: User = Depends(_get_user)):
+    from services.shadowing_service import generate_shadow_phrase
+    phrase = await generate_shadow_phrase(user.level or "B1")
+    return {"phrase": phrase}
+
+
+@router.post("/shadow/tts")
+async def get_shadow_tts(body: dict, tg: dict = Depends(get_tg_user)):
+    phrase = body.get("phrase", "").strip()
+    if not phrase:
+        raise HTTPException(status_code=400, detail="phrase required")
+    try:
+        import edge_tts
+        communicate = edge_tts.Communicate(phrase, "en-US-GuyNeural")
+        chunks: list[bytes] = []
+        async for chunk in communicate.stream():
+            if chunk["type"] == "audio":
+                chunks.append(chunk["data"])
+        mp3 = b"".join(chunks)
+        return {"audio": base64.b64encode(mp3).decode()}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/shadow/score")
+async def score_shadow_attempt(
+    phrase: str = Form(...),
+    file: UploadFile = File(...),
+    tg: dict = Depends(get_tg_user),
+    session: AsyncSession = Depends(_get_session),
+):
+    user = await session.get(User, tg["id"])
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    data = await file.read()
+    try:
+        wav = _audio_to_wav(data)
+    except Exception as e:
+        raise HTTPException(status_code=422, detail=f"Audio conversion failed: {e}")
+
+    audio_b64 = base64.b64encode(wav).decode()
+
+    async with httpx.AsyncClient(base_url=settings.OPENROUTER_BASE_URL, timeout=30) as client:
+        resp = await client.post(
+            "/chat/completions",
+            headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
+            json={
+                "model": settings.OPENROUTER_MODEL_STT,
+                "messages": [{
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": "Transcribe this English audio exactly. Return ONLY the transcription."},
+                        {"type": "input_audio", "input_audio": {"data": audio_b64, "format": "wav"}},
+                    ],
+                }],
+            },
+        )
+        resp.raise_for_status()
+        attempt = resp.json()["choices"][0]["message"]["content"].strip()
+
+    from services.shadowing_service import score_shadow
+    result = score_shadow(phrase, attempt)
+
+    xp = 20 if result["score"] >= 70 else 10
+    await award_xp(user, xp, "shadowing", session)
+    await session.commit()
+
+    return {**result, "xp": xp, "attempt": attempt}

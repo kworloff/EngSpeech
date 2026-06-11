@@ -4,14 +4,17 @@ import {
   getContext,
   getInterviewTracks,
   getScenarios,
+  getShadowPhrase,
+  getShadowTts,
   resetContext,
+  scoreShadow,
   setScenario,
   startInterview,
   streamInterviewAnswer,
   streamMessage,
   transcribeAudio,
 } from '../api/chat'
-import type { ChatMessage, InterviewTrack, Scenario } from '../api/chat'
+import type { ChatMessage, InterviewTrack, Scenario, ShadowResult } from '../api/chat'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -101,12 +104,14 @@ function ScenarioSheet({
   current,
   onSelect,
   onInterview,
+  onShadowing,
   onClose,
 }: {
   scenarios: Scenario[]
   current: string | null
   onSelect: (id: string | null) => void
   onInterview: () => void
+  onShadowing: () => void
   onClose: () => void
 }) {
   return (
@@ -142,6 +147,13 @@ function ScenarioSheet({
             <div className="scenario-desc">5 вопросов, разбор каждого ответа, итоговый скор</div>
           </div>
         </button>
+        <button className="scenario-row" onClick={onShadowing}>
+          <span className="scenario-emoji">🎙</span>
+          <div className="scenario-info">
+            <div className="scenario-name">Shadowing</div>
+            <div className="scenario-desc">Слушай фразу — повторяй голосом — получай оценку</div>
+          </div>
+        </button>
       </div>
     </div>
   )
@@ -149,7 +161,7 @@ function ScenarioSheet({
 
 // ── Main component ─────────────────────────────────────────────────────────────
 
-type Mode = 'chat' | 'interview'
+type Mode = 'chat' | 'interview' | 'shadowing'
 
 export default function ChatPage() {
   const [messages, setMessages] = useState<(ChatMessage & { isReport?: boolean })[]>([])
@@ -167,11 +179,17 @@ export default function ChatPage() {
   const [ivTotal] = useState(5)
   const [recording, setRecording] = useState(false)
   const [transcribing, setTranscribing] = useState(false)
+  const [shadowPhrase, setShadowPhrase] = useState<string | null>(null)
+  const [shadowLoading, setShadowLoading] = useState(false)
+  const [shadowPlaying, setShadowPlaying] = useState(false)
+  const [shadowResult, setShadowResult] = useState<ShadowResult | null>(null)
+  const [shadowAudioB64, setShadowAudioB64] = useState<string | null>(null)
 
   const bottomRef = useRef<HTMLDivElement>(null)
   const cancelRef = useRef<(() => void) | null>(null)
   const mediaRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
+  const audioRef = useRef<HTMLAudioElement | null>(null)
 
   useEffect(() => {
     Promise.all([getContext(), getScenarios(), getInterviewTracks()]).then(
@@ -193,10 +211,62 @@ export default function ChatPage() {
     setTimeout(() => setToast(null), 2500)
   }
 
+  // ── Shadowing ─────────────────────────────────────────────────────────────────
+
+  async function startShadowing() {
+    setShowScenarios(false)
+    setMode('shadowing')
+    setMessages([])
+    setShadowResult(null)
+    setShadowPhrase(null)
+    setShadowAudioB64(null)
+    setShadowLoading(true)
+    try {
+      const { phrase } = await getShadowPhrase()
+      const { audio } = await getShadowTts(phrase)
+      setShadowPhrase(phrase)
+      setShadowAudioB64(audio)
+    } catch {
+      showToast('Ошибка загрузки фразы')
+      setMode('chat')
+    } finally {
+      setShadowLoading(false)
+    }
+  }
+
+  async function loadNextShadowPhrase() {
+    setShadowResult(null)
+    setShadowPhrase(null)
+    setShadowAudioB64(null)
+    setShadowLoading(true)
+    try {
+      const { phrase } = await getShadowPhrase()
+      const { audio } = await getShadowTts(phrase)
+      setShadowPhrase(phrase)
+      setShadowAudioB64(audio)
+    } catch {
+      showToast('Ошибка загрузки фразы')
+    } finally {
+      setShadowLoading(false)
+    }
+  }
+
+  function playPhrase() {
+    if (!shadowAudioB64) return
+    audioRef.current?.pause()
+    const audio = new Audio(`data:audio/mpeg;base64,${shadowAudioB64}`)
+    audioRef.current = audio
+    setShadowPlaying(true)
+    audio.onended = () => setShadowPlaying(false)
+    audio.onerror = () => setShadowPlaying(false)
+    audio.play().catch(() => setShadowPlaying(false))
+  }
+
   // ── New chat / reset ──────────────────────────────────────────────────────────
 
   async function handleNewChat() {
     cancelRef.current?.()
+    audioRef.current?.pause()
     await resetContext()
     setMessages([])
     setStreamingText('')
@@ -204,6 +274,8 @@ export default function ChatPage() {
     setScenarioId(null)
     setMode('chat')
     setIvQnum(1)
+    setShadowPhrase(null)
+    setShadowResult(null)
   }
 
   // ── Scenario select ───────────────────────────────────────────────────────────
@@ -341,10 +413,16 @@ export default function ChatPage() {
         const blob = new Blob(chunksRef.current, { type: mr.mimeType || 'audio/webm' })
         setTranscribing(true)
         try {
-          const { text } = await transcribeAudio(blob)
-          if (text) {
-            if (mode === 'interview') handleSendInterview(text)
-            else handleSendChat(text)
+          if (mode === 'shadowing' && shadowPhrase) {
+            const result = await scoreShadow(shadowPhrase, blob)
+            setShadowResult(result)
+            if (result.xp > 0) showToast(`+${result.xp} XP`)
+          } else {
+            const { text } = await transcribeAudio(blob)
+            if (text) {
+              if (mode === 'interview') handleSendInterview(text)
+              else handleSendChat(text)
+            }
           }
         } catch {
           showToast('Не удалось распознать речь')
@@ -366,11 +444,10 @@ export default function ChatPage() {
   const currentScenario = scenarios.find((s) => s.id === scenarioId)
 
   const headerTitle =
-    mode === 'interview'
-      ? `💼 Интервью — Q ${ivQnum}/${ivTotal}`
-      : currentScenario
-      ? `${currentScenario.emoji} ${currentScenario.name}`
-      : '💬 Свободный чат'
+    mode === 'interview' ? `💼 Интервью — Q ${ivQnum}/${ivTotal}`
+    : mode === 'shadowing' ? '🎙 Shadowing'
+    : currentScenario ? `${currentScenario.emoji} ${currentScenario.name}`
+    : '💬 Свободный чат'
 
   return (
     <div className="chat-page">
@@ -390,8 +467,56 @@ export default function ChatPage() {
         </button>
       </div>
 
+      {/* Shadowing UI */}
+      {mode === 'shadowing' && (
+        <div className="shadow-area">
+          {shadowLoading ? (
+            <div className="shadow-loading">Загрузка фразы…</div>
+          ) : shadowPhrase ? (
+            <>
+              <div className="shadow-phrase-card">
+                <div className="shadow-label">Повтори за диктором</div>
+                <div className="shadow-phrase">{shadowPhrase}</div>
+                <button
+                  className={`shadow-play-btn ${shadowPlaying ? 'playing' : ''}`}
+                  onClick={playPhrase}
+                  disabled={shadowPlaying || !shadowAudioB64}
+                >
+                  {shadowPlaying ? '🔊 Играет…' : '▶ Послушать'}
+                </button>
+              </div>
+
+              {shadowResult ? (
+                <div className="shadow-result-card">
+                  <div className={`shadow-score ${shadowResult.score >= 70 ? 'good' : shadowResult.score >= 50 ? 'ok' : 'bad'}`}>
+                    {shadowResult.score}<span>/100</span>
+                  </div>
+                  <div className="shadow-attempt">«{shadowResult.attempt}»</div>
+                  {shadowResult.wrong_words.length > 0 && (
+                    <div className="shadow-errors">
+                      {shadowResult.wrong_words.map((w, i) => (
+                        <span key={i} className="shadow-error-chip">
+                          {w.includes('→') ? w : `${w} — пропущено`}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <button className="shadow-next-btn" onClick={loadNextShadowPhrase}>
+                    Следующая фраза →
+                  </button>
+                </div>
+              ) : (
+                <div className="shadow-hint">
+                  Нажми 🎤 — повтори фразу голосом
+                </div>
+              )}
+            </>
+          ) : null}
+        </div>
+      )}
+
       {/* Messages */}
-      <div className="chat-messages">
+      <div className="chat-messages" style={mode === 'shadowing' ? { display: 'none' } : {}}>
         {messages.length === 0 && !streaming && (
           <div className="chat-empty">
             <div className="chat-empty-icon">{mode === 'interview' ? '💼' : '💬'}</div>
@@ -460,6 +585,7 @@ export default function ChatPage() {
           current={scenarioId}
           onSelect={handleSelectScenario}
           onInterview={() => { setShowScenarios(false); setShowTracks(true) }}
+          onShadowing={startShadowing}
           onClose={() => setShowScenarios(false)}
         />
       )}
