@@ -745,9 +745,9 @@ Free — полный paywall: апгрейд или токены. Basic при 
 - [x] Лого EngSpeech перерисовано в SVG (logo.svg + favicon.svg) — пузырь-«E» со звуковыми волнами
 - [x] Баннер «Добавить на главный экран» — addToHomeScreen() из Telegram WebApp API, авто-скрытие если добавлено/не поддерживается, dismiss в localStorage
 
-### 15.2 Следующие шаги Mini App 🚀
-- [ ] deploy_miniapp.sh — автоматизировать деплой фронта без ручного git pull на сервере
-- [ ] XP-история хранится в activity_log как `xp_YYYY-MM-DD` — убедиться что бот пишет туда при начислении XP
+### 15.2 Следующие шаги Mini App ✅ (2026-06-11)
+- [x] deploy_miniapp.sh — билд локально + git push + scp dist на сервер; флаги --bot и --api для рестарта сервисов
+- [x] XP-история: `_log_xp_today()` вызывается во всех 5 функциях award_* в xp_service.py
 
 ---
 
