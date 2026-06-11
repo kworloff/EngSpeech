@@ -1,6 +1,12 @@
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton, WebAppInfo
+
+MINIAPP_URL = "https://engspeech.fun"
 
 MENU_BUTTONS = {"💬 Чат", "📚 Словарь", "💎 Тарифы", "👤 Профиль", "🎯 Учиться", "🎭 Практика", "🛠 Инструменты", "ℹ️ Помощь"}
+
+
+def miniapp_btn() -> InlineKeyboardButton:
+    return InlineKeyboardButton(text="📱 Открыть приложение", web_app=WebAppInfo(url=MINIAPP_URL))
 
 
 def main_menu() -> ReplyKeyboardMarkup:
@@ -67,6 +73,7 @@ def onboarding_start() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🎯  Пройти тест на уровень", callback_data="onboard:take_test", style="primary")],
         [InlineKeyboardButton(text="📖  О боте — что я умею", callback_data="about:main")],
+        [miniapp_btn()],
     ])
 
 

@@ -1,9 +1,9 @@
 from aiogram import F, Router
 from aiogram.filters import CommandObject, CommandStart
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.keyboards.main_kb import info_kb, learn_menu_kb, main_menu, onboarding_start, practice_menu_kb, upgrade_inline, upsell_nudge_kb
+from bot.keyboards.main_kb import info_kb, learn_menu_kb, main_menu, miniapp_btn, onboarding_start, practice_menu_kb, upgrade_inline, upsell_nudge_kb
 from db.models import CefrLevel, User
 from services.funnel_service import log_event
 from services.xp_service import get_progress, progress_bar
@@ -104,6 +104,10 @@ async def cmd_start(
             f"⚡️ XP — <b>{user.xp}</b>   🔥 Стрик — <b>{user.streak} дн.</b>\n\n"
             "Выбери раздел в меню ниже 👇",
             reply_markup=main_menu(),
+        )
+        await message.answer(
+            "📱 Или открой полноценное приложение:",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[miniapp_btn()]]),
         )
 
 
