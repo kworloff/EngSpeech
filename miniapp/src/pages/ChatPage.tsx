@@ -9,6 +9,12 @@ import {
 } from '../api/chat'
 import type { ChatMessage, Scenario } from '../api/chat'
 
+const METRICS_RE = /\[\[METRICS:[^\]]+\]\]\s*$/m
+
+function stripMetrics(text: string): string {
+  return text.replace(METRICS_RE, '').trimEnd()
+}
+
 // ── Parse HTML-like bot text to JSX-safe segments ─────────────────────────────
 // Bot uses Telegram HTML: <b>, <i>, <blockquote>, <tg-spoiler>
 // We render via dangerouslySetInnerHTML but convert spoilers to toggles
@@ -143,9 +149,9 @@ export default function ChatPage() {
     cancelRef.current = streamMessage(text, scenarioId, (chunk) => {
       if (chunk.type === 'text') {
         accum += chunk.text
-        setStreamingText(accum)
+        setStreamingText(stripMetrics(accum))
       } else if (chunk.type === 'done') {
-        const botMsg: ChatMessage = { role: 'assistant', text: accum }
+        const botMsg: ChatMessage = { role: 'assistant', text: stripMetrics(accum) }
         setMessages((prev) => [...prev, botMsg])
         setStreamingText('')
         setStreaming(false)
