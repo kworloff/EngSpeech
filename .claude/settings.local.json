@@ -51,7 +51,18 @@
       "Bash(open *)",
       "Bash(env)",
       "Bash(git fetch *)",
-      "Bash(BOT_TOKEN=x DATABASE_URL=x REDIS_URL=x python3 *)"
+      "Bash(BOT_TOKEN=x DATABASE_URL=x REDIS_URL=x python3 *)",
+      "Bash(ffmpeg -i /Users/kworloff/Desktop/Work/EngSpeech/tiktok/video/actual-false-friend/video.mp4)",
+      "Bash(kill -9 59302 59300)",
+      "Bash(awk '{print $2, $10}')",
+      "Bash(kill -9 59806 59804 59802 59800)",
+      "Bash(grep -rn -iE \"\\(password|secret|token|api_key\\)\\\\s*=\\\\s*[\\\\\"'][^\\\\\"']{8,}\" --include=\"*.py\" . --exclude-dir=.venv)",
+      "Bash(npm --version)",
+      "Bash(npm create *)",
+      "Bash(npm install *)",
+      "Bash(npm run *)",
+      "Bash(dig +short *)",
+      "Bash(curl -s https://engspeech.fun)"
     ]
   }
 }

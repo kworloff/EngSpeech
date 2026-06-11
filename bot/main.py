@@ -14,7 +14,7 @@ from bot.middlewares.user_middleware import UserMiddleware
 from bot.middlewares.limits_middleware import LimitsMiddleware
 from bot.middlewares.maintenance_middleware import MaintenanceMiddleware
 from services.ai_service import get_openrouter_balance
-from services.scheduler import due_cards_loop, streak_reminder_loop, subscription_expiry_loop, weekly_report_loop, checkin_reminder_loop, review_notify_loop, free_upsell_loop
+from services.scheduler import due_cards_loop, streak_reminder_loop, subscription_expiry_loop, weekly_report_loop, checkin_reminder_loop, review_notify_loop, free_upsell_loop, win_back_loop
 
 COMMANDS = [
     BotCommand(command="start",      description="🏠 Главное меню"),
@@ -96,6 +96,7 @@ async def main() -> None:
         asyncio.create_task(checkin_reminder_loop(bot))
         asyncio.create_task(review_notify_loop(bot))
         asyncio.create_task(free_upsell_loop(bot))
+        asyncio.create_task(win_back_loop(bot))
 
     logger.info("Bot started")
     await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())

@@ -19,7 +19,11 @@ class Settings(BaseSettings):
     OPENROUTER_MODEL_VISION: str = "openai/gpt-4o"
 
     FREE_TEXT_LIMIT: int = 5
-    FREE_VOICE_LIMIT: int = 5
+    FREE_VOICE_LIMIT: int = 2
+    # Honeymoon period: first N days after registration get higher limits
+    HONEYMOON_DAYS: int = 3
+    HONEYMOON_TEXT_LIMIT: int = 20
+    HONEYMOON_VOICE_LIMIT: int = 5
 
     TTS_SERVER_URL: str = ""  # local Chatterbox TTS, e.g. http://localhost:8001
 

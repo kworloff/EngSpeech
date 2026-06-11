@@ -67,6 +67,7 @@ class User(Base):
     checkin_last_date: Mapped[date | None] = mapped_column(Date, nullable=True)
 
     target_accent: Mapped[str | None] = mapped_column(String(16), nullable=True)  # "american" | "british" | "neutral"
+    trial_used: Mapped[bool] = mapped_column(Boolean, default=False)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

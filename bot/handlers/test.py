@@ -1,4 +1,5 @@
 import random
+from datetime import datetime, timedelta, timezone
 
 from aiogram import F, Router
 from aiogram.filters import Command
@@ -9,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.data.questions import LEVELS, get_question_by_id, get_questions_by_level
 from bot.keyboards.main_kb import main_menu
 from bot.states.onboarding import LevelTest
-from db.models import CefrLevel, User
+from db.models import CefrLevel, SubscriptionPlan, User
 from services.ai_service import analyze_test
 from services.funnel_service import log_event
 from services.xp_service import XP_REWARDS, initial_xp_for_level
@@ -127,12 +128,20 @@ async def _finish_test(
 
     final_level = _final_level_from_state(data)
 
+    trial_activated = False
     if user and session:
         user.level = final_level
         # При прохождении теста ставим XP на стартовый порог уровня + бонус за прохождение
         baseline = initial_xp_for_level(final_level)
         user.xp = max(user.xp, baseline) + XP_REWARDS["test_complete"]
         await log_event(session, user.id, "onboarding_complete")
+        # Pro trial 3 days for new Free users who haven't used it yet
+        if user.subscription == SubscriptionPlan.FREE and not user.trial_used:
+            now = datetime.now(timezone.utc)
+            user.subscription = SubscriptionPlan.PRO
+            user.subscription_until = now + timedelta(days=3)
+            user.trial_used = True
+            trial_activated = True
         await session.commit()
 
     scores = {lvl: {"correct": 0, "total": 0} for lvl in LEVELS}
@@ -176,6 +185,13 @@ async def _finish_test(
 
     msg = target.message if isinstance(target, CallbackQuery) else target
     await msg.answer(text, reply_markup=main_menu())
+
+    if trial_activated:
+        await msg.answer(
+            "🚀 <b>Поздравляем! Тебе активирован Pro на 3 дня бесплатно.</b>\n\n"
+            "Безлимитный чат · GPT-5.4-nano · Персональная память · Голосовые без лимита\n\n"
+            "Попробуй все функции и оцени разницу 🎯"
+        )
 
     mistakes_for_ai = []
     for r in results:

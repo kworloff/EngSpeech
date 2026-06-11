@@ -5,11 +5,38 @@ from aiogram import Bot
 from loguru import logger
 from sqlalchemy import func, select
 
-from db.models import SubscriptionPlan, User, Word
+from db.models import Promocode, SubscriptionPlan, User, Word
 from db.session import async_session_maker
 from services.context_store import _r as _main_redis
 
 REVIEW_NOTIFY_KEY = "admin:review_notify_enabled"
+_WINBACK_PROMO = "COMEBACK30"
+
+
+async def _ensure_winback_promo() -> None:
+    """Create COMEBACK30 promo if it doesn't exist or has expired."""
+    async with async_session_maker() as session:
+        from sqlalchemy import select as sa_select
+        promo = (await session.execute(
+            sa_select(Promocode).where(Promocode.code == _WINBACK_PROMO)
+        )).scalar_one_or_none()
+        now = datetime.now(timezone.utc)
+        if promo:
+            expires = promo.expires_at if promo.expires_at.tzinfo else promo.expires_at.replace(tzinfo=timezone.utc)
+            if now < expires and promo.is_active:
+                return
+            promo.is_active = False
+            await session.commit()
+        # Create fresh promo valid for 90 days, 10k activations
+        session.add(Promocode(
+            code=_WINBACK_PROMO,
+            plan="basic",
+            days=7,
+            max_activations=10000,
+            expires_at=now + timedelta(days=90),
+            created_by=988329138,  # admin id
+        ))
+        await session.commit()
 
 # Moscow = UTC+3
 _MSK_OFFSET = 3
@@ -322,3 +349,57 @@ async def review_notify_loop(bot: Bot) -> None:
                 await asyncio.sleep(0.05)
         except Exception as e:
             logger.warning(f"review_notify_loop error: {e}")
+
+
+# ── Win-back: re-engage users whose subscription expired 7 days ago ────────────
+
+async def win_back_loop(bot: Bot) -> None:
+    await _ensure_winback_promo()
+    while True:
+        await _sleep_until(hour=14)  # 14:00 MSK
+        try:
+            now = datetime.now(timezone.utc)
+            # Target: subscription expired 6–8 days ago (window to avoid re-sending daily)
+            expired_from = now - timedelta(days=8)
+            expired_to = now - timedelta(days=6)
+
+            async with async_session_maker() as session:
+                rows = (await session.execute(
+                    select(User.id, User.memory, User.activity_log)
+                    .where(
+                        User.subscription == SubscriptionPlan.FREE,
+                        User.subscription_until.isnot(None),
+                        User.subscription_until >= expired_from,
+                        User.subscription_until <= expired_to,
+                        User.last_active.isnot(None),
+                    )
+                )).all()
+
+            for user_id, memory, activity_log in rows:
+                if not notify_enabled(memory):
+                    continue
+                log = activity_log or {}
+                if log.get("winback_sent"):
+                    continue
+
+                await _send_safe(
+                    bot, user_id,
+                    "🔔 <b>Соскучились по тебе в EngSpeech!</b>\n\n"
+                    "Твоя подписка истекла — но мы хотим помочь продолжить путь к свободному English.\n\n"
+                    "🎁 <b>Возвращайся со скидкой 30%:</b> используй промокод\n\n"
+                    "<code>COMEBACK30</code>\n\n"
+                    "Активируй командой /promo COMEBACK30\n"
+                    "Даёт 7 дней Pro бесплатно 🚀",
+                )
+                # Mark as sent to avoid repeat
+                async with async_session_maker() as upd_session:
+                    user_obj = await upd_session.get(User, user_id)
+                    if user_obj:
+                        log2 = dict(user_obj.activity_log or {})
+                        log2["winback_sent"] = True
+                        user_obj.activity_log = log2
+                        await upd_session.commit()
+
+                await asyncio.sleep(0.05)
+        except Exception as e:
+            logger.warning(f"win_back_loop error: {e}")

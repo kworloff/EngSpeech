@@ -199,6 +199,23 @@ async def menu_info(message: Message) -> None:
     )
 
 
+_PAYWALL_TEXT = (
+    "💎 <b>Тарифы EngSpeech</b>\n\n"
+    "⭐  <b>Basic · 99 ₽ / мес</b>\n"
+    "    160 сообщений + 40 голосовых в день\n\n"
+    "🚀  <b>Pro · 250 ₽ / мес</b>  или  <b>1990 ₽ / год</b> (–33%)\n"
+    "    Безлимит · GPT-5.4-nano · Голос без лимитов · Память\n\n"
+    "💎  <b>Premium · 499 ₽ / мес</b>\n"
+    "    Всё из Pro + Аналитика + Экзамены + Персональный план\n\n"
+    "── vs Duolingo Super (750 ₽ / мес) ──\n"
+    "✅ Живой AI-диалог   ❌ Duolingo нет\n"
+    "✅ Голосовая практика   ❌ Duolingo нет\n"
+    "✅ Разбор ошибок   ❌ Duolingo нет\n"
+    "✅ EngSpeech Pro 250 ₽   ❌ Duolingo 750 ₽\n\n"
+    "<i>Принимаем СБП, Telegram Stars и криптовалюту</i>"
+)
+
+
 @router.message(F.text == "💎 Тарифы")
 async def menu_premium(message: Message, user: User, session: AsyncSession) -> None:
     await log_event(session, user.id, "paywall_seen")
@@ -211,16 +228,7 @@ async def menu_premium(message: Message, user: User, session: AsyncSession) -> N
     }
     current_label = plan_labels.get(user.subscription, user.subscription)
     await message.answer(
-        "💎 <b>Тарифы EngSpeech</b>\n"
-        "\n"
-        f"Твой план: <b>{current_label}</b>\n\n"
-        "⭐  <b>Basic · 150 ₽ / мес</b>\n"
-        "    160 сообщений + 40 голосовых в день\n\n"
-        "🚀  <b>Pro · 250 ₽ / мес</b>\n"
-        "    Безлимит · GPT-5.4-nano · Персональная память\n\n"
-        "💎  <b>Premium · 499 ₽ / мес</b>\n"
-        "    Всё из Pro + Аналитика + Приоритетный ответ\n\n"
-        "<i>Принимаем СБП, Telegram Stars и криптовалюту</i>\n",
+        f"Твой план: <b>{current_label}</b>\n\n" + _PAYWALL_TEXT,
         reply_markup=upgrade_inline(),
     )
 
@@ -234,23 +242,7 @@ async def cb_upsell_plans(call: CallbackQuery, user: User, session: AsyncSession
         pass
     await log_event(session, user.id, "paywall_seen")
     await session.commit()
-    plan_labels = {
-        "free": "🆓 Бесплатный",
-        "basic": "⭐ Basic",
-        "pro": "🚀 Pro",
-        "premium": "💎 Premium",
-    }
-    await call.message.answer(
-        "💎 <b>Тарифы EngSpeech</b>\n\n"
-        "⭐  <b>Basic · 150 ₽ / мес</b>\n"
-        "    160 сообщений + 40 голосовых в день\n\n"
-        "🚀  <b>Pro · 250 ₽ / мес</b>\n"
-        "    Безлимит · GPT-5.4-nano · Персональная память\n\n"
-        "💎  <b>Premium · 499 ₽ / мес</b>\n"
-        "    Всё из Pro + Аналитика + Приоритетный ответ\n\n"
-        "<i>Принимаем СБП, Telegram Stars и криптовалюту</i>",
-        reply_markup=upgrade_inline(),
-    )
+    await call.message.answer(_PAYWALL_TEXT, reply_markup=upgrade_inline())
 
 
 @router.callback_query(F.data == "upsell:dismiss")

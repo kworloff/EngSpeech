@@ -25,35 +25,43 @@ PLAN_CONFIG = {
         "label": "⭐ Basic — 30 дней",
         "description": "160 сообщений + 40 голосовых в день",
         "days": 30,
-        "stars": 75,
+        "stars": 50,
         "plan": SubscriptionPlan.BASIC,
     },
     "pro": {
         "label": "🚀 Pro — 30 дней",
-        "description": "Безлимит · GPT-5.4-nano · Персональная память",
+        "description": "Безлимит · GPT-5.4-nano · Персональная память · Голосовые без лимита",
         "days": 30,
         "stars": 125,
         "plan": SubscriptionPlan.PRO,
     },
+    "pro_year": {
+        "label": "🚀 Pro — 365 дней (–33%)",
+        "description": "Безлимит · GPT-5.4-nano · Персональная память · Голосовые без лимита · Выгода 33%",
+        "days": 365,
+        "stars": 990,
+        "plan": SubscriptionPlan.PRO,
+    },
     "premium": {
         "label": "💎 Premium — 30 дней",
-        "description": "Всё из Pro + Аналитика + Приоритетный ответ",
+        "description": "Всё из Pro + Аналитика + Голос без лимитов + Экзамены + Персональный план",
         "days": 30,
         "stars": 250,
         "plan": SubscriptionPlan.PREMIUM,
     },
 }
 
-CRYPTO_PRICES = {"basic": "150", "pro": "250", "premium": "499"}
-SBP_PRICES = {"basic": 150, "pro": 250, "premium": 499}
+CRYPTO_PRICES = {"basic": "99", "pro": "250", "pro_year": "1990", "premium": "499"}
+SBP_PRICES = {"basic": 99, "pro": 250, "pro_year": 1990, "premium": 499}
 
 CRYPTO_TOKEN_PRICES = {k: v["rub"] for k, v in TOKEN_PACKS.items()}
 
 
 def _stars_plans_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="⭐ Basic — 75 ★", callback_data="sub:basic")],
-        [InlineKeyboardButton(text="🚀 Pro — 125 ★", callback_data="sub:pro", style="primary")],
+        [InlineKeyboardButton(text="⭐ Basic — 50 ★", callback_data="sub:basic")],
+        [InlineKeyboardButton(text="🚀 Pro — 125 ★ / мес", callback_data="sub:pro", style="primary")],
+        [InlineKeyboardButton(text="🚀 Pro Год — 990 ★ (–33%)", callback_data="sub:pro_year", style="primary")],
         [InlineKeyboardButton(text="💎 Premium — 250 ★", callback_data="sub:premium", style="success")],
     ])
 
@@ -84,8 +92,9 @@ def _crypto_tokens_kb() -> InlineKeyboardMarkup:
 
 def _crypto_plans_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="⭐ Basic — 150 ₽", callback_data="crypto:buy:basic")],
-        [InlineKeyboardButton(text="🚀 Pro — 250 ₽", callback_data="crypto:buy:pro", style="primary")],
+        [InlineKeyboardButton(text="⭐ Basic — 99 ₽", callback_data="crypto:buy:basic")],
+        [InlineKeyboardButton(text="🚀 Pro — 250 ₽ / мес", callback_data="crypto:buy:pro", style="primary")],
+        [InlineKeyboardButton(text="🚀 Pro Год — 1990 ₽ (–33%)", callback_data="crypto:buy:pro_year", style="primary")],
         [InlineKeyboardButton(text="💎 Premium — 499 ₽", callback_data="crypto:buy:premium", style="success")],
     ])
 
@@ -130,14 +139,15 @@ async def cb_stars_menu(call: CallbackQuery) -> None:
     await call.answer()
     await call.message.answer(
         "⭐ <b>Оплата Telegram Stars</b>\n\n"
-        "Basic — 75 ★  (~150 ₽) · 30 дней\n"
+        "Basic — 50 ★  (~99 ₽) · 30 дней\n"
         "Pro — 125 ★  (~250 ₽) · 30 дней\n"
+        "Pro Год — 990 ★  (~1990 ₽) · экономия 33%\n"
         "Premium — 250 ★  (~499 ₽) · 30 дней",
         reply_markup=_stars_plans_kb(),
     )
 
 
-@router.callback_query(F.data.in_({"sub:basic", "sub:pro", "sub:premium"}))
+@router.callback_query(F.data.in_({"sub:basic", "sub:pro", "sub:pro_year", "sub:premium"}))
 async def cb_buy_stars(call: CallbackQuery) -> None:
     plan_key = call.data.split(":")[1]
     cfg = PLAN_CONFIG[plan_key]
@@ -233,8 +243,9 @@ async def cb_crypto_menu(call: CallbackQuery) -> None:
         "💳 <b>Оплата криптовалютой</b>\n\n"
         "Выбери тариф — получишь ссылку для оплаты через CryptoPay.\n"
         "Принимаем USDT, TON, BTC, ETH.\n\n"
-        "⭐ <b>Basic — 150 ₽</b> · 30 дней\n"
+        "⭐ <b>Basic — 99 ₽</b> · 30 дней\n"
         "🚀 <b>Pro — 250 ₽</b> · 30 дней\n"
+        "🚀 <b>Pro Год — 1990 ₽</b> · 365 дней (–33%)\n"
         "💎 <b>Premium — 499 ₽</b> · 30 дней",
         reply_markup=_crypto_plans_kb(),
     )
@@ -550,8 +561,9 @@ async def cb_sbp_tok_check(call: CallbackQuery, user: User, session: AsyncSessio
 
 def _sbp_plans_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="⭐ Basic — 150 ₽", callback_data="sbp:buy:basic")],
-        [InlineKeyboardButton(text="🚀 Pro — 250 ₽", callback_data="sbp:buy:pro", style="primary")],
+        [InlineKeyboardButton(text="⭐ Basic — 99 ₽", callback_data="sbp:buy:basic")],
+        [InlineKeyboardButton(text="🚀 Pro — 250 ₽ / мес", callback_data="sbp:buy:pro", style="primary")],
+        [InlineKeyboardButton(text="🚀 Pro Год — 1990 ₽ (–33%)", callback_data="sbp:buy:pro_year", style="primary")],
         [InlineKeyboardButton(text="💎 Premium — 499 ₽", callback_data="sbp:buy:premium", style="success")],
     ])
 
@@ -563,8 +575,9 @@ async def cb_sbp_menu(call: CallbackQuery) -> None:
         "🏦 <b>Оплата через СБП</b>\n\n"
         "Моментальный перевод через Систему Быстрых Платежей.\n"
         "Принимают все российские банки.\n\n"
-        "⭐ <b>Basic — 150 ₽</b> · 30 дней\n"
+        "⭐ <b>Basic — 99 ₽</b> · 30 дней\n"
         "🚀 <b>Pro — 250 ₽</b> · 30 дней\n"
+        "🚀 <b>Pro Год — 1990 ₽</b> · 365 дней (экономия 33%)\n"
         "💎 <b>Premium — 499 ₽</b> · 30 дней",
         reply_markup=_sbp_plans_kb(),
     )
