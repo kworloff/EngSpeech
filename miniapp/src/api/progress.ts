@@ -1,6 +1,7 @@
 import client from './client'
 
 export interface Progress {
+  first_name: string
   level: string
   xp: number
   streak: number
@@ -12,7 +13,25 @@ export interface Progress {
   xp_history: { date: string; xp: number }[]
 }
 
+export interface Settings {
+  first_name: string
+  level: string
+  subscription: string
+  checkin_topic: string | null
+  notifications_enabled: boolean
+  created_at: string
+}
+
 export async function getProgress(): Promise<Progress> {
   const { data } = await client.get('/progress')
   return data
+}
+
+export async function getSettings(): Promise<Settings> {
+  const { data } = await client.get('/progress/settings')
+  return data
+}
+
+export async function patchSettings(body: { checkin_topic?: string | null }): Promise<void> {
+  await client.patch('/progress/settings', body)
 }
