@@ -201,18 +201,18 @@ async def menu_info(message: Message) -> None:
 
 _PAYWALL_TEXT = (
     "💎 <b>Тарифы EngSpeech</b>\n\n"
-    "⭐  <b>Basic · 99 ₽ / мес</b>\n"
-    "    160 сообщений + 40 голосовых в день\n\n"
-    "🚀  <b>Pro · 250 ₽ / мес</b>  или  <b>1990 ₽ / год</b> (–33%)\n"
-    "    Безлимит · GPT-5.4-nano · Голос без лимитов · Память\n\n"
-    "💎  <b>Premium · 499 ₽ / мес</b>\n"
-    "    Всё из Pro + Аналитика + Экзамены + Персональный план\n\n"
-    "── vs Duolingo Super (750 ₽ / мес) ──\n"
-    "✅ Живой AI-диалог   ❌ Duolingo нет\n"
-    "✅ Голосовая практика   ❌ Duolingo нет\n"
-    "✅ Разбор ошибок   ❌ Duolingo нет\n"
-    "✅ EngSpeech Pro 250 ₽   ❌ Duolingo 750 ₽\n\n"
-    "<i>Принимаем СБП, Telegram Stars и криптовалюту</i>"
+    "⭐ <b>Basic · 99 ₽ / мес</b>\n"
+    "160 сообщений + 40 голосовых в день\n\n"
+    "🚀 <b>Pro · 250 ₽ / мес</b>  или  <b>1990 ₽ / год</b> (–33%)\n"
+    "Безлимит · GPT-5.4-nano · Голос без лимитов · Память\n\n"
+    "💎 <b>Premium · 499 ₽ / мес</b>\n"
+    "Всё из Pro + Аналитика + Экзамены + Личный план\n\n"
+    "<b>EngSpeech Pro vs Duolingo Super</b>\n"
+    "✅ Живой AI-диалог — у Duolingo нет\n"
+    "✅ Голосовая практика — у Duolingo нет\n"
+    "✅ Разбор ошибок — у Duolingo нет\n"
+    "✅ 250 ₽/мес — Duolingo берёт 750 ₽\n\n"
+    "<i>СБП · Telegram Stars · Криптовалюта</i>"
 )
 
 
