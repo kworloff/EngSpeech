@@ -31,6 +31,14 @@ FEATURE_LABELS = {
     "tools_rewrite": "🔄 Рерайтер",
     "tools_email": "📧 Email",
     "tools_level": "🔍 Анализ уровня",
+    "miniapp_chat": "💬 Mini App: чат",
+    "miniapp_interview": "💼 Mini App: интервью",
+    "miniapp_shadow": "🗣 Mini App: shadowing",
+    "miniapp_daily": "📅 Mini App: задания",
+    "miniapp_quiz": "📊 Mini App: квиз",
+    "miniapp_checkin": "✅ Mini App: чек-ин",
+    "miniapp_courses": "📘 Mini App: курсы",
+    "miniapp_vocab": "📚 Mini App: словарь",
 }
 
 LANG_TO_COUNTRY = {
@@ -72,6 +80,7 @@ async def dashboard(
     session: AsyncSession = Depends(get_db),
 ):
     now = datetime.now(timezone.utc)
+    now_utc = now
     today_midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     seven_days_ago = now - timedelta(days=7)
     thirty_days_ago = now - timedelta(days=30)
@@ -203,6 +212,72 @@ async def dashboard(
     if unknown_count:
         country_stats.append({"flag": "🌐", "name": "Другие / неизвестно", "code": "?", "count": unknown_count})
 
+    # ── Cohort retention D1/D7/D30 (last 8 weeks) ────────────────────────────
+    cohort_start = today_midnight - timedelta(weeks=8)
+    cohort_users_raw = (await session.execute(
+        select(User.id, User.created_at, User.last_active)
+        .where(User.created_at >= cohort_start)
+    )).all()
+
+    _cohort_buckets: dict = defaultdict(list)
+    for _uid, _created, _last in cohort_users_raw:
+        if not _created:
+            continue
+        _c = _created if _created.tzinfo else _created.replace(tzinfo=timezone.utc)
+        _l = (_last.replace(tzinfo=timezone.utc) if _last and not _last.tzinfo else _last) if _last else None
+        _monday = (_c.date() - timedelta(days=_c.weekday()))
+        _cohort_buckets[_monday].append((_c, _l))
+
+    cohort_table = []
+    for _week in sorted(_cohort_buckets.keys(), reverse=True)[:8]:
+        _users = _cohort_buckets[_week]
+        _total = len(_users)
+        _week_dt = datetime.combine(_week, datetime.min.time()).replace(tzinfo=timezone.utc)
+
+        def _ret(days):
+            cutoff = _week_dt + timedelta(days=days)
+            if now_utc < cutoff:
+                return None
+            n = sum(1 for _, la in _users if la and la >= cutoff)
+            return round(n / _total * 100) if _total else 0
+
+        cohort_table.append({
+            "week": _week.strftime("%d.%m"),
+            "total": _total,
+            "d1": _ret(1),
+            "d7": _ret(7),
+            "d30": _ret(30),
+        })
+
+    # ── Feature → payment conversion ─────────────────────────────────────────
+    _paying_ids = set((await session.execute(
+        select(Payment.user_id).distinct()
+    )).scalars().all())
+
+    _feat_users: dict = {}
+    for _row in (await session.execute(
+        select(FeatureEvent.feature, FeatureEvent.user_id).distinct()
+    )).all():
+        _feat_users.setdefault(_row.feature, set()).add(_row.user_id)
+
+    feat_conversion = []
+    for _feat, _users_set in _feat_users.items():
+        _paid = len(_users_set & _paying_ids)
+        _pct = round(_paid / len(_users_set) * 100, 1) if _users_set else 0
+        feat_conversion.append({
+            "label": FEATURE_LABELS.get(_feat, _feat),
+            "users": len(_users_set),
+            "paid": _paid,
+            "pct": _pct,
+        })
+    feat_conversion.sort(key=lambda x: x["pct"], reverse=True)
+
+    # Avg total_messages for paying users
+    avg_msgs_paying = round((await session.execute(
+        select(func.avg(User.total_messages))
+        .join(Payment, Payment.user_id == User.id)
+    )).scalar() or 0)
+
     # Revenue last 30 days
     revenue_rows = (await session.execute(
         select(
@@ -288,5 +363,8 @@ async def dashboard(
             "chart_new_users": chart_new_users,
             "chart_dau": chart_dau,
             "chart_revenue": chart_revenue,
+            "cohort_table": cohort_table,
+            "feat_conversion": feat_conversion,
+            "avg_msgs_paying": avg_msgs_paying,
         },
     )

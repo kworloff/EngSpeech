@@ -321,9 +321,50 @@ new Chart(document.getElementById('plansChart'), {
 </div>
 {% endif %}
 
+<!-- Cohort retention -->
+{% if cohort_table %}
+<div class="section-title" style="margin-top:28px;">📅 Когортный retention (по неделям)</div>
+<div class="table-wrap" style="margin-bottom:24px;">
+  <table>
+    <thead>
+      <tr>
+        <th>Когорта</th>
+        <th>Зарег.</th>
+        <th>D1 %</th>
+        <th>D7 %</th>
+        <th>D30 %</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in cohort_table %}
+      <tr>
+        <td><b>{{ c.week }}</b></td>
+        <td>{{ c.total }}</td>
+        <td>
+          {% if c.d1 is not none %}
+            <span style="color:{% if c.d1 >= 40 %}#22c55e{% elif c.d1 >= 20 %}#f59e0b{% else %}#ef4444{% endif %}; font-weight:600;">{{ c.d1 }}%</span>
+          {% else %}<span style="color:#888">—</span>{% endif %}
+        </td>
+        <td>
+          {% if c.d7 is not none %}
+            <span style="color:{% if c.d7 >= 20 %}#22c55e{% elif c.d7 >= 10 %}#f59e0b{% else %}#ef4444{% endif %}; font-weight:600;">{{ c.d7 }}%</span>
+          {% else %}<span style="color:#888">—</span>{% endif %}
+        </td>
+        <td>
+          {% if c.d30 is not none %}
+            <span style="color:{% if c.d30 >= 10 %}#22c55e{% elif c.d30 >= 5 %}#f59e0b{% else %}#ef4444{% endif %}; font-weight:600;">{{ c.d30 }}%</span>
+          {% else %}<span style="color:#888">—</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
 <div class="section-title" style="margin-top:28px;">🧩 Использование фич</div>
 {% if feature_usage %}
-<div class="table-wrap" style="margin-bottom:24px;">
+<div class="table-wrap" style="margin-bottom:16px;">
   <table>
     <thead>
       <tr>
@@ -348,7 +389,36 @@ new Chart(document.getElementById('plansChart'), {
   </table>
 </div>
 {% else %}
-<p style="color:#888; margin-bottom:24px;">Пока нет данных — события начнут собираться после деплоя.</p>
+<p style="color:#888; margin-bottom:8px;">Пока нет данных.</p>
+{% endif %}
+
+<!-- Feature → Payment conversion -->
+{% if feat_conversion %}
+<div class="section-title" style="margin-top:20px;">💰 Фичи → конверсия в оплату</div>
+<div style="color:#888; font-size:13px; margin-bottom:10px;">
+  Средний total_messages у платящих: <b>{{ avg_msgs_paying }}</b> сообщений
+</div>
+<div class="table-wrap" style="margin-bottom:24px;">
+  <table>
+    <thead>
+      <tr><th>Фича</th><th>Юзеров</th><th>Платили</th><th>Конверсия</th></tr>
+    </thead>
+    <tbody>
+      {% for f in feat_conversion %}
+      <tr>
+        <td>{{ f.label }}</td>
+        <td>{{ f.users }}</td>
+        <td>{{ f.paid }}</td>
+        <td>
+          <span style="color:{% if f.pct >= 10 %}#22c55e{% elif f.pct >= 3 %}#f59e0b{% else %}#888{% endif %}; font-weight:600;">
+            {{ f.pct }}%
+          </span>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% endif %}
 
 <!-- Revenue -->

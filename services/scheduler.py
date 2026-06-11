@@ -402,3 +402,67 @@ async def win_back_loop(bot: Bot) -> None:
                 await asyncio.sleep(0.05)
         except Exception as e:
             logger.warning(f"win_back_loop error: {e}")
+
+
+# ── Hot lead: streak 3+ days + hit free limit → personal promo ────────────────
+
+async def hot_lead_loop(bot: Bot) -> None:
+    """Every 2 hours: free users with streak≥3 who hit their daily limit → send 7-day Pro promo."""
+    await asyncio.sleep(600)  # initial delay — bot startup
+    while True:
+        try:
+            async with async_session_maker() as session:
+                # Free users, streak 3+, hit the daily limit (5 msgs)
+                candidates = (await session.execute(
+                    select(User)
+                    .where(
+                        User.subscription == SubscriptionPlan.FREE,
+                        User.streak >= 3,
+                        User.messages_today >= 5,
+                    )
+                )).scalars().all()
+
+                for user in candidates:
+                    log = dict(user.activity_log or {})
+                    if log.get("hot_lead_sent"):
+                        continue
+
+                    code = f"HOT{user.id}"
+
+                    # Ensure promo exists (idempotent)
+                    existing = (await session.execute(
+                        select(Promocode).where(Promocode.code == code)
+                    )).scalar_one_or_none()
+
+                    if not existing:
+                        from services.promo_service import create_promo
+                        try:
+                            await create_promo(
+                                session=session,
+                                code=code,
+                                plan=SubscriptionPlan.PRO,
+                                days=7,
+                                max_activations=1,
+                                valid_days=4,
+                            )
+                        except Exception:
+                            continue
+
+                    await _send_safe(
+                        bot, user.id,
+                        f"🔥 Стрик {user.streak} {'день' if user.streak < 5 else 'дней'} — ты в ударе!\n\n"
+                        f"Видим что лимита не хватает — специально для тебя:\n"
+                        f"<b>7 дней Pro бесплатно</b>\n\n"
+                        f"Активируй: /promo {code}\n"
+                        f"(действует 4 дня)",
+                    )
+
+                    log["hot_lead_sent"] = date.today().isoformat()
+                    user.activity_log = log
+                    await session.commit()
+                    await asyncio.sleep(0.1)
+
+        except Exception as e:
+            logger.warning(f"hot_lead_loop error: {e}")
+
+        await asyncio.sleep(7200)  # every 2 hours
