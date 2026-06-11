@@ -461,31 +461,42 @@
   align-self: flex-start;
 }
 
-.quiz-progress {
+.quiz-steps {
   display: flex;
-  gap: 5px;
+  gap: 6px;
   flex-shrink: 0;
 }
-.quiz-dot {
+.quiz-step {
   flex: 1;
-  height: 4px;
+  height: 3px;
   border-radius: 2px;
   background: var(--border);
-  transition: background 0.2s;
+  transition: background 0.25s;
 }
-.quiz-dot.done { background: var(--accent); }
-.quiz-dot.active { background: var(--accent); opacity: 0.5; }
+.quiz-step.done { background: var(--accent); }
+.quiz-step.active { background: var(--accent); opacity: 0.45; }
 
-.quiz-question { font-size: 17px; font-weight: 700; line-height: 1.4; letter-spacing: -0.2px; color: var(--text); }
+.quiz-q-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.quiz-q-num { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--hint); }
+.quiz-question { font-size: 20px; font-weight: 700; line-height: 1.35; letter-spacing: -0.3px; color: var(--text); }
+
 .quiz-choices { display: flex; flex-direction: column; gap: 8px; }
 .quiz-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   border: 1.5px solid var(--border);
-  background: var(--bg);
+  background: var(--surface);
   color: var(--text);
   font-family: inherit;
-  font-size: 14px;
-  padding: 12px 14px;
-  border-radius: 12px;
+  font-size: 15px;
+  padding: 13px 14px;
+  border-radius: 14px;
   text-align: left;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
@@ -493,9 +504,26 @@
 .quiz-choice.selected {
   border-color: var(--accent);
   background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
 }
+.choice-letter {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--border);
+  color: var(--hint);
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.15s, color 0.15s;
+}
+.quiz-choice.selected .choice-letter {
+  background: var(--accent);
+  color: #fff;
+}
+.choice-text { flex: 1; font-weight: 500; color: var(--text); }
 
 .quiz-nav {
   display: flex;

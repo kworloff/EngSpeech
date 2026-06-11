@@ -196,6 +196,7 @@ export default function DailyPage() {
     const { questions, answers, idx } = screen
     const q = questions[idx]
     const selected = answers[idx]
+    const LETTERS = ['A', 'B', 'C', 'D']
 
     function pick(ci: number) {
       const next = [...answers]
@@ -212,39 +213,48 @@ export default function DailyPage() {
       setScreen({ type: 'quiz_result', data: res })
     }
 
-    const allAnswered = answers.every((a) => a !== null)
     const isLast = idx === questions.length - 1
 
     return (
       <div className="daily-page">
-        <div className="quiz-progress">
+        {/* Progress */}
+        <div className="quiz-steps">
           {questions.map((_, i) => (
-            <div key={i} className={`quiz-dot ${i < idx ? 'done' : i === idx ? 'active' : ''}`} />
+            <div key={i} className={`quiz-step ${i < idx ? 'done' : i === idx ? 'active' : ''}`} />
           ))}
         </div>
-        <div className="content-card">
-          <div className="content-label">Вопрос {idx + 1} / {questions.length}</div>
+
+        {/* Question */}
+        <div className="quiz-q-block">
+          <div className="quiz-q-num">Вопрос {idx + 1} / {questions.length}</div>
           <div className="quiz-question">{q.q}</div>
-          <div className="quiz-choices">
-            {q.choices.map((c, ci) => (
-              <button
-                key={ci}
-                className={`quiz-choice ${selected === ci ? 'selected' : ''}`}
-                onClick={() => pick(ci)}
-              >{c}</button>
-            ))}
-          </div>
         </div>
+
+        {/* Choices */}
+        <div className="quiz-choices">
+          {q.choices.map((c, ci) => (
+            <button
+              key={ci}
+              className={`quiz-choice ${selected === ci ? 'selected' : ''}`}
+              onClick={() => pick(ci)}
+            >
+              <span className="choice-letter">{LETTERS[ci]}</span>
+              <span className="choice-text">{c}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Nav */}
         <div className="quiz-nav">
           {idx === 0
             ? <button className="nav-prev" onClick={() => setScreen({ type: 'home' })}>← Назад</button>
             : <button className="nav-prev" onClick={() => setScreen({ type: 'quiz', questions, answers, idx: idx - 1 })}>← Назад</button>
           }
           {isLast
-            ? <button className="nav-next primary" onClick={submit} disabled={!allAnswered || busy === 'quiz_finish'}>
+            ? <button className="nav-next primary" onClick={submit} disabled={selected === null || busy === 'quiz_finish'}>
                 {busy === 'quiz_finish' ? '…' : 'Завершить'}
               </button>
-            : <button className="nav-next" onClick={() => setScreen({ type: 'quiz', questions, answers, idx: idx + 1 })} disabled={selected === null}>
+            : <button className="nav-next primary" onClick={() => setScreen({ type: 'quiz', questions, answers, idx: idx + 1 })} disabled={selected === null}>
                 Далее
               </button>}
         </div>
