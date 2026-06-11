@@ -349,20 +349,24 @@ export default function DailyPage() {
     const d = screen.data
     return (
       <div className="daily-page">
-        <div className="content-card">
+        <div className="content-card" style={{ textAlign: 'center', paddingBottom: 8 }}>
           <div className="content-label">Чек-ин завершён</div>
           <div className="quiz-score">🔥 {d.streak} {pluralDays(d.streak)}</div>
           <XpChip xp={d.xp} />
-          <div className="content-divider" />
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {d.feedbacks?.map((fb, i) => (
             <div key={i} className="checkin-fb">
+              <div className="fb-num">Вопрос {i + 1}</div>
               <div className="fb-q">{fb.question}</div>
-              <div className="fb-a">"{fb.answer}"</div>
+              <div className="fb-a">{fb.answer}</div>
               <div className="fb-feedback" dangerouslySetInnerHTML={{ __html: fb.feedback }} />
             </div>
           ))}
-          <button className="primary-btn" onClick={() => setScreen({ type: 'home' })}>Готово</button>
         </div>
+
+        <button className="primary-btn" onClick={() => setScreen({ type: 'home' })}>Готово</button>
       </div>
     )
   }

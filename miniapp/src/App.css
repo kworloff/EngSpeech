@@ -602,10 +602,32 @@
 .checkin-answer:focus { border-color: var(--accent); }
 .checkin-answer::placeholder { color: var(--hint); }
 
-.checkin-fb { display: flex; flex-direction: column; gap: 4px; }
-.fb-q { font-size: 13px; color: var(--hint); }
-.fb-a { font-size: 14px; font-style: italic; }
-.fb-feedback { font-size: 13px; color: var(--accent); }
+.checkin-fb {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.fb-num { font-size: 11px; font-weight: 700; color: var(--hint); text-transform: uppercase; letter-spacing: 0.5px; }
+.fb-q { font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.4; }
+.fb-a {
+  font-size: 13px;
+  font-style: italic;
+  color: var(--hint);
+  padding: 6px 10px;
+  border-left: 3px solid var(--border);
+  margin: 2px 0;
+}
+.fb-feedback {
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.5;
+}
+.fb-feedback b { color: var(--accent); font-weight: 600; }
+.fb-feedback i { color: var(--hint); }
 
 /* ── Progress ── */
 .profile-hero {
