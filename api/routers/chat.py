@@ -306,8 +306,23 @@ async def _sse_interview(user: User, answer: str) -> AsyncGenerator[bytes, None]
 # ── Voice transcription ────────────────────────────────────────────────────────
 
 def _audio_to_wav(data: bytes) -> bytes:
-    """Convert any audio format to 16kHz mono WAV via ffmpeg."""
-    with tempfile.NamedTemporaryFile(suffix=".audio", delete=False) as f:
+    """Convert any audio format to 16kHz mono WAV via ffmpeg (pipe, format-agnostic)."""
+    proc = subprocess.run(
+        [
+            "ffmpeg", "-y",
+            "-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono",  # dummy source, will be overridden
+            "-i", "pipe:0",
+            "-map", "1:a",
+            "-ar", "16000", "-ac", "1",
+            "-f", "wav", "pipe:1",
+        ],
+        input=data,
+        capture_output=True,
+    )
+    if proc.returncode == 0 and proc.stdout:
+        return proc.stdout
+    # Fallback: write to temp file (handles formats ffmpeg can't pipe)
+    with tempfile.NamedTemporaryFile(suffix=".input", delete=False) as f:
         f.write(data)
         src = f.name
     dst = src + ".wav"
@@ -489,13 +504,22 @@ async def transcribe_voice(
                 "messages": [{
                     "role": "user",
                     "content": [
-                        {"type": "text", "text": "Transcribe the following audio. Return only the transcribed text, no commentary."},
+                        {
+                            "type": "text",
+                            "text": (
+                                "Transcribe this English audio exactly. "
+                                "If any word is unclear or possibly mispronounced, wrap it in [?word?]. "
+                                "Return ONLY the transcription, no explanations."
+                            ),
+                        },
                         {"type": "input_audio", "input_audio": {"data": audio_b64, "format": "wav"}},
                     ],
                 }],
             },
         )
         resp.raise_for_status()
-        text = resp.json()["choices"][0]["message"]["content"].strip()
+        raw = resp.json()["choices"][0]["message"]["content"].strip()
 
+    # Strip [?..?] markers (pronunciation hints)
+    text = re.sub(r'\[\?(.+?)\?\]', r'\1', raw).strip()
     return {"text": text}

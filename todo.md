@@ -793,9 +793,10 @@ Free — полный paywall: апгрейд или токены. Basic при 
 - [x] XP начисляется через POST /chat/xp после завершения стрима
 - [x] Спойлеры (<tg-spoiler>) кликабельны, HTML-форматирование Telegram рендерится
 - [x] Таб "Чат" в навигации (5 табов: Словарь/Сегодня/Курсы/Чат/Прогресс)
-- [ ] Mock Interview в Mini App (фаза 3)
-- [ ] Голосовой ввод: MediaRecorder API → Whisper (фаза 3)
-- [ ] Shadowing: аудио-плеер + запись + оценка (фаза 3)
+- [x] Mock Interview в Mini App — выбор трека (SWE/PM/Sales/General), 5 вопросов со стримингом, итоговый отчёт, POST /chat/interview/start + /stream
+- [x] Голосовой ввод: MediaRecorder API → POST /chat/transcribe → ffmpeg → Whisper (gpt-audio-mini), кнопка 🎤 с пульсирующей анимацией, результат в поле ввода
+- [x] Выход из чата: убрано position:fixed, topbar/banner скрываются только на /chat, навигация всегда видна
+- [ ] Shadowing: аудио-плеер + запись + оценка (фаза 3, отложено)
 
 ### 16.4 Прогресс и профиль ✅ (2026-06-11)
 - [x] Hero-карточка: аватар-квадрат с уровнем, имя, XP, тариф-чип, шестерёнка
