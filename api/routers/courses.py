@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -45,6 +46,17 @@ async def _get_user(tg: dict = Depends(get_tg_user), session: AsyncSession = Dep
 
 def _use_pro(user: User) -> bool:
     return user.subscription != SubscriptionPlan.FREE
+
+
+def _topics(course: LessonCourse) -> list[str]:
+    """Parse topics — may be stored as JSON string in DB instead of list."""
+    t = course.topics
+    if isinstance(t, str):
+        try:
+            t = json.loads(t)
+        except Exception:
+            return []
+    return t if isinstance(t, list) else []
 
 
 # ── GET /courses ── список секций с прогрессом ────────────────────────────────
@@ -105,7 +117,7 @@ async def get_continue(
         return None
 
     prog, course = rows[0]
-    total = len(course.topics or [])
+    total = len(_topics(course))
     return {
         "course_id": course.id,
         "course_title": course.title,
@@ -136,7 +148,7 @@ async def get_section(
     for c in courses:
         prog = prog_map.get(c.id)
         unlocked = await is_unlocked_with(prog_map, c)
-        total = len(c.topics or [])
+        total = len(_topics(c))
         done_count = len([s for s in (prog.scores or []) if isinstance(s, dict) and s.get("idx") != "final"]) if prog else 0
         fq = final_quiz_score(prog)
         result.append({
@@ -179,7 +191,7 @@ async def get_course(
     fq = final_quiz_score(prog)
 
     lessons = []
-    for i, topic in enumerate(course.topics or []):
+    for i, topic in enumerate(_topics(course)):
         if i < current_idx:
             status = "done"
         elif i == current_idx:
@@ -204,7 +216,7 @@ async def get_course(
         "completed": bool(prog and prog.completed_at),
         "final_quiz_score": fq,
         "medal": medal_for(fq) if fq else "",
-        "all_lessons_done": current_idx >= len(course.topics or []) and len(course.topics or []) > 0,
+        "all_lessons_done": current_idx >= len(_topics(course)) and len(_topics(course)) > 0,
     }
 
 
@@ -220,7 +232,7 @@ async def get_lesson(
     course = await session.get(LessonCourse, course_id)
     if not course:
         raise HTTPException(status_code=404, detail="Course not found")
-    topics = course.topics or []
+    topics = _topics(course)
     if lesson_idx < 0 or lesson_idx >= len(topics):
         raise HTTPException(status_code=404, detail="Lesson not found")
 
@@ -293,13 +305,13 @@ async def get_final_quiz(
         raise HTTPException(status_code=404, detail="Course not found")
 
     prog = await get_progress(session, user.id, course_id)
-    total_topics = len(course.topics or [])
+    total_topics = len(_topics(course))
     if not prog or prog.current_idx < total_topics:
         raise HTTPException(status_code=403, detail="Complete all lessons first")
 
     if course_id not in _quiz_cache:
         quiz = await generate_course_final_quiz(
-            course.title, course.topics or [], course.level, use_pro=_use_pro(user),
+            course.title, _topics(course), course.level, use_pro=_use_pro(user),
         )
         if not quiz:
             raise HTTPException(status_code=503, detail="Failed to generate quiz")
