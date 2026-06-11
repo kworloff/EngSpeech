@@ -62,7 +62,8 @@
       "Bash(npm install *)",
       "Bash(npm run *)",
       "Bash(dig +short *)",
-      "Bash(curl -s https://engspeech.fun)"
+      "Bash(curl -s https://engspeech.fun)",
+      "Bash(bash *)"
     ]
   }
 }
