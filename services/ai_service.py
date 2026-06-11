@@ -948,18 +948,27 @@ async def get_openrouter_balance() -> dict:
         return {"credits": credits, "usage": usage, "remaining": credits - usage}
 
 
+_NEW_SESSION_HINT = """
+
+IMPORTANT — NEW CONVERSATION SESSION: You haven't spoken with this student in a while. In your very first reply, naturally weave in ONE brief personal reference from what you know about them (see personal context above). Ask how something is going, or mention their context casually. Example: "How's the interview prep going?" or "Hope the IT project's moving along!" — just ONE warm sentence or question woven naturally into your response. Do NOT make it sound like a formal list or recap."""
+
+
 async def chat(
     messages: list[dict],
     level: str,
     use_pro: bool = False,
     weak_topics: list[str] | None = None,
     memory: dict | None = None,
+    is_new_session: bool = False,
 ) -> str:
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
     weak_section = ""
     if weak_topics:
         weak_section = WEAK_SECTION.format(topics=", ".join(weak_topics))
-    system = SYSTEM_PROMPT.format(level=level, weak_section=weak_section) + _memory_context(memory)
+    mem_ctx = _memory_context(memory)
+    system = SYSTEM_PROMPT.format(level=level, weak_section=weak_section) + mem_ctx
+    if is_new_session and mem_ctx:
+        system += _NEW_SESSION_HINT
 
     return await _post_completion(
         messages=[{"role": "system", "content": system}] + messages,

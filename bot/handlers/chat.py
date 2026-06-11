@@ -209,6 +209,7 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
     await context_store.set_last_user_msg(user_id, message.text)
 
     context = await context_store.get_context(user_id)
+    is_new_session = len(context) == 0
     context.append({"role": "user", "content": message.text})
     if len(context) > MAX_CONTEXT:
         context.pop(0)
@@ -232,6 +233,7 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
             use_pro=use_pro,
             weak_topics=user.weak_topics or [],
             memory=user.memory or {},
+            is_new_session=is_new_session and use_pro,
         )
 
     clean_reply, metrics = parse_chat_metrics(raw_reply)
