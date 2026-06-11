@@ -276,7 +276,7 @@ export default function DailyPage() {
           {d.results.map((r, i) => (
             <div key={i} className={`quiz-result-row ${r.correct ? 'correct' : 'wrong'}`}>
               <span className="result-icon">{r.correct ? '✓' : '✗'}</span>
-              <span className="result-explanation">{r.explanation}</span>
+              <span className="result-explanation" dangerouslySetInnerHTML={{ __html: r.explanation }} />
             </div>
           ))}
           <button className="primary-btn" onClick={() => setScreen({ type: 'home' })}>Готово</button>
@@ -358,7 +358,7 @@ export default function DailyPage() {
             <div key={i} className="checkin-fb">
               <div className="fb-q">{fb.question}</div>
               <div className="fb-a">"{fb.answer}"</div>
-              <div className="fb-feedback">{fb.feedback}</div>
+              <div className="fb-feedback" dangerouslySetInnerHTML={{ __html: fb.feedback }} />
             </div>
           ))}
           <button className="primary-btn" onClick={() => setScreen({ type: 'home' })}>Готово</button>
