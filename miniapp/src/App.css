@@ -2102,3 +2102,45 @@
   font-weight: 700;
   cursor: pointer;
 }
+
+.tool-photo-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 2px dashed var(--border);
+  border-radius: 16px;
+  padding: 40px 20px;
+  background: var(--surface);
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  width: 100%;
+  transition: border-color .15s;
+}
+.tool-photo-pick:active { border-color: var(--accent); }
+.tool-photo-icon { font-size: 36px; }
+
+.tool-photo-loading {
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 14px;
+  padding: 16px 0;
+}
+
+.tool-photo-text {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text);
+}
+.tool-photo-text b { color: var(--accent); }
+.tool-photo-text blockquote {
+  border-left: 3px solid var(--border);
+  margin: 8px 0;
+  padding: 6px 10px;
+  color: var(--text-secondary);
+  font-style: italic;
+  border-radius: 0 6px 6px 0;
+}

@@ -26,12 +26,16 @@ export interface ImproveResult {
   explanation: string
 }
 
-export interface PictureResult {
-  score: number
-  feedback: string
-  missed: string[]
-  vocab_tip: string
-  xp: number
+export interface VocabItem {
+  word: string
+  translation: string
+  transcription: string
+  example: string
+}
+
+export interface ImageTranslateResult {
+  text: string
+  vocab: VocabItem[]
 }
 
 export async function checkGrammar(text: string): Promise<GrammarResult> {
@@ -44,12 +48,11 @@ export async function improveText(text: string, style: string): Promise<ImproveR
   return data
 }
 
-export async function getPicture(): Promise<{ image_url: string; seed: number }> {
-  const { data } = await client.get('/tools/picture')
-  return data
-}
-
-export async function checkPicture(image_url: string, description: string): Promise<PictureResult> {
-  const { data } = await client.post('/tools/picture/check', { image_url, description })
+export async function translateImage(file: File): Promise<ImageTranslateResult> {
+  const form = new FormData()
+  form.append('file', file)
+  const { data } = await client.post('/tools/translate-image', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
   return data
 }

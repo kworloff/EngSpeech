@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
-import { checkGrammar, checkPicture, getPicture, improveText } from '../api/tools'
-import type { GrammarResult, ImproveResult, PictureResult } from '../api/tools'
+import { useRef, useState } from 'react'
+import { checkGrammar, improveText, translateImage } from '../api/tools'
+import type { GrammarResult, ImageTranslateResult, ImproveResult } from '../api/tools'
 
 type Tab = 'grammar' | 'improve' | 'picture'
 
@@ -192,102 +192,90 @@ function ImproveTab() {
   )
 }
 
-// ── Picture tab ───────────────────────────────────────────────────────────────
+// ── Photo translation tab ─────────────────────────────────────────────────────
 
-function PictureTab() {
-  const [imageUrl, setImageUrl] = useState<string | null>(null)
-  const [imageLoaded, setImageLoaded] = useState(false)
-  const [description, setDescription] = useState('')
-  const [result, setResult] = useState<PictureResult | null>(null)
+function PhotoTab() {
+  const [preview, setPreview] = useState<string | null>(null)
+  const [result, setResult] = useState<ImageTranslateResult | null>(null)
   const [loading, setLoading] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   function showToast(msg: string) {
     setToast(msg)
     setTimeout(() => setToast(null), 2500)
   }
 
-  useEffect(() => {
-    getPicture().then(({ image_url }) => setImageUrl(image_url))
-  }, [])
-
-  function handleNewImage() {
-    setImageUrl(null)
-    setImageLoaded(false)
-    setDescription('')
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
     setResult(null)
-    getPicture().then(({ image_url }) => setImageUrl(image_url))
+    setPreview(URL.createObjectURL(file))
+    handleTranslate(file)
   }
 
-  async function handleCheck() {
-    if (!imageUrl || !description.trim() || loading) return
+  async function handleTranslate(file: File) {
     setLoading(true)
-    setResult(null)
     try {
-      const r = await checkPicture(imageUrl, description)
+      const r = await translateImage(file)
       setResult(r)
     } catch {
-      showToast('Ошибка. Попробуй ещё раз.')
+      showToast('Не удалось обработать фото. Попробуй ещё раз.')
     } finally {
       setLoading(false)
     }
   }
 
-  const scoreColor = result
-    ? result.score >= 70 ? '#22c55e' : result.score >= 50 ? '#f59e0b' : '#ef4444'
-    : ''
+  function handleReset() {
+    setPreview(null)
+    setResult(null)
+    if (inputRef.current) inputRef.current.value = ''
+  }
 
   return (
     <div className="tool-tab">
       {toast && <div className="chat-toast">{toast}</div>}
-      <div className="tool-hint">Опиши картинку по-английски как можно подробнее</div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        style={{ display: 'none' }}
+        onChange={handleFileChange}
+      />
 
-      <div className="tool-picture-wrap">
-        {imageUrl ? (
-          <img
-            src={imageUrl}
-            alt="Describe this"
-            className={`tool-picture ${imageLoaded ? 'loaded' : ''}`}
-            onLoad={() => setImageLoaded(true)}
-          />
-        ) : (
-          <div className="tool-picture-placeholder">Загрузка…</div>
-        )}
-      </div>
-
-      {imageLoaded && !result && (
+      {!preview ? (
         <>
-          <textarea
-            className="tool-textarea"
-            placeholder="Describe what you see in the picture…"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={4}
-          />
-          <button className="tool-submit-btn" onClick={handleCheck} disabled={loading || !description.trim()}>
-            {loading ? 'Проверяю…' : 'Проверить описание'}
+          <div className="tool-hint">Пришли фото — меню, вывеску, скриншот, страницу книги — переведём текст и сохраним слова</div>
+          <button className="tool-photo-pick" onClick={() => inputRef.current?.click()}>
+            <span className="tool-photo-icon">📸</span>
+            <span>Выбрать фото</span>
           </button>
         </>
-      )}
-
-      {result && (
-        <div className="tool-result">
-          <div className="tool-score-row">
-            <span className="tool-score" style={{ color: scoreColor }}>{result.score}/100</span>
-            {result.xp > 0 && <span className="tool-xp-badge">+{result.xp} XP</span>}
+      ) : (
+        <>
+          <div className="tool-picture-wrap">
+            <img src={preview} alt="uploaded" className="tool-picture loaded" />
           </div>
-          <div className="tool-summary">{result.feedback}</div>
-          {result.missed.length > 0 && (
-            <div className="tool-missed">
-              <div className="tool-changes-title">Что ты пропустил</div>
-              {result.missed.map((m, i) => <div key={i} className="tool-missed-item">• {m}</div>)}
+
+          {loading && (
+            <div className="tool-photo-loading">Анализирую изображение…</div>
+          )}
+
+          {result && (
+            <div className="tool-result">
+              <div
+                className="tool-photo-text"
+                dangerouslySetInnerHTML={{ __html: result.text }}
+              />
             </div>
           )}
-          {result.vocab_tip && (
-            <div className="tool-vocab-tip">💡 {result.vocab_tip}</div>
+
+          {!loading && (
+            <button className="tool-next-btn" onClick={handleReset} style={{ marginTop: 4 }}>
+              ← Другое фото
+            </button>
           )}
-          <button className="tool-next-btn" onClick={handleNewImage}>Следующая картинка →</button>
-        </div>
+        </>
       )}
     </div>
   )
@@ -308,13 +296,13 @@ export default function ToolsPage() {
           ✨ Улучшить
         </button>
         <button className={`tool-tab-btn ${tab === 'picture' ? 'active' : ''}`} onClick={() => setTab('picture')}>
-          🖼 Картинка
+          📸 Фото
         </button>
       </div>
 
       {tab === 'grammar' && <GrammarTab />}
       {tab === 'improve' && <ImproveTab />}
-      {tab === 'picture' && <PictureTab />}
+      {tab === 'picture' && <PhotoTab />}
     </div>
   )
 }

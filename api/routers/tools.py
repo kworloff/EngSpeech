@@ -1,6 +1,6 @@
-import random
+import base64
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -8,18 +8,10 @@ from api.auth import get_tg_user
 from api.tracking import track
 from db.models import SubscriptionPlan, User
 from db.session import async_session_maker
-from services.ai_service import check_picture_description, grammar_check, improve_text
+from services.ai_service import analyze_image, grammar_check, improve_text
 from services.xp_service import award_xp
 
 router = APIRouter(prefix="/tools", tags=["tools"])
-
-# Curated picsum seeds for interesting, describable scenes
-_PICTURE_SEEDS = [
-    10, 15, 20, 24, 25, 26, 29, 30, 37, 39,
-    40, 42, 43, 45, 50, 57, 60, 65, 70, 74,
-    80, 83, 90, 91, 92, 96, 100, 106, 110, 119,
-    120, 126, 130, 133, 140, 142, 150, 160, 170, 180,
-]
 
 
 async def _get_session():
@@ -96,37 +88,24 @@ async def tool_improve(
     return result
 
 
-# ── Picture description ────────────────────────────────────────────────────────
+# ── Photo translation ──────────────────────────────────────────────────────────
 
-@router.get("/picture")
-async def get_picture(tg: dict = Depends(get_tg_user)):
-    seed = random.choice(_PICTURE_SEEDS)
-    return {
-        "image_url": f"https://picsum.photos/seed/{seed}/640/420",
-        "seed": seed,
-    }
-
-
-class PictureCheckRequest(BaseModel):
-    image_url: str
-    description: str
-
-
-@router.post("/picture/check")
-async def check_picture(
-    body: PictureCheckRequest,
+@router.post("/translate-image")
+async def translate_image(
+    file: UploadFile = File(...),
     tg: dict = Depends(get_tg_user),
     session: AsyncSession = Depends(_get_session),
 ):
     user = await session.get(User, tg["id"])
     if not user:
         raise HTTPException(status_code=404)
-    if not body.description.strip():
-        raise HTTPException(status_code=400, detail="description required")
 
-    result = await check_picture_description(body.image_url, body.description.strip(), user.level or "B1")
-    await track(user.id, "miniapp_picture")
-    xp = 10 if result.get("score", 0) >= 60 else 5
-    await award_xp(user, xp, "tool_picture", session)
+    data = await file.read()
+    mime = file.content_type or "image/jpeg"
+    image_b64 = base64.b64encode(data).decode()
+
+    text, vocab = await analyze_image(image_b64, mime, user.level or "B1")
+    await track(user.id, "miniapp_image")
+    await award_xp(user, 3, "tool_image", session)
     await session.commit()
-    return {**result, "xp": xp}
+    return {"text": text, "vocab": vocab}
