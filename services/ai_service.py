@@ -825,35 +825,29 @@ async def generate_content_quiz(text: str, level: str, use_pro: bool = False) ->
         return None
 
 
-IMAGE_ANALYSIS_PROMPT = """You are an English learning assistant. The user sent an image. Your job is to extract and translate ANY English text visible in it.
+IMAGE_ANALYSIS_PROMPT = """You are an English learning assistant. The user sent an image.
 
-Look carefully for text in ALL forms: menus, signs, labels, captions, screenshots, chat messages, book pages, charts, graphs, infographics, headlines, axis labels, legends, source citations, watermarks — everything. Even partial or small text matters.
+Extract ALL English text visible in it (menus, signs, labels, captions, screenshots, book pages, charts, etc.).
 
-If you find English text:
-1. Extract ALL of it (preserve structure as much as possible)
-2. Translate everything to Russian
-3. Pick 3–5 vocabulary items most useful for the user's level
+Reply ONLY with valid JSON, no markdown, no explanation:
 
-Reply in Russian using this Telegram HTML format:
+{
+  "original": "the full extracted English text, preserving line breaks with \\n",
+  "translation": "полный дословный перевод на русский язык",
+  "words": [
+    {"word": "example", "transcription": "ɪɡˈzɑːmpl", "translation": "пример", "example": "This is an example."},
+    ...
+  ]
+}
 
-📝 <b>Текст на изображении:</b>
-<blockquote>{extracted English text}</blockquote>
-
-🇷🇺 <b>Перевод:</b>
-{full Russian translation}
-
-📚 <b>Полезные слова:</b>
-• <b>word</b> [transcription] — перевод: пример использования
-(repeat for each word, max 5)
-
-Only if you have looked carefully and truly found zero English words anywhere in the image, reply:
-"😕 На изображении не найдено текста на английском языке."
-"""
+- "words": 3–5 most useful vocabulary items for the user's level. Empty array [] if text is too simple.
+- If you truly find zero English text in the image, return: {"original": "", "translation": "", "words": []}
+- NEVER wrap JSON in markdown code blocks. Output raw JSON only."""
 
 
-async def analyze_image(image_base64: str, mime_type: str = "image/jpeg", level: str = "B1") -> tuple[str, list[dict]]:
-    """Analyze image with vision model. Returns (formatted_text, vocab_list)."""
-    system = IMAGE_ANALYSIS_PROMPT
+async def analyze_image(image_base64: str, mime_type: str = "image/jpeg", level: str = "B1") -> dict:
+    """Analyze image with vision model. Returns {original, translation, words}."""
+    import json as _json
     try:
         async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
             response = await client.post(
@@ -863,7 +857,7 @@ async def analyze_image(image_base64: str, mime_type: str = "image/jpeg", level:
                     "model": settings.OPENROUTER_MODEL_VISION,
                     "max_tokens": 2000,
                     "messages": [
-                        {"role": "system", "content": system},
+                        {"role": "system", "content": IMAGE_ANALYSIS_PROMPT},
                         {"role": "user", "content": [
                             {"type": "text", "text": f"User level: {level}. Analyze this image."},
                             {"type": "image_url", "image_url": {
@@ -876,40 +870,21 @@ async def analyze_image(image_base64: str, mime_type: str = "image/jpeg", level:
                 timeout=60,
             )
             response.raise_for_status()
-            data = response.json()
-        text = _fix_formatting(data["choices"][0]["message"]["content"])
-
-        # Извлекаем слова из секции "Полезные слова" для сохранения в словарь
-        vocab: list[dict] = []
-        in_vocab = False
-        for line in text.splitlines():
-            if "Полезные слова" in line:
-                in_vocab = True
-                continue
-            if in_vocab and line.strip().startswith("•"):
-                # Парсим "• word [transcription] — перевод: пример"
-                try:
-                    parts = line.lstrip("• ").split(" — ")
-                    word_part = parts[0].strip()
-                    rest = parts[1] if len(parts) > 1 else ""
-                    # word [transcription]
-                    import re as _re2
-                    m = _re2.match(r'<b>(.+?)</b>\s*\[(.+?)\]', word_part)
-                    if not m:
-                        m = _re2.match(r'(.+?)\s*\[(.+?)\]', word_part)
-                    if m:
-                        word = m.group(1).strip()
-                        transcription = m.group(2).strip()
-                        translation = rest.split(":")[0].strip() if ":" in rest else rest.strip()
-                        example = rest.split(":", 1)[1].strip() if ":" in rest else ""
-                        vocab.append({"word": word, "translation": translation,
-                                      "transcription": transcription, "example": example})
-                except Exception:
-                    pass
-
-        return text, vocab
-    except Exception as e:
-        return f"😕 Не удалось проанализировать изображение. Попробуй ещё раз.", []
+            raw = response.json()["choices"][0]["message"]["content"].strip()
+        # Strip markdown code fences if model adds them
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
+                raw = raw[4:]
+            raw = raw.strip()
+        result = _json.loads(raw)
+        return {
+            "original": result.get("original", ""),
+            "translation": result.get("translation", ""),
+            "words": result.get("words", []),
+        }
+    except Exception:
+        return {"original": "", "translation": "", "words": [], "error": True}
 
 
 async def get_openai_balance() -> dict:

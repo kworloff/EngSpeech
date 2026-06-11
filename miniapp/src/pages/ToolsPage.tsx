@@ -199,6 +199,7 @@ function PhotoTab() {
   const [result, setResult] = useState<ImageTranslateResult | null>(null)
   const [loading, setLoading] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const [noText, setNoText] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   function showToast(msg: string) {
@@ -210,6 +211,7 @@ function PhotoTab() {
     const file = e.target.files?.[0]
     if (!file) return
     setResult(null)
+    setNoText(false)
     setPreview(URL.createObjectURL(file))
     handleTranslate(file)
   }
@@ -218,7 +220,11 @@ function PhotoTab() {
     setLoading(true)
     try {
       const r = await translateImage(file)
-      setResult(r)
+      if (!r.original && !r.translation) {
+        setNoText(true)
+      } else {
+        setResult(r)
+      }
     } catch {
       showToast('Не удалось обработать фото. Попробуй ещё раз.')
     } finally {
@@ -229,6 +235,7 @@ function PhotoTab() {
   function handleReset() {
     setPreview(null)
     setResult(null)
+    setNoText(false)
     if (inputRef.current) inputRef.current.value = ''
   }
 
@@ -257,16 +264,37 @@ function PhotoTab() {
             <img src={preview} alt="uploaded" className="tool-picture loaded" />
           </div>
 
-          {loading && (
-            <div className="tool-photo-loading">Анализирую изображение…</div>
-          )}
+          {loading && <div className="tool-photo-loading">Анализирую изображение…</div>}
+
+          {noText && <div className="tool-no-errors">😕 Текст на английском не найден</div>}
 
           {result && (
             <div className="tool-result">
-              <div
-                className="tool-photo-text"
-                dangerouslySetInnerHTML={{ __html: result.text }}
-              />
+              <div className="tool-photo-section">
+                <div className="tool-photo-section-label">📝 Оригинал</div>
+                <div className="tool-photo-section-body">{result.original}</div>
+              </div>
+
+              <div className="tool-photo-section">
+                <div className="tool-photo-section-label">🇷🇺 Перевод</div>
+                <div className="tool-photo-section-body">{result.translation}</div>
+              </div>
+
+              {result.words.length > 0 && (
+                <div className="tool-photo-words">
+                  <div className="tool-photo-section-label">📚 Полезные слова</div>
+                  {result.words.map((w, i) => (
+                    <div key={i} className="tool-photo-word-card">
+                      <div className="tool-photo-word-top">
+                        <span className="tool-photo-word-en">{w.word}</span>
+                        {w.transcription && <span className="tool-photo-word-tr">[{w.transcription}]</span>}
+                        <span className="tool-photo-word-ru">{w.translation}</span>
+                      </div>
+                      {w.example && <div className="tool-photo-word-ex">{w.example}</div>}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 

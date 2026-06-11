@@ -26,16 +26,17 @@ export interface ImproveResult {
   explanation: string
 }
 
-export interface VocabItem {
+export interface ImageWord {
   word: string
-  translation: string
   transcription: string
+  translation: string
   example: string
 }
 
 export interface ImageTranslateResult {
-  text: string
-  vocab: VocabItem[]
+  original: string
+  translation: string
+  words: ImageWord[]
 }
 
 export async function checkGrammar(text: string): Promise<GrammarResult> {
