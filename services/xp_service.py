@@ -1,5 +1,5 @@
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -126,6 +126,13 @@ def _check_demotion(user: User, old_level: str) -> str | None:
     return None
 
 
+def _log_xp_today(user: User, amount: int) -> None:
+    key = f"xp_{date.today().isoformat()}"
+    log = dict(user.activity_log or {})
+    log[key] = log.get(key, 0) + amount
+    user.activity_log = log
+
+
 async def award_xp(session: AsyncSession, user: User, action: str) -> str | None:
     """Стандартное начисление XP. Возвращает новый уровень при level-up."""
     amount = XP_REWARDS.get(action, 0)
@@ -135,6 +142,7 @@ async def award_xp(session: AsyncSession, user: User, action: str) -> str | None
     old_level = user.level if user.level in LEVELS_ORDER else "A1"
     user.xp += amount
     user.streak_xp += amount
+    _log_xp_today(user, amount)
     return _check_level_up(user, old_level)
 
 
@@ -174,6 +182,7 @@ async def award_chat_xp_scored(
     old_level = user.level if user.level in LEVELS_ORDER else "A1"
     user.xp += xp
     user.streak_xp += xp
+    _log_xp_today(user, xp)
     return _check_level_up(user, old_level), False, xp
 
 
@@ -193,6 +202,7 @@ async def award_card_xp(
         delta = XP_REWARDS["card_correct"]
         user.xp += delta
         user.streak_xp += delta
+        _log_xp_today(user, delta)
         return _check_level_up(user, old_level), None, delta
 
     # Не знал
@@ -200,13 +210,13 @@ async def award_card_xp(
         # Регрессия — забыл то что знал
         delta = -CARD_REGRESSION_PENALTY
         user.xp = max(0, user.xp + delta)
-        # streak_xp не уменьшаем (накапливался положительный прогресс)
         return None, _check_demotion(user, old_level), delta
 
     # Просто не знал новое слово
     delta = XP_REWARDS["card_wrong"]
     user.xp += delta
     user.streak_xp += delta
+    _log_xp_today(user, delta)
     return _check_level_up(user, old_level), None, delta
 
 
@@ -326,6 +336,7 @@ async def award_pronunciation_xp(session: "AsyncSession", user: "User", overall:
 
     delta = XP_REWARDS[action]
     user.xp += delta
+    _log_xp_today(user, delta)
     level_up = get_level_for_xp(user.xp)
     if level_up != user.level:
         user.level = level_up

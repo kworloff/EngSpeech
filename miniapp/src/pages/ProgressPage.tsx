@@ -36,18 +36,35 @@ export default function ProgressPage() {
 
         {/* Hero profile card */}
         <div className="profile-hero">
-          <div className="profile-avatar">{data.level}</div>
-          <div className="profile-info">
-            <div className="profile-name">{data.first_name}</div>
-            <div className="profile-meta">
-              <span className="profile-xp">{data.xp.toLocaleString('ru')} XP</span>
-              <span className="profile-dot">·</span>
-              <span className="profile-plan">{PLAN_LABELS[data.subscription] ?? data.subscription}</span>
+          <div className="profile-top">
+            <div className="profile-avatar">{data.level}</div>
+            <div className="profile-info">
+              <div className="profile-name">{data.first_name}</div>
+              <div className="profile-meta">
+                <span className="profile-xp">{data.xp.toLocaleString('ru')} XP</span>
+                <span className="profile-dot">·</span>
+                <span className="profile-plan">{PLAN_LABELS[data.subscription] ?? data.subscription}</span>
+              </div>
             </div>
+            <button className="settings-btn" onClick={() => setSettingsOpen(true)} aria-label="Настройки">
+              {GearIcon}
+            </button>
           </div>
-          <button className="settings-btn" onClick={() => setSettingsOpen(true)} aria-label="Настройки">
-            {GearIcon}
-          </button>
+
+          {data.next_level && (
+            <div className="level-progress">
+              <div className="lp-bar">
+                <div
+                  className="lp-fill"
+                  style={{ width: `${Math.min(100, Math.round((data.xp_in_level / data.xp_to_next) * 100))}%` }}
+                />
+              </div>
+              <div className="lp-label">
+                <span>{data.xp_in_level} / {data.xp_to_next} XP</span>
+                <span>→ {data.next_level}</span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Stats */}

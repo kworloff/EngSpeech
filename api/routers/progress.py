@@ -26,10 +26,17 @@ class XpDay(BaseModel):
     xp: int
 
 
+LEVEL_XP = {"A1": 0, "A2": 300, "B1": 1000, "B2": 2500, "C1": 5000, "C2": 9000}
+LEVELS_ORDER = ["A1", "A2", "B1", "B2", "C1", "C2"]
+
+
 class ProgressOut(BaseModel):
     first_name: str
     level: str
     xp: int
+    xp_in_level: int
+    xp_to_next: int
+    next_level: str | None
     streak: int
     checkin_streak: int
     subscription: str
@@ -77,10 +84,26 @@ async def get_progress(user: User = Depends(_get_user), session: AsyncSession = 
         key = f"xp_{day.isoformat()}"
         xp_history.append(XpDay(date=day.isoformat(), xp=activity.get(key, 0)))
 
+    lvl = user.level if user.level in LEVELS_ORDER else "A1"
+    lvl_idx = LEVELS_ORDER.index(lvl)
+    current_floor = LEVEL_XP[lvl]
+    if lvl_idx + 1 < len(LEVELS_ORDER):
+        next_lvl = LEVELS_ORDER[lvl_idx + 1]
+        next_floor = LEVEL_XP[next_lvl]
+        xp_in_level = user.xp - current_floor
+        xp_to_next = next_floor - current_floor
+    else:
+        next_lvl = None
+        xp_in_level = user.xp - current_floor
+        xp_to_next = xp_in_level or 1
+
     return ProgressOut(
         first_name=user.first_name,
         level=user.level,
         xp=user.xp,
+        xp_in_level=max(0, xp_in_level),
+        xp_to_next=xp_to_next,
+        next_level=next_lvl,
         streak=user.streak,
         checkin_streak=user.checkin_streak or 0,
         subscription=user.subscription,

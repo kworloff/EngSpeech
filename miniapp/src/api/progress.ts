@@ -4,6 +4,9 @@ export interface Progress {
   first_name: string
   level: string
   xp: number
+  xp_in_level: number
+  xp_to_next: number
+  next_level: string | null
   streak: number
   checkin_streak: number
   subscription: string
