@@ -90,6 +90,7 @@ export default function ProgressPage() {
             <div className="chart-bars">
               {data.xp_history.slice(-7).map((h) => (
                 <div key={h.date} className="chart-bar-wrap">
+                  {h.xp > 0 && <div className="chart-bar-xp">+{h.xp}</div>}
                   <div
                     className={`chart-bar ${h.xp === 0 ? 'empty' : ''}`}
                     style={{ height: `${Math.max(Math.round((h.xp / maxXp) * 80), 4)}px` }}

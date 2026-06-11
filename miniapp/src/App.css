@@ -843,7 +843,7 @@
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  height: 96px;
+  height: 114px;
 }
 .chart-bar-wrap {
   flex: 1;
@@ -853,6 +853,13 @@
   justify-content: flex-end;
   gap: 6px;
   height: 100%;
+}
+.chart-bar-xp {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 3px;
+  font-variant-numeric: tabular-nums;
 }
 .chart-bar {
   width: 100%;
