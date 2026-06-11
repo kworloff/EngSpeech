@@ -16,9 +16,8 @@ _WINBACK_PROMO = "COMEBACK30"
 async def _ensure_winback_promo() -> None:
     """Create COMEBACK30 promo if it doesn't exist or has expired."""
     async with async_session_maker() as session:
-        from sqlalchemy import select as sa_select
         promo = (await session.execute(
-            sa_select(Promocode).where(Promocode.code == _WINBACK_PROMO)
+            select(Promocode).where(Promocode.code == _WINBACK_PROMO)
         )).scalar_one_or_none()
         now = datetime.now(timezone.utc)
         if promo:
