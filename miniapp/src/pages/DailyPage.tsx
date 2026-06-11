@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import Logo from '../components/Logo'
 import {
   getDailyStatus,
   getWordOfDay, getPhraseOfDay,
@@ -47,6 +49,7 @@ export default function DailyPage() {
   const [status, setStatus] = useState<DailyStatus | null>(null)
   const [screen, setScreen] = useState<Screen>({ type: 'home' })
   const [busy, setBusy] = useState<string | null>(null)
+  const navigate = useNavigate()
 
   async function reload() {
     const s = await getDailyStatus()
@@ -100,11 +103,15 @@ export default function DailyPage() {
     return (
       <div className="daily-page">
         <div className="daily-header">
-          <div className="daily-title">Сегодня</div>
+          <div className="daily-logo-row">
+            <Logo size={28} />
+            <span className="daily-brand"><b>Eng</b>Speech</span>
+          </div>
           {status.streak > 0 && (
             <div className="daily-streak">🔥 {status.streak} дн.</div>
           )}
         </div>
+        <div className="daily-title">Сегодня</div>
 
         {status.checkin_streak > 0 && (
           <div className="checkin-streak-bar">
@@ -136,6 +143,12 @@ export default function DailyPage() {
             done={status.checkin_done} loading={busy === 'checkin'} onClick={openCheckin}
           />
         </div>
+
+        <button className="vocab-shortcut" onClick={() => navigate('/vocab')}>
+          <span>📚</span>
+          <span>Карточки — повторить слова</span>
+          <span className="vocab-shortcut-arrow">›</span>
+        </button>
       </div>
     )
   }

@@ -5,18 +5,10 @@ import DailyPage from './pages/DailyPage'
 import CoursesPage from './pages/CoursesPage'
 import ChatPage from './pages/ChatPage'
 import ToolsPage from './pages/ToolsPage'
-import Logo from './components/Logo'
 import HomeScreenBanner from './components/HomeScreenBanner'
 import './App.css'
 
-const CardsIcon = (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="3" y="6" width="13" height="15" rx="2.5" />
-    <path d="M8 3.5h10.5A2.5 2.5 0 0 1 21 6v12" />
-  </svg>
-)
-
-const DailyIcon = (
+const HomeIcon = (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     <rect x="3" y="4" width="18" height="18" rx="2.5" />
     <path d="M16 2v4M8 2v4M3 10h18" />
@@ -59,20 +51,11 @@ function AppInner() {
 
   return (
     <div className="app">
-      {!isChat && (
-        <header className="topbar">
-          <Logo size={30} />
-          <span className="topbar-title">
-            <b>Eng</b>Speech
-          </span>
-        </header>
-      )}
-
       {!isChat && <HomeScreenBanner />}
 
       <Routes>
-        <Route path="/" element={<VocabPage />} />
-        <Route path="/daily" element={<DailyPage />} />
+        <Route path="/" element={<DailyPage />} />
+        <Route path="/vocab" element={<VocabPage />} />
         <Route path="/courses" element={<CoursesPage />} />
         <Route path="/chat" element={<ChatPage />} />
         <Route path="/tools" element={<ToolsPage />} />
@@ -81,12 +64,8 @@ function AppInner() {
 
       <nav className="bottom-nav">
         <NavLink to="/" end className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
-          {CardsIcon}
-          <span>Словарь</span>
-        </NavLink>
-        <NavLink to="/daily" className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
-          {DailyIcon}
-          <span>Сегодня</span>
+          {HomeIcon}
+          <span>Главная</span>
         </NavLink>
         <NavLink to="/courses" className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
           {CoursesIcon}
