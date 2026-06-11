@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getProgress } from '../api/progress'
 import type { Progress } from '../api/progress'
 import SettingsSheet from '../components/SettingsSheet'
+import PlansPage from './PlansPage'
 
 const PLAN_LABELS: Record<string, string> = {
   free: 'Free', basic: 'Basic', pro: 'Pro', premium: 'Premium',
@@ -18,6 +19,7 @@ export default function ProgressPage() {
   const [data, setData] = useState<Progress | null>(null)
   const [loading, setLoading] = useState(true)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [showPlans, setShowPlans] = useState(false)
 
   useEffect(() => {
     getProgress()
@@ -27,6 +29,8 @@ export default function ProgressPage() {
 
   if (loading) return <div className="page-center">Загрузка...</div>
   if (!data) return <div className="page-center">Ошибка загрузки</div>
+
+  if (showPlans) return <PlansPage onBack={() => setShowPlans(false)} />
 
   const maxXp = Math.max(...data.xp_history.map((h) => h.xp), 1)
 
@@ -43,7 +47,10 @@ export default function ProgressPage() {
               <div className="profile-meta">
                 <span className="profile-xp">{data.xp.toLocaleString('ru')} XP</span>
                 <span className="profile-dot">·</span>
-                <span className="profile-plan">{PLAN_LABELS[data.subscription] ?? data.subscription}</span>
+                <button className="profile-plan-btn" onClick={() => setShowPlans(true)}>
+                  {PLAN_LABELS[data.subscription] ?? data.subscription}
+                  {data.subscription === 'free' && <span className="profile-plan-upgrade"> ↑</span>}
+                </button>
               </div>
             </div>
             <button className="settings-btn" onClick={() => setSettingsOpen(true)} aria-label="Настройки">
