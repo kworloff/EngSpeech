@@ -1249,3 +1249,121 @@ async def analyze_forward(text: str, level: str) -> dict:
         "idioms":      list(data.get("idioms") or [])[:4],
         "key_words":   list(data.get("key_words") or [])[:6],
     }
+
+
+# ── Tools: Grammar check ───────────────────────────────────────────────────────
+
+_GRAMMAR_PROMPT = """You are an English grammar checker. Analyze the student's English text.
+
+Return ONLY valid JSON (no markdown, no extra text):
+{{
+  "score": 0-100,
+  "level": "A1|A2|B1|B2|C1|C2",
+  "errors": [
+    {{"original": "wrong phrase", "correction": "correct phrase", "explanation": "brief reason in Russian (5-10 words)"}}
+  ],
+  "corrected": "full corrected version of the original text",
+  "summary": "one sentence in Russian summarising overall quality"
+}}
+
+Rules:
+- Only real grammatical/vocabulary/naturalness errors — not style preferences
+- If no errors: "errors": [] and score >= 90
+- CEFR level: estimate complexity and accuracy of the student's writing
+- Keep explanations concise and clear in Russian"""
+
+
+async def grammar_check(text: str, level: str = "B1") -> dict:
+    prompt = f'{_GRAMMAR_PROMPT}\n\nStudent level: {level}\n\nText to check:\n"""\n{text}\n"""'
+    raw = await _post_completion(
+        messages=[{"role": "user", "content": prompt}],
+        model=settings.OPENROUTER_MODEL_PRO,
+        timeout=30,
+    )
+    raw = raw.strip()
+    if raw.startswith("```"):
+        raw = re.sub(r"^```[a-z]*\n?", "", raw).rstrip("`").strip()
+    try:
+        return json.loads(raw)
+    except Exception:
+        return {"score": 0, "level": "?", "errors": [], "corrected": text, "summary": "Не удалось проанализировать текст."}
+
+
+# ── Tools: Improve text ────────────────────────────────────────────────────────
+
+_IMPROVE_STYLES = {
+    "formal":        "formal and professional — suitable for business emails or official documents",
+    "native":        "natural native-speaker style — use common idioms, contractions, and natural flow",
+    "conversational":"casual and friendly — like texting a colleague",
+    "simplified":    "simple and clear — short sentences, common words, easy for ESL readers (A2-B1)",
+}
+
+_IMPROVE_PROMPT = """You are an English writing coach. Rewrite the student's text in the requested style.
+
+Return ONLY valid JSON (no markdown):
+{{
+  "improved": "the full rewritten text",
+  "changes": [
+    {{"original": "original phrase", "improved": "new phrase", "reason": "why (in Russian, brief)"}}
+  ],
+  "explanation": "1-2 sentences in Russian summarising the main improvements"
+}}"""
+
+
+async def improve_text(text: str, style: str = "native", level: str = "B1") -> dict:
+    style_desc = _IMPROVE_STYLES.get(style, _IMPROVE_STYLES["native"])
+    prompt = (
+        f'{_IMPROVE_PROMPT}\n\n'
+        f'Style: {style_desc}\n'
+        f'Student level: {level}\n\n'
+        f'Original text:\n"""\n{text}\n"""'
+    )
+    raw = await _post_completion(
+        messages=[{"role": "user", "content": prompt}],
+        model=settings.OPENROUTER_MODEL_PRO,
+        timeout=30,
+    )
+    raw = raw.strip()
+    if raw.startswith("```"):
+        raw = re.sub(r"^```[a-z]*\n?", "", raw).rstrip("`").strip()
+    try:
+        return json.loads(raw)
+    except Exception:
+        return {"improved": text, "changes": [], "explanation": "Не удалось обработать текст."}
+
+
+# ── Tools: Picture description check ─────────────────────────────────────────
+
+async def check_picture_description(image_url: str, description: str, level: str = "B1") -> dict:
+    """Vision model evaluates the student's description of an image."""
+    prompt = (
+        f'The student (level {level}) wrote this description of the image:\n'
+        f'"""\n{description}\n"""\n\n'
+        f'Evaluate their description. Return ONLY valid JSON:\n'
+        '{{\n'
+        '  "score": 0-100,\n'
+        '  "feedback": "2-4 sentences in Russian: what they described well, what they missed, vocabulary notes",\n'
+        '  "missed": ["list of 2-3 notable things in the image they did not mention"],\n'
+        '  "vocab_tip": "one useful English word or phrase related to this image with Russian translation"\n'
+        '}}'
+    )
+    try:
+        async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL, timeout=30) as client:
+            resp = await client.post(
+                "/chat/completions",
+                headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
+                json={
+                    "model": settings.OPENROUTER_MODEL_VISION,
+                    "messages": [{"role": "user", "content": [
+                        {"type": "image_url", "image_url": {"url": image_url, "detail": "low"}},
+                        {"type": "text", "text": prompt},
+                    ]}],
+                },
+            )
+            resp.raise_for_status()
+            raw = resp.json()["choices"][0]["message"]["content"].strip()
+        if raw.startswith("```"):
+            raw = re.sub(r"^```[a-z]*\n?", "", raw).rstrip("`").strip()
+        return json.loads(raw)
+    except Exception:
+        return {"score": 0, "feedback": "Не удалось проверить описание.", "missed": [], "vocab_tip": ""}
