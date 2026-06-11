@@ -55,7 +55,7 @@ async def tool_grammar(
 
     result = await grammar_check(body.text.strip(), user.level or "B1")
     await track(user.id, "miniapp_grammar")
-    await award_xp(user, 3, "tool_grammar", session)
+    await award_xp(session, user, "tool_grammar")
     await session.commit()
     return result
 
@@ -83,7 +83,7 @@ async def tool_improve(
 
     result = await improve_text(body.text.strip(), body.style, user.level or "B1")
     await track(user.id, "miniapp_improve")
-    await award_xp(user, 3, "tool_improve", session)
+    await award_xp(session, user, "tool_improve")
     await session.commit()
     return result
 
@@ -106,6 +106,6 @@ async def translate_image(
 
     text, vocab = await analyze_image(image_b64, mime, user.level or "B1")
     await track(user.id, "miniapp_image")
-    await award_xp(user, 3, "tool_image", session)
+    await award_xp(session, user, "tool_image")
     await session.commit()
     return {"text": text, "vocab": vocab}
