@@ -332,6 +332,238 @@
   display: flex;
 }
 
+/* ── Daily page ── */
+.daily-page {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.daily-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.daily-title { font-size: 22px; font-weight: 700; letter-spacing: -0.4px; }
+.daily-streak {
+  font-size: 15px;
+  font-weight: 600;
+  background: rgba(255,140,0,0.12);
+  color: #e67e00;
+  padding: 4px 10px;
+  border-radius: 20px;
+}
+.checkin-streak-bar {
+  font-size: 13px;
+  color: var(--hint);
+  padding: 0 2px;
+}
+.checkin-streak-bar b { color: var(--text); }
+
+.all-done-banner {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 14px;
+  padding: 12px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.task-list { display: flex; flex-direction: column; gap: 8px; }
+
+.task-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px 16px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.task-card:active { opacity: 0.75; }
+.task-card.done { opacity: 0.55; }
+.task-icon { font-size: 24px; flex-shrink: 0; }
+.task-body { flex: 1; }
+.task-title { font-size: 15px; font-weight: 600; }
+.task-sub { font-size: 12px; color: var(--hint); margin-top: 2px; }
+.task-check { color: #34c759; font-weight: 700; font-size: 18px; }
+.task-arrow { color: var(--hint); font-size: 22px; font-weight: 300; }
+
+.back-btn {
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+  padding: 0;
+  cursor: pointer;
+}
+
+.content-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.content-label { font-size: 12px; font-weight: 600; color: var(--hint); text-transform: uppercase; letter-spacing: 0.5px; }
+.content-divider { height: 1px; background: var(--border); margin: 2px 0; }
+.already-done { color: var(--hint); font-size: 14px; margin: 0; }
+
+.word-big { font-size: 30px; font-weight: 700; letter-spacing: -0.4px; }
+.word-trans-small { font-size: 15px; color: var(--hint); }
+.word-meaning { font-size: 18px; font-weight: 600; color: var(--accent); }
+.example-en { font-size: 14px; font-style: italic; color: var(--text); }
+.example-ru { font-size: 13px; color: var(--hint); }
+.tip-box {
+  font-size: 13px;
+  color: var(--text);
+  background: var(--accent-soft);
+  border-radius: 10px;
+  padding: 10px 12px;
+  line-height: 1.45;
+}
+
+.xp-chip {
+  display: inline-block;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 20px;
+  align-self: flex-start;
+}
+
+.quiz-progress {
+  display: flex;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.quiz-dot {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+  transition: background 0.2s;
+}
+.quiz-dot.done { background: var(--accent); }
+.quiz-dot.active { background: var(--accent); opacity: 0.5; }
+
+.quiz-question { font-size: 17px; font-weight: 600; line-height: 1.4; letter-spacing: -0.2px; }
+.quiz-choices { display: flex; flex-direction: column; gap: 8px; }
+.quiz-choice {
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.quiz-choice.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.quiz-nav {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.nav-prev {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--hint);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 14px 20px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.nav-next {
+  flex: 1;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 14px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.nav-next.primary, .primary-btn {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.nav-next:disabled, .nav-prev:disabled { opacity: 0.45; }
+.primary-btn {
+  width: 100%;
+  border: none;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 14px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.quiz-score { font-size: 36px; font-weight: 700; letter-spacing: -1px; }
+.quiz-result-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px;
+  border-radius: 10px;
+}
+.quiz-result-row.correct { background: rgba(52, 199, 89, 0.1); }
+.quiz-result-row.wrong { background: rgba(210, 80, 75, 0.1); }
+.result-icon { font-size: 16px; font-weight: 700; flex-shrink: 0; }
+.quiz-result-row.correct .result-icon { color: #34c759; }
+.quiz-result-row.wrong .result-icon { color: var(--danger); }
+.result-explanation { font-size: 13px; line-height: 1.4; }
+
+.checkin-question { font-size: 17px; font-weight: 600; line-height: 1.4; letter-spacing: -0.2px; }
+.checkin-answer {
+  width: 100%;
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  resize: none;
+  outline: none;
+  line-height: 1.5;
+}
+.checkin-answer:focus { border-color: var(--accent); }
+.checkin-answer::placeholder { color: var(--hint); }
+
+.checkin-fb { display: flex; flex-direction: column; gap: 4px; }
+.fb-q { font-size: 13px; color: var(--hint); }
+.fb-a { font-size: 14px; font-style: italic; }
+.fb-feedback { font-size: 13px; color: var(--accent); }
+
 /* ── Progress ── */
 .progress-page {
   flex: 1;
