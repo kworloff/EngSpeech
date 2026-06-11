@@ -1,15 +1,16 @@
 from datetime import date, timezone
 from datetime import datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_tg_user
 from db.models import User, Word
 from db.session import async_session_maker
-from services.vocab_service import sm2_update
+from services.ai_service import lookup_word
+from services.vocab_service import save_words, sm2_update
 
 router = APIRouter(prefix="/vocab", tags=["vocab"])
 
@@ -44,6 +45,10 @@ class ReviewIn(BaseModel):
     knew: bool
 
 
+class AddWordIn(BaseModel):
+    word: str
+
+
 @router.get("/due", response_model=list[WordOut])
 async def get_due(user: User = Depends(_get_user), session: AsyncSession = Depends(_get_session)):
     now = datetime.now(timezone.utc)
@@ -58,18 +63,57 @@ async def get_due(user: User = Depends(_get_user), session: AsyncSession = Depen
 
 
 @router.get("", response_model=dict)
-async def get_all(page: int = 1, user: User = Depends(_get_user), session: AsyncSession = Depends(_get_session)):
+async def get_all(page: int = 1, q: str = "", user: User = Depends(_get_user), session: AsyncSession = Depends(_get_session)):
     page_size = 20
     offset = (page - 1) * page_size
+    base = select(Word).where(Word.user_id == user.id)
+    if q.strip():
+        pattern = f"%{q.strip().lower()}%"
+        base = base.where(Word.word.ilike(pattern) | Word.translation.ilike(pattern))
     result = await session.execute(
-        select(Word).where(Word.user_id == user.id).order_by(Word.created_at.desc()).limit(page_size).offset(offset)
+        base.order_by(Word.created_at.desc()).limit(page_size).offset(offset)
     )
-    from sqlalchemy import func
-    count_result = await session.execute(
-        select(func.count()).select_from(Word).where(Word.user_id == user.id)
-    )
-    total = count_result.scalar() or 0
-    return {"words": result.scalars().all(), "total": total}
+    count_q = select(func.count()).select_from(Word).where(Word.user_id == user.id)
+    if q.strip():
+        count_q = count_q.where(Word.word.ilike(pattern) | Word.translation.ilike(pattern))
+    total = (await session.execute(count_q)).scalar() or 0
+    words = [WordOut.model_validate(w) for w in result.scalars().all()]
+    return {"words": words, "total": total}
+
+
+@router.get("/stats")
+async def stats(user: User = Depends(_get_user), session: AsyncSession = Depends(_get_session)):
+    rows = (await session.execute(
+        select(Word.interval, Word.repetitions).where(Word.user_id == user.id)
+    )).all()
+    learned = sum(1 for interval, _ in rows if interval >= 21)
+    new = sum(1 for _, reps in rows if reps == 0)
+    return {"total": len(rows), "learned": learned, "new": new, "learning": len(rows) - learned - new}
+
+
+@router.post("", response_model=WordOut)
+async def add_word(body: AddWordIn, user: User = Depends(_get_user), session: AsyncSession = Depends(_get_session)):
+    word_clean = body.word.strip().lower()
+    if not word_clean or len(word_clean) > 100:
+        raise HTTPException(status_code=422, detail="Некорректное слово")
+
+    existing = (await session.execute(
+        select(Word).where(Word.user_id == user.id, Word.word == word_clean)
+    )).scalar_one_or_none()
+    if existing:
+        raise HTTPException(status_code=409, detail="Это слово уже в словаре")
+
+    info = await lookup_word(word_clean, user.level or "B1")
+    if info.get("error") or not info.get("translation"):
+        raise HTTPException(status_code=502, detail="Не удалось перевести слово, попробуй ещё раз")
+
+    await save_words(session, user.id, [info])
+    word = (await session.execute(
+        select(Word).where(Word.user_id == user.id, Word.word == info.get("word", word_clean).strip().lower())
+    )).scalar_one_or_none()
+    if not word:
+        raise HTTPException(status_code=500, detail="Слово не сохранилось")
+    return word
 
 
 @router.post("/{word_id}/review")

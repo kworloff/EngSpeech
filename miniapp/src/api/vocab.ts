@@ -16,8 +16,25 @@ export async function getDueWords(): Promise<Word[]> {
   return data
 }
 
-export async function getAllWords(page = 1): Promise<{ words: Word[]; total: number }> {
-  const { data } = await client.get('/vocab', { params: { page } })
+export async function getAllWords(page = 1, q = ''): Promise<{ words: Word[]; total: number }> {
+  const { data } = await client.get('/vocab', { params: { page, q } })
+  return data
+}
+
+export interface VocabStats {
+  total: number
+  learned: number
+  learning: number
+  new: number
+}
+
+export async function getVocabStats(): Promise<VocabStats> {
+  const { data } = await client.get('/vocab/stats')
+  return data
+}
+
+export async function addWord(word: string): Promise<Word> {
+  const { data } = await client.post('/vocab', { word })
   return data
 }
 
