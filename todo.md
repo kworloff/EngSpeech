@@ -796,7 +796,7 @@ Free — полный paywall: апгрейд или токены. Basic при 
 - [x] Mock Interview в Mini App — выбор трека (SWE/PM/Sales/General), 5 вопросов со стримингом, итоговый отчёт, POST /chat/interview/start + /stream
 - [x] Голосовой ввод: MediaRecorder API → POST /chat/transcribe → ffmpeg → Whisper (gpt-audio-mini), кнопка 🎤 с пульсирующей анимацией, результат в поле ввода
 - [x] Выход из чата: убрано position:fixed, topbar/banner скрываются только на /chat, навигация всегда видна
-- [ ] Shadowing: аудио-плеер + запись + оценка (фаза 3, отложено)
+- [x] Shadowing: генерация фразы по уровню → TTS (edge-tts MP3 base64) → запись голоса → скоринг (SequenceMatcher + Levenshtein), результат с подсветкой ошибок, +20/+10 XP
 
 ### 16.4 Прогресс и профиль ✅ (2026-06-11)
 - [x] Hero-карточка: аватар-квадрат с уровнем, имя, XP, тариф-чип, шестерёнка

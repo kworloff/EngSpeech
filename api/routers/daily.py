@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_tg_user
+from api.tracking import track
 from db.models import User
 from db.session import async_session_maker
 from services.checkin_service import evaluate_checkin_answer, generate_checkin_questions
@@ -75,6 +76,7 @@ async def get_word(user: User = Depends(_get_user), session: AsyncSession = Depe
     w = _cache[cache_key]
 
     _mark_done(user, "word")
+    await track(user.id, "miniapp_daily")
     level_up = await award_xp(session, user, "daily_word")
     await session.commit()
 
@@ -155,6 +157,7 @@ async def quiz_finish(
             })
 
     _mark_done(user, "quiz")
+    await track(user.id, "miniapp_quiz")
     level_up = await award_xp(session, user, "daily_quiz_complete")
     await session.commit()
 
@@ -211,6 +214,7 @@ async def checkin_submit(
 
     user.checkin_last_date = date.today()
     user.checkin_streak = (user.checkin_streak or 0) + 1
+    await track(user.id, "miniapp_checkin")
     level_up = await award_xp(session, user, "checkin_complete")
     await session.commit()
 

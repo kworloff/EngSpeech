@@ -28,6 +28,7 @@ from services.ai_service import (
     interview_open,
 )
 from services.xp_service import award_xp
+from api.tracking import track
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
@@ -378,6 +379,7 @@ async def chat_stream(
     else:
         scenario_id = await _get_scenario(user.id)
 
+    await track(user.id, "miniapp_chat")
     return StreamingResponse(
         _sse_chat(user, body.text, scenario_id),
         media_type="text/event-stream",
@@ -451,6 +453,7 @@ async def interview_start(
         raise HTTPException(status_code=404, detail="User not found")
 
     await _reset_iv(user.id)
+    await track(user.id, "miniapp_interview")
     first_q = await interview_open(body.track_id, user.level or "B1")
 
     ctx = [{"role": "assistant", "content": first_q}]
@@ -591,6 +594,7 @@ async def score_shadow_attempt(
 
     from services.shadowing_service import score_shadow
     result = score_shadow(phrase, attempt)
+    await track(user.id, "miniapp_shadow")
 
     xp = 20 if result["score"] >= 70 else 10
     await award_xp(user, xp, "shadowing", session)

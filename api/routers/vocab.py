@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_tg_user
+from api.tracking import track
 from db.models import User, Word
 from db.session import async_session_maker
 from services.ai_service import lookup_word
@@ -123,6 +124,7 @@ async def review(word_id: int, body: ReviewIn, user: User = Depends(_get_user), 
         from fastapi import HTTPException, status
         raise HTTPException(status_code=404)
     sm2_update(word, body.knew)
+    await track(user.id, "miniapp_vocab")
     await session.commit()
     return {"ok": True}
 

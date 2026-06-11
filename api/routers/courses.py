@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_tg_user
+from api.tracking import track
 from db.models import LessonCourse, SubscriptionPlan, User, UserCourseProgress
 from db.session import async_session_maker
 from services.course_service import (
@@ -287,7 +288,7 @@ async def finish_lesson(
         xp = 5
     if xp:
         await award_xp(session, user, xp, reason="lesson")
-
+    await track(user.id, "miniapp_courses")
     await session.commit()
     return {"pct": pct, "xp": xp, "passed": pct >= 70}
 
@@ -344,7 +345,7 @@ async def finish_final_quiz(
         xp = 15
     if xp:
         await award_xp(session, user, xp, reason="final_quiz")
-
+    await track(user.id, "miniapp_courses")
     await session.commit()
     return {
         "pct": pct,
