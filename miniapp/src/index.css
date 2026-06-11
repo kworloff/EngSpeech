@@ -20,3 +20,15 @@
 body {
   margin: 0;
 }
+
+button { color: inherit; }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: var(--tg-theme-secondary-bg-color, #1c1c1e);
+    --surface: var(--tg-theme-bg-color, #2c2c2e);
+    --text: var(--tg-theme-text-color, #ffffff);
+    --hint: var(--tg-theme-hint-color, #aeaeb2);
+    --border: rgba(255, 255, 255, 0.1);
+  }
+}

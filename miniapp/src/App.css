@@ -289,9 +289,10 @@
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 10px 12px;
+  color: var(--text);
 }
 .row-main { flex: 1; min-width: 0; }
-.row-word { font-size: 15px; font-weight: 600; }
+.row-word { font-size: 15px; font-weight: 700; color: var(--text); }
 .row-translation {
   font-size: 13px;
   color: var(--hint);
@@ -386,15 +387,16 @@
   font-family: inherit;
   text-align: left;
   cursor: pointer;
+  color: var(--text);
   transition: opacity 0.15s;
 }
 .task-card:active { opacity: 0.75; }
-.task-card.done { opacity: 0.55; }
+.task-card.done { opacity: 0.6; }
 .task-icon { font-size: 24px; flex-shrink: 0; }
 .task-body { flex: 1; }
-.task-title { font-size: 15px; font-weight: 600; }
-.task-sub { font-size: 12px; color: var(--hint); margin-top: 2px; }
-.task-check { color: #34c759; font-weight: 700; font-size: 18px; }
+.task-title { font-size: 15px; font-weight: 700; color: var(--text); }
+.task-sub { font-size: 13px; color: var(--hint); margin-top: 3px; }
+.task-check { color: #34c759; font-weight: 700; font-size: 20px; }
 .task-arrow { color: var(--hint); font-size: 22px; font-weight: 300; }
 
 .back-btn {
@@ -474,11 +476,11 @@
 .quiz-dot.done { background: var(--accent); }
 .quiz-dot.active { background: var(--accent); opacity: 0.5; }
 
-.quiz-question { font-size: 17px; font-weight: 600; line-height: 1.4; letter-spacing: -0.2px; }
+.quiz-question { font-size: 17px; font-weight: 700; line-height: 1.4; letter-spacing: -0.2px; color: var(--text); }
 .quiz-choices { display: flex; flex-direction: column; gap: 8px; }
 .quiz-choice {
   border: 1.5px solid var(--border);
-  background: var(--surface);
+  background: var(--bg);
   color: var(--text);
   font-family: inherit;
   font-size: 14px;
@@ -555,7 +557,7 @@
 .quiz-result-row.wrong .result-icon { color: var(--danger); }
 .result-explanation { font-size: 13px; line-height: 1.4; }
 
-.checkin-question { font-size: 17px; font-weight: 600; line-height: 1.4; letter-spacing: -0.2px; }
+.checkin-question { font-size: 17px; font-weight: 700; line-height: 1.4; letter-spacing: -0.2px; color: var(--text); }
 .checkin-answer {
   width: 100%;
   border: 1.5px solid var(--border);
@@ -633,7 +635,7 @@
   padding: 14px 8px;
   text-align: center;
 }
-.stat-value { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat-value { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
 .stat-label { font-size: 11px; color: var(--hint); margin-top: 3px; }
 
 .chart-card, .weak-card {
