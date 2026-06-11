@@ -74,6 +74,18 @@ export default function ProgressPage() {
           )}
         </div>
 
+        {/* Plans CTA */}
+        {data.subscription === 'free' ? (
+          <button className="plans-cta-banner" onClick={() => setShowPlans(true)}>
+            <span>🚀 Попробуй Pro — безлимит + голос</span>
+            <span className="plans-cta-arrow">→</span>
+          </button>
+        ) : (
+          <button className="plans-cta-quiet" onClick={() => setShowPlans(true)}>
+            💎 Тарифы и реферальная программа
+          </button>
+        )}
+
         {/* Stats */}
         <div className="stats-row">
           <div className="stat-card">

@@ -1408,3 +1408,36 @@
   gap: 2px;
 }
 .profile-plan-upgrade { font-size: 12px; color: var(--accent); }
+
+/* Plans CTA in ProgressPage */
+.plans-cta-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 14px;
+  padding: 14px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+}
+.plans-cta-arrow { font-size: 18px; opacity: .8; }
+
+.plans-cta-quiet {
+  display: flex;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 16px;
+  font-size: 14px;
+  color: var(--text);
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  gap: 8px;
+}
