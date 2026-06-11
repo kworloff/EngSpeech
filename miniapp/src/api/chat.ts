@@ -8,6 +8,13 @@ export interface Scenario {
   desc: string
 }
 
+export interface InterviewTrack {
+  id: string
+  emoji: string
+  name: string
+  desc: string
+}
+
 export interface ChatMessage {
   role: 'user' | 'assistant'
   text: string
@@ -20,6 +27,11 @@ export interface ContextResponse {
 
 export async function getScenarios(): Promise<Scenario[]> {
   const { data } = await client.get('/chat/scenarios')
+  return data
+}
+
+export async function getInterviewTracks(): Promise<InterviewTrack[]> {
+  const { data } = await client.get('/chat/interview/tracks')
   return data
 }
 
@@ -40,6 +52,67 @@ export async function awardXp(xp: number): Promise<void> {
   await client.post('/chat/xp', { xp })
 }
 
+export async function startInterview(track_id: string): Promise<{ question: string; qnum: number; total: number }> {
+  const { data } = await client.post('/chat/interview/start', { track_id })
+  return data
+}
+
+export async function transcribeAudio(blob: Blob): Promise<{ text: string }> {
+  const form = new FormData()
+  form.append('file', blob, 'audio.webm')
+  const { data } = await client.post('/chat/transcribe', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return data
+}
+
+// ── SSE streaming helpers ──────────────────────────────────────────────────────
+
+function _sseStream(
+  url: string,
+  body: object,
+  onChunk: (obj: Record<string, unknown>) => void,
+): () => void {
+  const controller = new AbortController()
+  const baseUrl = import.meta.env.VITE_API_URL || '/api'
+
+  const run = async () => {
+    const resp = await fetch(`${baseUrl}${url}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Telegram-Init-Data': getInitData(),
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    })
+    if (!resp.ok) {
+      onChunk({ error: `HTTP ${resp.status}` })
+      return
+    }
+    const reader = resp.body!.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      const lines = buffer.split('\n')
+      buffer = lines.pop() ?? ''
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue
+        try { onChunk(JSON.parse(line.slice(6))) } catch {}
+      }
+    }
+  }
+
+  run().catch((e) => {
+    if (e.name !== 'AbortError') onChunk({ error: String(e) })
+  })
+
+  return () => controller.abort()
+}
+
 export type StreamChunk =
   | { type: 'text'; text: string }
   | { type: 'done'; xp: number }
@@ -50,57 +123,33 @@ export function streamMessage(
   scenarioId: string | null,
   onChunk: (chunk: StreamChunk) => void,
 ): () => void {
-  const controller = new AbortController()
+  return _sseStream('/chat/stream', { text, scenario_id: scenarioId }, (obj) => {
+    if (obj.error) onChunk({ type: 'error', error: obj.error as string })
+    else if (obj.done) onChunk({ type: 'done', xp: (obj.xp as number) ?? 0 })
+    else if (obj.t !== undefined) onChunk({ type: 'text', text: obj.t as string })
+  })
+}
 
-  const run = async () => {
-    const baseUrl = import.meta.env.VITE_API_URL || '/api'
-    const resp = await fetch(`${baseUrl}/chat/stream`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Telegram-Init-Data': getInitData(),
-      },
-      body: JSON.stringify({ text, scenario_id: scenarioId }),
-      signal: controller.signal,
-    })
+export type InterviewChunk =
+  | { type: 'text'; text: string }
+  | { type: 'done'; qnum: number; total: number; isLast: false }
+  | { type: 'final'; report: string; qnum: number; total: number }
+  | { type: 'error'; error: string }
 
-    if (!resp.ok) {
-      onChunk({ type: 'error', error: `HTTP ${resp.status}` })
-      return
-    }
-
-    const reader = resp.body!.getReader()
-    const decoder = new TextDecoder()
-    let buffer = ''
-
-    while (true) {
-      const { value, done } = await reader.read()
-      if (done) break
-      buffer += decoder.decode(value, { stream: true })
-      const lines = buffer.split('\n')
-      buffer = lines.pop() ?? ''
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue
-        const payload = line.slice(6)
-        try {
-          const obj = JSON.parse(payload)
-          if (obj.error) {
-            onChunk({ type: 'error', error: obj.error })
-          } else if (obj.done) {
-            onChunk({ type: 'done', xp: obj.xp ?? 0 })
-          } else if (obj.t !== undefined) {
-            onChunk({ type: 'text', text: obj.t })
-          }
-        } catch {}
+export function streamInterviewAnswer(
+  answer: string,
+  onChunk: (chunk: InterviewChunk) => void,
+): () => void {
+  return _sseStream('/chat/interview/stream', { answer }, (obj) => {
+    if (obj.error) onChunk({ type: 'error', error: obj.error as string })
+    else if (obj.done) {
+      if (obj.is_last) {
+        onChunk({ type: 'final', report: obj.report as string, qnum: obj.qnum as number, total: obj.total as number })
+      } else {
+        onChunk({ type: 'done', qnum: obj.qnum as number, total: obj.total as number, isLast: false })
       }
-    }
-  }
-
-  run().catch((e) => {
-    if (e.name !== 'AbortError') {
-      onChunk({ type: 'error', error: String(e) })
+    } else if (obj.t !== undefined) {
+      onChunk({ type: 'text', text: obj.t as string })
     }
   })
-
-  return () => controller.abort()
 }

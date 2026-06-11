@@ -2,19 +2,27 @@ import { useEffect, useRef, useState } from 'react'
 import {
   awardXp,
   getContext,
+  getInterviewTracks,
   getScenarios,
   resetContext,
   setScenario,
+  startInterview,
+  streamInterviewAnswer,
   streamMessage,
+  transcribeAudio,
 } from '../api/chat'
-import type { ChatMessage, Scenario } from '../api/chat'
+import type { ChatMessage, InterviewTrack, Scenario } from '../api/chat'
 
-function stripMetrics(text: string): string {
-  // Remove [[METRICS:...]] anywhere in text (AI sometimes places it mid-stream)
-  return text.replace(/\[\[METRICS:[^\]]*\]\]/g, '').trimEnd()
+// ── Constants ──────────────────────────────────────────────────────────────────
+
+const METRICS_RE = /\[\[METRICS:[^\]]*\]\]/g
+const INTERVIEW_TAG_RE = /\[\[INTERVIEW[^\]]*\]\]/g
+
+function stripTags(text: string): string {
+  return text.replace(METRICS_RE, '').replace(INTERVIEW_TAG_RE, '').trimEnd()
 }
 
-// ── Parse bot text into HTML and spoiler segments ─────────────────────────────
+// ── Bot message bubble with spoiler support ────────────────────────────────────
 
 type Segment = { kind: 'html'; html: string } | { kind: 'spoiler'; html: string }
 
@@ -34,13 +42,13 @@ function parseSegments(text: string): Segment[] {
   return segments
 }
 
-function BotBubble({ text }: { text: string }) {
+function BotBubble({ text, isReport }: { text: string; isReport?: boolean }) {
   const [revealed, setRevealed] = useState(false)
   const segments = parseSegments(text)
   const hasSpoiler = segments.some((s) => s.kind === 'spoiler')
 
   return (
-    <div className="chat-msg bot">
+    <div className={`chat-msg bot${isReport ? ' report' : ''}`}>
       {segments.map((seg, i) =>
         seg.kind === 'html' ? (
           <span key={i} dangerouslySetInnerHTML={{ __html: seg.html }} />
@@ -57,27 +65,55 @@ function BotBubble({ text }: { text: string }) {
   )
 }
 
-// ── Scenario picker sheet ─────────────────────────────────────────────────────
+// ── Track picker sheet ─────────────────────────────────────────────────────────
+
+function TrackSheet({
+  tracks,
+  onSelect,
+  onClose,
+}: {
+  tracks: InterviewTrack[]
+  onSelect: (id: string) => void
+  onClose: () => void
+}) {
+  return (
+    <div className="sheet-overlay" onClick={onClose}>
+      <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-title">Выбери трек интервью</div>
+        {tracks.map((t) => (
+          <button key={t.id} className="scenario-row" onClick={() => onSelect(t.id)}>
+            <span className="scenario-emoji">{t.emoji}</span>
+            <div className="scenario-info">
+              <div className="scenario-name">{t.name}</div>
+              <div className="scenario-desc">{t.desc}</div>
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ── Scenario picker sheet ──────────────────────────────────────────────────────
 
 function ScenarioSheet({
   scenarios,
   current,
   onSelect,
+  onInterview,
   onClose,
 }: {
   scenarios: Scenario[]
   current: string | null
   onSelect: (id: string | null) => void
+  onInterview: () => void
   onClose: () => void
 }) {
   return (
     <div className="sheet-overlay" onClick={onClose}>
       <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-title">Выбери режим</div>
-        <button
-          className={`scenario-row ${!current ? 'active' : ''}`}
-          onClick={() => onSelect(null)}
-        >
+        <button className={`scenario-row ${!current ? 'active' : ''}`} onClick={() => onSelect(null)}>
           <span className="scenario-emoji">💬</span>
           <div className="scenario-info">
             <div className="scenario-name">Свободный чат</div>
@@ -99,6 +135,13 @@ function ScenarioSheet({
             {current === sc.id && <span className="scenario-check">✓</span>}
           </button>
         ))}
+        <button className="scenario-row" onClick={onInterview}>
+          <span className="scenario-emoji">💼</span>
+          <div className="scenario-info">
+            <div className="scenario-name">Mock Interview</div>
+            <div className="scenario-desc">5 вопросов, разбор каждого ответа, итоговый скор</div>
+          </div>
+        </button>
       </div>
     </div>
   )
@@ -106,26 +149,39 @@ function ScenarioSheet({
 
 // ── Main component ─────────────────────────────────────────────────────────────
 
+type Mode = 'chat' | 'interview'
+
 export default function ChatPage() {
-  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [messages, setMessages] = useState<(ChatMessage & { isReport?: boolean })[]>([])
   const [scenarioId, setScenarioId] = useState<string | null>(null)
   const [scenarios, setScenarios] = useState<Scenario[]>([])
+  const [tracks, setTracks] = useState<InterviewTrack[]>([])
   const [input, setInput] = useState('')
   const [streaming, setStreaming] = useState(false)
   const [streamingText, setStreamingText] = useState('')
   const [showScenarios, setShowScenarios] = useState(false)
+  const [showTracks, setShowTracks] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const [mode, setMode] = useState<Mode>('chat')
+  const [ivQnum, setIvQnum] = useState(1)
+  const [ivTotal] = useState(5)
+  const [recording, setRecording] = useState(false)
+  const [transcribing, setTranscribing] = useState(false)
 
   const bottomRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLTextAreaElement>(null)
   const cancelRef = useRef<(() => void) | null>(null)
+  const mediaRef = useRef<MediaRecorder | null>(null)
+  const chunksRef = useRef<Blob[]>([])
 
   useEffect(() => {
-    Promise.all([getContext(), getScenarios()]).then(([ctx, sc]) => {
-      setMessages(ctx.messages)
-      setScenarioId(ctx.scenario_id)
-      setScenarios(sc)
-    })
+    Promise.all([getContext(), getScenarios(), getInterviewTracks()]).then(
+      ([ctx, sc, tr]) => {
+        setMessages(ctx.messages)
+        setScenarioId(ctx.scenario_id)
+        setScenarios(sc)
+        setTracks(tr)
+      }
+    )
   }, [])
 
   useEffect(() => {
@@ -134,8 +190,10 @@ export default function ChatPage() {
 
   function showToast(msg: string) {
     setToast(msg)
-    setTimeout(() => setToast(null), 2000)
+    setTimeout(() => setToast(null), 2500)
   }
+
+  // ── New chat / reset ──────────────────────────────────────────────────────────
 
   async function handleNewChat() {
     cancelRef.current?.()
@@ -144,47 +202,113 @@ export default function ChatPage() {
     setStreamingText('')
     setStreaming(false)
     setScenarioId(null)
+    setMode('chat')
+    setIvQnum(1)
   }
+
+  // ── Scenario select ───────────────────────────────────────────────────────────
 
   async function handleSelectScenario(id: string | null) {
     setShowScenarios(false)
     setScenarioId(id)
+    setMode('chat')
     await setScenario(id)
     setMessages([])
     setStreamingText('')
   }
 
-  function handleSend() {
-    const text = input.trim()
-    if (!text || streaming) return
-    setInput('')
+  // ── Interview start ───────────────────────────────────────────────────────────
 
-    const userMsg: ChatMessage = { role: 'user', text }
-    setMessages((prev) => [...prev, userMsg])
+  async function handleSelectTrack(trackId: string) {
+    setShowTracks(false)
     setStreaming(true)
+    setMode('interview')
+    setMessages([])
     setStreamingText('')
 
+    try {
+      const { question, qnum } = await startInterview(trackId)
+      setIvQnum(qnum)
+      setMessages([{ role: 'assistant', text: question }])
+    } catch {
+      showToast('Не удалось начать интервью')
+      setMode('chat')
+    } finally {
+      setStreaming(false)
+    }
+  }
+
+  // ── Send message (chat mode) ──────────────────────────────────────────────────
+
+  function handleSendChat(text: string) {
+    setMessages((prev) => [...prev, { role: 'user', text }])
+    setStreaming(true)
+    setStreamingText('')
     let accum = ''
 
     cancelRef.current = streamMessage(text, scenarioId, (chunk) => {
       if (chunk.type === 'text') {
         accum += chunk.text
-        setStreamingText(stripMetrics(accum))
+        setStreamingText(stripTags(accum))
       } else if (chunk.type === 'done') {
-        const botMsg: ChatMessage = { role: 'assistant', text: stripMetrics(accum) }
-        setMessages((prev) => [...prev, botMsg])
+        setMessages((prev) => [...prev, { role: 'assistant', text: stripTags(accum) }])
         setStreamingText('')
         setStreaming(false)
         if (chunk.xp > 0) {
           awardXp(chunk.xp).catch(() => {})
           showToast(`+${chunk.xp} XP`)
         }
-      } else if (chunk.type === 'error') {
+      } else {
         setStreaming(false)
         setStreamingText('')
-        showToast('Ошибка соединения. Попробуй ещё раз.')
+        showToast('Ошибка соединения')
       }
     })
+  }
+
+  // ── Send answer (interview mode) ──────────────────────────────────────────────
+
+  function handleSendInterview(text: string) {
+    setMessages((prev) => [...prev, { role: 'user', text }])
+    setStreaming(true)
+    setStreamingText('')
+    let accum = ''
+
+    cancelRef.current = streamInterviewAnswer(text, (chunk) => {
+      if (chunk.type === 'text') {
+        accum += chunk.text
+        setStreamingText(stripTags(accum))
+      } else if (chunk.type === 'done') {
+        setMessages((prev) => [...prev, { role: 'assistant', text: stripTags(accum) }])
+        setStreamingText('')
+        setStreaming(false)
+        setIvQnum(chunk.qnum)
+      } else if (chunk.type === 'final') {
+        setMessages((prev) => [
+          ...prev,
+          { role: 'assistant', text: stripTags(accum) },
+          { role: 'assistant', text: chunk.report, isReport: true },
+        ])
+        setStreamingText('')
+        setStreaming(false)
+        showToast('🏆 Интервью завершено!')
+      } else {
+        setStreaming(false)
+        setStreamingText('')
+        showToast('Ошибка соединения')
+      }
+    })
+  }
+
+  function handleSend() {
+    const text = input.trim()
+    if (!text || streaming) return
+    setInput('')
+    if (mode === 'interview') {
+      handleSendInterview(text)
+    } else {
+      handleSendChat(text)
+    }
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -194,7 +318,58 @@ export default function ChatPage() {
     }
   }
 
+  // ── Voice recording ───────────────────────────────────────────────────────────
+
+  async function toggleRecording() {
+    if (recording) {
+      mediaRef.current?.stop()
+      setRecording(false)
+      return
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const mr = new MediaRecorder(stream)
+      chunksRef.current = []
+
+      mr.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data)
+      }
+
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop())
+        const blob = new Blob(chunksRef.current, { type: mr.mimeType || 'audio/webm' })
+        setTranscribing(true)
+        try {
+          const { text } = await transcribeAudio(blob)
+          if (text) {
+            setInput(text)
+          }
+        } catch {
+          showToast('Не удалось распознать речь')
+        } finally {
+          setTranscribing(false)
+        }
+      }
+
+      mr.start()
+      mediaRef.current = mr
+      setRecording(true)
+    } catch {
+      showToast('Нет доступа к микрофону')
+    }
+  }
+
+  // ── Render ────────────────────────────────────────────────────────────────────
+
   const currentScenario = scenarios.find((s) => s.id === scenarioId)
+
+  const headerTitle =
+    mode === 'interview'
+      ? `💼 Интервью — Q ${ivQnum}/${ivTotal}`
+      : currentScenario
+      ? `${currentScenario.emoji} ${currentScenario.name}`
+      : '💬 Свободный чат'
 
   return (
     <div className="chat-page">
@@ -202,12 +377,12 @@ export default function ChatPage() {
 
       {/* Header */}
       <div className="chat-header">
-        <button className="chat-header-mode" onClick={() => setShowScenarios(true)}>
-          <span>{currentScenario ? currentScenario.emoji : '💬'}</span>
-          <span className="chat-mode-name">
-            {currentScenario ? currentScenario.name : 'Свободный чат'}
-          </span>
-          <span className="chat-mode-arrow">⌄</span>
+        <button
+          className="chat-header-mode"
+          onClick={() => !streaming && setShowScenarios(true)}
+        >
+          <span className="chat-mode-name">{headerTitle}</span>
+          {mode === 'chat' && <span className="chat-mode-arrow">⌄</span>}
         </button>
         <button className="chat-newchat-btn" onClick={handleNewChat} title="Новый чат">
           ✎
@@ -218,10 +393,14 @@ export default function ChatPage() {
       <div className="chat-messages">
         {messages.length === 0 && !streaming && (
           <div className="chat-empty">
-            <div className="chat-empty-icon">💬</div>
-            <div className="chat-empty-title">Начни разговор</div>
+            <div className="chat-empty-icon">{mode === 'interview' ? '💼' : '💬'}</div>
+            <div className="chat-empty-title">
+              {mode === 'interview' ? 'Mock Interview' : 'Начни разговор'}
+            </div>
             <div className="chat-empty-hint">
-              Пиши по-английски — бот исправит ошибки и поможет говорить лучше
+              {mode === 'interview'
+                ? 'Нажми ⌄ в шапке → Mock Interview → выбери трек'
+                : 'Пиши по-английски — бот исправит ошибки и поможет говорить лучше'}
             </div>
           </div>
         )}
@@ -230,7 +409,7 @@ export default function ChatPage() {
           msg.role === 'user' ? (
             <div key={i} className="chat-msg user">{msg.text}</div>
           ) : (
-            <BotBubble key={i} text={msg.text} />
+            <BotBubble key={i} text={msg.text} isReport={msg.isReport} />
           )
         )}
 
@@ -243,10 +422,17 @@ export default function ChatPage() {
 
       {/* Input */}
       <div className="chat-input-row">
+        <button
+          className={`chat-mic-btn ${recording ? 'recording' : ''} ${transcribing ? 'loading' : ''}`}
+          onClick={toggleRecording}
+          disabled={streaming || transcribing}
+          title={recording ? 'Остановить запись' : 'Голосовой ввод'}
+        >
+          {transcribing ? '…' : recording ? '⏹' : '🎤'}
+        </button>
         <textarea
-          ref={inputRef}
           className="chat-input"
-          placeholder="Write in English…"
+          placeholder={recording ? 'Запись…' : 'Write in English…'}
           value={input}
           onChange={(e) => {
             setInput(e.target.value)
@@ -255,7 +441,7 @@ export default function ChatPage() {
           }}
           onKeyDown={handleKeyDown}
           rows={1}
-          disabled={streaming}
+          disabled={streaming || recording}
         />
         <button
           className={`chat-send-btn ${streaming ? 'loading' : ''}`}
@@ -272,7 +458,17 @@ export default function ChatPage() {
           scenarios={scenarios}
           current={scenarioId}
           onSelect={handleSelectScenario}
+          onInterview={() => { setShowScenarios(false); setShowTracks(true) }}
           onClose={() => setShowScenarios(false)}
+        />
+      )}
+
+      {/* Track sheet */}
+      {showTracks && (
+        <TrackSheet
+          tracks={tracks}
+          onSelect={handleSelectTrack}
+          onClose={() => setShowTracks(false)}
         />
       )}
     </div>

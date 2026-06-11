@@ -1,4 +1,4 @@
-import { Routes, Route, NavLink } from 'react-router-dom'
+import { Routes, Route, NavLink, useLocation } from 'react-router-dom'
 import VocabPage from './pages/VocabPage'
 import ProgressPage from './pages/ProgressPage'
 import DailyPage from './pages/DailyPage'
@@ -46,17 +46,22 @@ const ChartIcon = (
   </svg>
 )
 
-function App() {
+function AppInner() {
+  const location = useLocation()
+  const isChat = location.pathname === '/chat'
+
   return (
     <div className="app">
-      <header className="topbar">
-        <Logo size={30} />
-        <span className="topbar-title">
-          <b>Eng</b>Speech
-        </span>
-      </header>
+      {!isChat && (
+        <header className="topbar">
+          <Logo size={30} />
+          <span className="topbar-title">
+            <b>Eng</b>Speech
+          </span>
+        </header>
+      )}
 
-      <HomeScreenBanner />
+      {!isChat && <HomeScreenBanner />}
 
       <Routes>
         <Route path="/" element={<VocabPage />} />
@@ -92,4 +97,6 @@ function App() {
   )
 }
 
-export default App
+export default function App() {
+  return <AppInner />
+}
