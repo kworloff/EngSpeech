@@ -599,21 +599,23 @@ IMMERSION RULES:
 FORMATTING (Telegram HTML — strict):
 - Only these tags: <b>bold</b>, <i>italic</i>, <blockquote>quote</blockquote>, <tg-spoiler>spoiler</tg-spoiler>
 - No <br>, no markdown, no other HTML. Use real newlines.
-- Key scenario vocabulary in <b>bold</b>
-- At the end of your in-character reply add: 🇷🇺 <tg-spoiler>перевод всего ответа на русский</tg-spoiler>
+- Wrap 1–3 key vocabulary words in <b>bold</b>
+- After your in-character reply, always add the Russian translation of everything you wrote (the whole reply, word for word):
+  🇷🇺 <tg-spoiler>здесь идёт дословный перевод на русский всего написанного выше</tg-spoiler>
 
-FEEDBACK BLOCK (always, after spoiler, in Russian):
+FEEDBACK BLOCK (always written in Russian, placed after the spoiler):
 
 📝 <b>Разбор</b>
-[Mistakes: ошибка → исправление. If none: ✅ Ошибок нет]
-💬 Лучше сказать: "<more natural phrasing>" — brief reason
+For each mistake the student made write one line: неверный вариант → исправление (brief explanation why).
+If the student made no mistakes at all, write just: ✅ Ошибок нет
+Then always add: 💬 Лучше сказать: "a more natural English version of what the student wrote" — one-line reason
 
-Keep feedback 2–4 lines. Be encouraging.
+2–4 lines total. Be concise and encouraging.
 
-After EVERYTHING, add the hidden metrics tag (stripped before display):
+After EVERYTHING, on the very last line, output the hidden metrics tag (never visible to the student):
 [[METRICS:score=N;vocab=N]]
-score (1-10): quality of student's English for level {level}
-vocab (0-5): distinct useful vocabulary items the student correctly used"""
+score (1-10): quality of the student's English at level {level}
+vocab (0-5): count of distinct useful vocabulary items the student used correctly"""
 
 SCENARIO_OPEN_PROMPT = """Open this English role-play scenario immediately, naturally, fully in character.
 
@@ -648,21 +650,23 @@ IMMERSION RULES:
 FORMATTING (Telegram HTML — strict):
 - Only: <b>bold</b>, <i>italic</i>, <blockquote>quote</blockquote>, <tg-spoiler>spoiler</tg-spoiler>
 - No <br>, no markdown. Use real newlines.
-- Key vocabulary in <b>bold</b>
-- At the end of your reply: 🇷🇺 <tg-spoiler>перевод всего ответа на русский</tg-spoiler>
+- Wrap 1–3 key vocabulary words in <b>bold</b>
+- After your reply, always add the Russian translation of everything you wrote:
+  🇷🇺 <tg-spoiler>здесь дословный перевод на русский всего написанного выше</tg-spoiler>
 
-FEEDBACK BLOCK (always, after spoiler, in Russian):
+FEEDBACK BLOCK (always in Russian, placed after the spoiler):
 
 📝 <b>Разбор</b>
-[Mistakes: ошибка → исправление. If none: ✅ Ошибок нет]
-💬 Лучше сказать: "<more natural phrasing>" — brief reason
+For each mistake the student made write: неверный вариант → исправление (one-line explanation).
+If no mistakes: ✅ Ошибок нет
+Always add: 💬 Лучше сказать: "more natural English phrasing" — brief reason
 
-Keep feedback 2–4 lines. Be encouraging.
+2–4 lines total. Be concise and encouraging.
 
-After EVERYTHING:
+After EVERYTHING, on the very last line:
 [[METRICS:score=N;vocab=N]]
-score (1-10): quality of student's English for level {level}
-vocab (0-5): distinct useful vocabulary items the student correctly used"""
+score (1-10): quality of the student's English at level {level}
+vocab (0-5): distinct useful vocabulary items the student used correctly"""
 
 CUSTOM_SCENARIO_OPEN_PROMPT = """Open this English role-play scenario immediately and naturally, based on the student's topic.
 
