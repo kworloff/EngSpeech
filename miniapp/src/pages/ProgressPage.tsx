@@ -4,14 +4,11 @@ import type { Progress } from '../api/progress'
 import SettingsSheet from '../components/SettingsSheet'
 
 const PLAN_LABELS: Record<string, string> = {
-  free: 'Free',
-  basic: 'Basic',
-  pro: 'Pro',
-  premium: 'Premium',
+  free: 'Free', basic: 'Basic', pro: 'Pro', premium: 'Premium',
 }
 
 const GearIcon = (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <circle cx="12" cy="12" r="3" />
     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
   </svg>
@@ -36,24 +33,21 @@ export default function ProgressPage() {
   return (
     <>
       <div className="progress-page">
-        {/* Header row: name + settings */}
-        <div className="progress-header">
-          <div>
-            <div className="progress-name">{data.first_name}</div>
-            <div className="progress-sub">{data.level} · {PLAN_LABELS[data.subscription] ?? data.subscription}</div>
+
+        {/* Hero profile card */}
+        <div className="profile-hero">
+          <div className="profile-avatar">{data.level}</div>
+          <div className="profile-info">
+            <div className="profile-name">{data.first_name}</div>
+            <div className="profile-meta">
+              <span className="profile-xp">{data.xp.toLocaleString('ru')} XP</span>
+              <span className="profile-dot">·</span>
+              <span className="profile-plan">{PLAN_LABELS[data.subscription] ?? data.subscription}</span>
+            </div>
           </div>
           <button className="settings-btn" onClick={() => setSettingsOpen(true)} aria-label="Настройки">
             {GearIcon}
           </button>
-        </div>
-
-        {/* XP */}
-        <div className="level-card">
-          <div className="level-badge">{data.level}</div>
-          <div className="level-info">
-            <div className="level-xp">{data.xp.toLocaleString('ru')} XP</div>
-            <div className="level-plan">{PLAN_LABELS[data.subscription] ?? data.subscription}</div>
-          </div>
         </div>
 
         {/* Stats */}
@@ -64,7 +58,7 @@ export default function ProgressPage() {
           </div>
           <div className="stat-card">
             <div className="stat-value">{data.word_count}</div>
-            <div className="stat-label">слов в словаре</div>
+            <div className="stat-label">слов</div>
           </div>
           <div className="stat-card">
             <div className="stat-value">{data.due_count}</div>

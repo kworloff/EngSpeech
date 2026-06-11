@@ -3,10 +3,7 @@ import { getSettings, patchSettings } from '../api/progress'
 import type { Settings } from '../api/progress'
 
 const PLAN_LABELS: Record<string, string> = {
-  free: 'Free',
-  basic: 'Basic',
-  pro: 'Pro',
-  premium: 'Premium',
+  free: 'Free', basic: 'Basic', pro: 'Pro', premium: 'Premium',
 }
 
 const LEVEL_LABELS: Record<string, string> = {
@@ -23,8 +20,9 @@ interface Props {
 export default function SettingsSheet({ open, onClose }: Props) {
   const [data, setData] = useState<Settings | null>(null)
   const [topic, setTopic] = useState('')
+  const [notify, setNotify] = useState(true)
+  const [topicSaved, setTopicSaved] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
   const backdropRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -32,23 +30,33 @@ export default function SettingsSheet({ open, onClose }: Props) {
       getSettings().then((s) => {
         setData(s)
         setTopic(s.checkin_topic ?? '')
+        setNotify(s.notifications_enabled)
       })
     }
   }, [open])
 
   async function saveTopic() {
-    if (!data) return
     setSaving(true)
     await patchSettings({ checkin_topic: topic.trim() || null })
     setSaving(false)
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
+    setTopicSaved(true)
+    setTimeout(() => setTopicSaved(false), 2000)
+  }
+
+  async function toggleNotify() {
+    const next = !notify
+    setNotify(next)
+    await patchSettings({ notifications_enabled: next })
   }
 
   if (!open) return null
 
   return (
-    <div className="sheet-backdrop" ref={backdropRef} onClick={(e) => { if (e.target === backdropRef.current) onClose() }}>
+    <div
+      className="sheet-backdrop"
+      ref={backdropRef}
+      onClick={(e) => { if (e.target === backdropRef.current) onClose() }}
+    >
       <div className="sheet">
         <div className="sheet-handle" />
         <div className="sheet-header">
@@ -60,31 +68,54 @@ export default function SettingsSheet({ open, onClose }: Props) {
           <div className="sheet-loading">Загрузка...</div>
         ) : (
           <div className="sheet-body">
-            {/* Profile info */}
+
+            {/* Profile */}
             <div className="settings-section">
               <div className="settings-label">Профиль</div>
-              <div className="settings-row">
-                <span className="sr-key">Имя</span>
-                <span className="sr-val">{data.first_name}</span>
+              <div className="settings-rows">
+                <div className="settings-row">
+                  <span className="sr-key">Имя</span>
+                  <span className="sr-val">{data.first_name}</span>
+                </div>
+                <div className="settings-row">
+                  <span className="sr-key">Уровень</span>
+                  <span className="sr-val">{data.level} · {LEVEL_LABELS[data.level] ?? data.level}</span>
+                </div>
+                <div className="settings-row">
+                  <span className="sr-key">Тариф</span>
+                  <span className="sr-val sr-accent">{PLAN_LABELS[data.subscription] ?? data.subscription}</span>
+                </div>
+                <div className="settings-row no-border">
+                  <span className="sr-key">В приложении с</span>
+                  <span className="sr-val">{data.created_at}</span>
+                </div>
               </div>
-              <div className="settings-row">
-                <span className="sr-key">Уровень</span>
-                <span className="sr-val">{data.level} · {LEVEL_LABELS[data.level] ?? data.level}</span>
-              </div>
-              <div className="settings-row">
-                <span className="sr-key">Тариф</span>
-                <span className="sr-val sr-accent">{PLAN_LABELS[data.subscription] ?? data.subscription}</span>
-              </div>
-              <div className="settings-row">
-                <span className="sr-key">В приложении с</span>
-                <span className="sr-val">{data.created_at}</span>
+            </div>
+
+            {/* Notifications */}
+            <div className="settings-section">
+              <div className="settings-label">Уведомления</div>
+              <div className="settings-rows">
+                <div className="settings-row no-border">
+                  <div>
+                    <div className="sr-val">Напоминания от бота</div>
+                    <div className="sr-key" style={{ marginTop: 2 }}>Ежедневные задания и стрик</div>
+                  </div>
+                  <button
+                    className={`toggle ${notify ? 'on' : ''}`}
+                    onClick={toggleNotify}
+                    aria-label="Уведомления"
+                  >
+                    <span className="toggle-thumb" />
+                  </button>
+                </div>
               </div>
             </div>
 
             {/* Checkin topic */}
             <div className="settings-section">
               <div className="settings-label">Тема чек-ина</div>
-              <div className="settings-hint">Вопросы будут на эту тему. Например: «Work meetings», «Travel», «Technology».</div>
+              <div className="settings-hint">Вопросы будут на эту тему — Work meetings, Travel, Technology…</div>
               <input
                 className="settings-input"
                 placeholder="General English"
@@ -94,22 +125,25 @@ export default function SettingsSheet({ open, onClose }: Props) {
                 onKeyDown={(e) => e.key === 'Enter' && saveTopic()}
               />
               <button className="settings-save" onClick={saveTopic} disabled={saving}>
-                {saved ? '✓ Сохранено' : saving ? '…' : 'Сохранить'}
+                {topicSaved ? '✓ Сохранено' : saving ? '…' : 'Сохранить'}
               </button>
             </div>
 
-            {/* App info */}
+            {/* Support */}
             <div className="settings-section">
-              <div className="settings-label">Приложение</div>
-              <div className="settings-row">
-                <span className="sr-key">Бот</span>
-                <span className="sr-val">@engspeech_bot</span>
-              </div>
-              <div className="settings-row">
-                <span className="sr-key">Поддержка</span>
-                <span className="sr-val">@EngSpeech_support_bot</span>
+              <div className="settings-label">Поддержка</div>
+              <div className="settings-rows">
+                <div className="settings-row">
+                  <span className="sr-key">Бот</span>
+                  <span className="sr-val">@engspeech_bot</span>
+                </div>
+                <div className="settings-row no-border">
+                  <span className="sr-key">Поддержка</span>
+                  <span className="sr-val">@EngSpeech_support_bot</span>
+                </div>
               </div>
             </div>
+
           </div>
         )}
       </div>

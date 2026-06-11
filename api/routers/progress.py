@@ -50,6 +50,7 @@ class SettingsOut(BaseModel):
 
 class SettingsPatch(BaseModel):
     checkin_topic: str | None = None
+    notifications_enabled: bool | None = None
 
 
 @router.get("", response_model=ProgressOut)
@@ -92,13 +93,13 @@ async def get_progress(user: User = Depends(_get_user), session: AsyncSession = 
 
 @router.get("/settings", response_model=SettingsOut)
 async def get_settings(user: User = Depends(_get_user)):
-    log = user.activity_log or {}
+    mem = user.memory or {}
     return SettingsOut(
         first_name=user.first_name,
         level=user.level,
         subscription=user.subscription,
         checkin_topic=user.checkin_topic,
-        notifications_enabled=bool(log.get("notifications_enabled", True)),
+        notifications_enabled=bool(mem.get("notify_enabled", True)),
         created_at=user.created_at.strftime("%d.%m.%Y") if user.created_at else "—",
     )
 
@@ -111,5 +112,9 @@ async def patch_settings(
 ):
     if body.checkin_topic is not None:
         user.checkin_topic = body.checkin_topic.strip()[:256] or None
+    if body.notifications_enabled is not None:
+        mem = dict(user.memory or {})
+        mem["notify_enabled"] = body.notifications_enabled
+        user.memory = mem
     await session.commit()
     return {"ok": True}

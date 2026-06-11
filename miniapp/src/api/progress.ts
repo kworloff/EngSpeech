@@ -32,6 +32,6 @@ export async function getSettings(): Promise<Settings> {
   return data
 }
 
-export async function patchSettings(body: { checkin_topic?: string | null }): Promise<void> {
+export async function patchSettings(body: { checkin_topic?: string | null; notifications_enabled?: boolean }): Promise<void> {
   await client.patch('/progress/settings', body)
 }
