@@ -3,6 +3,7 @@ import VocabPage from './pages/VocabPage'
 import ProgressPage from './pages/ProgressPage'
 import DailyPage from './pages/DailyPage'
 import CoursesPage from './pages/CoursesPage'
+import ChatPage from './pages/ChatPage'
 import Logo from './components/Logo'
 import HomeScreenBanner from './components/HomeScreenBanner'
 import './App.css'
@@ -27,6 +28,12 @@ const CoursesIcon = (
     <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
     <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
     <path d="M9 7h6M9 11h6M9 15h4" />
+  </svg>
+)
+
+const ChatIcon = (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
   </svg>
 )
 
@@ -55,6 +62,7 @@ function App() {
         <Route path="/" element={<VocabPage />} />
         <Route path="/daily" element={<DailyPage />} />
         <Route path="/courses" element={<CoursesPage />} />
+        <Route path="/chat" element={<ChatPage />} />
         <Route path="/progress" element={<ProgressPage />} />
       </Routes>
 
@@ -70,6 +78,10 @@ function App() {
         <NavLink to="/courses" className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
           {CoursesIcon}
           <span>Курсы</span>
+        </NavLink>
+        <NavLink to="/chat" className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
+          {ChatIcon}
+          <span>Чат</span>
         </NavLink>
         <NavLink to="/progress" className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
           {ChartIcon}

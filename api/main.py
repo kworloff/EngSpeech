@@ -1,7 +1,7 @@
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routers import courses, daily, payments, progress, vocab
+from api.routers import chat, courses, daily, payments, progress, vocab
 
 app = FastAPI(title="EngSpeech Mini App API", docs_url=None, redoc_url=None)
 
@@ -17,6 +17,7 @@ app.include_router(progress.router)
 app.include_router(daily.router)
 app.include_router(courses.router)
 app.include_router(payments.router)
+app.include_router(chat.router)
 
 
 @app.get("/health")

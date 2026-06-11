@@ -792,6 +792,499 @@ __10–15 минут в день меняют речь за 2–3 месяца. 
 
 ---
 
+## Посты 31–50
+
+---
+
+### Пост 31 — 🎤 Слово дня
+
+```
+🎤 Слово дня: **accountability**
+
+[əˌkaʊntəˈbɪlɪti] — ответственность за результат (не за намерение)
+
+Не просто "responsibility". Accountability — это когда ты принимаешь последствия.
+
+💬 "Who's accountable for this bug going to prod?"
+💬 "We need more accountability in our release process."
+💬 "Hold yourself accountable."
+
+📌 Разница:
+— **responsibility** = обязанность сделать
+— **accountability** = ответственность за то, что вышло
+
+На западных ретро это слово звучит в каждом втором вопросе.
+
+Практикуйся в @engspeech_bot
+```
+
+---
+
+### Пост 32 — 💀 Разбор ошибки
+
+```
+💀 **"In the internet"** — почему не работает
+
+❌ "I found it in the internet"
+✅ **"I found it on the internet"**
+
+❌ "I saw it in YouTube"
+✅ **"I saw it on YouTube"**
+
+Правило: цифровые платформы и сети — предлог **on**.
+
+✅ on the internet / on the web
+✅ on YouTube / on Twitter / on LinkedIn
+✅ on Slack / on Zoom
+✅ on the server (но: in the database)
+
+Исключение: **in** используем когда говорим о содержимом:
+💬 "I found a bug in the code."
+💬 "The answer is in the docs."
+
+Практикуйся в @engspeech_bot
+```
+
+---
+
+### Пост 33 — 🌶 Slang
+
+```
+🌶 **"It hits different"** — когда обычных слов не хватает
+
+**hits different** = задевает по-другому, бьёт иначе — нечто особенное в своём роде
+
+💬 "Coffee at 6 AM before standup hits different."
+💬 "This song hits different when you're coding at midnight."
+💬 "Working from a café just hits different."
+
+Почему это круто: описывает субъективный опыт без объяснений.
+Слушатель сам додумывает — и соглашается.
+
+Откуда: AAVE → TikTok → везде
+
+✅ Юзать в: неформальный чат, small talk, описание атмосферы
+❌ Не юзать в: деловая переписка
+
+Практикуйся в @engspeech_bot
+```
+
+---
+
+### Пост 34 — 📊 Mini-quiz
+
+```
+📊 **Одно слово меняет смысл. Угадай правильное.**
+
+"I'm ___ looking forward to this."
+
+A) really
+B) hardly
+C) highly
+D) strongly
+
+⏰ Ответ через 2 часа
+
+Подсказка: два варианта грамматически правильные, но один меняет смысл на противоположный.
+
+Практикуйся в @engspeech_bot
+```
+
+*(Ответ: A — really. Hardly = едва, почти нет. Highly/strongly не сочетаются с look forward to)*
+
+---
+
+### Пост 35 — 🎤 Фраза дня
+
+```
+🎤 Фраза дня: **"That's a fair point"**
+
+Когда собеседник говорит что-то с чем ты согласен, но не ожидал — это фраза.
+
+💬 "That's a fair point — maybe we should delay the release."
+💬 "Fair point. Let me reconsider."
+💬 "That's a fair point, but I'd still argue that..."
+
+📌 Варианты по тону:
+— нейтрально: **"Fair point."**
+— с уважением: **"That's a valid point."**
+— но не согласен: **"Fair point, however..."**
+— полностью согласен: **"Absolutely fair."**
+
+Заменяет: "OK", "Yeah", "I guess you're right" — звучит профессиональнее.
+
+Практикуйся в @engspeech_bot
+```
+
+---
+
+### Пост 36 — 💀 Разбор ошибки
+
+```
+💀 **"I am boring"** — классическая ловушка
+
+❌ "I am boring at this meeting."
+✅ **"I am bored at this meeting."**
+
+-**ing** = характеристика (скучный человек/вещь)
+-**ed** = состояние человека (мне скучно)
+
+Та же пара:
+❌ "I am interesting in Python." → ✅ **"I am interested in Python."**
+❌ "She is exciting about the launch." → ✅ **"She is excited about the launch."**
+❌ "This work is frustrated." → ✅ **"This work is frustrating."**
+
+Быстрый тест: если это про твоё чувство → -ed. Про объект → -ing.
+
+💬 "The meeting is boring." (про встречу)
+💬 "I am bored." (про себя)
+
+Практикуйся в @engspeech_bot
+```
+
+---
+
+### Пост 37 — 🌶 Slang
+
+```
+🌶 **"Vibe check"** — проверка атмосферы
+
+**vibe check** = быстрая проверка настроения / атмосферы
+
+💬 "Quick vibe check — how's everyone feeling about the sprint?"
+💬 "This codebase failed the vibe check." = что-то не так, не нравится
+💬 "Passed the vibe check!" = одобрено, атмосфера норм
+
+Производные:
+— **good vibes** = позитивная атмосфера
+— **bad vibes** / **bad vibe** = что-то не так
+— **vibing** = быть в хорошем настроении / синхронизироваться
+
+💬 "We're really vibing on this project." = мы на одной волне
+
+Практикуйся в @engspeech_bot
+```
+
+---
+
+### Пост 38 — 🎤 Слово дня
+
+```
+🎤 Слово дня: **leverage**
+
+[ˈlevərɪdʒ] — использовать с умом, извлечь максимум
+
+Не просто "use". Leverage = использовать как рычаг, получить больше из меньшего.
+
+💬 "We can leverage our existing infrastructure for this."
+💬 "Let's leverage the data we already have."
+💬 "She leveraged her network to get the role."
+
+📌 Существительное: "We have significant leverage in this negotiation."
+   = У нас сильная позиция для торга
+
+В бизнес-English звучит в каждом питче и стратегическом документе.
+Заменяет "use" когда хочешь звучать более стратегично.
+
+Практикуйся в @engspeech_bot
+```
+
+---
+
+### Пост 39 — 💀 Разбор ошибки
+
+```
+💀 **"Will" vs "Going to"** — не одно и то же
+
+❌ Считать их взаимозаменяемыми.
+
+✅ **"Going to"** = уже решено, есть план:
+💬 "I'm going to refactor this module next week." (уже запланировал)
+
+✅ **"Will"** = решение в момент разговора / предсказание:
+💬 "The build is failing? I'll fix it." (решил только что)
+💬 "This approach will cause issues down the line." (предсказание)
+
+Реальный пример:
+— "Are you free Friday?" → "I'm going to be at a conference." (знал заранее)
+— "Are you free Friday?" → "Sure, I'll join!" (только что решил)
+
+Маленькая разница — большой эффект на восприятие речи.
+
+Практикуйся в @engspeech_bot
+```
+
+---
+
+### Пост 40 — 🌶 Slang
+
+```
+🌶 **"Touch grass"** — интернет-совет про реальный мир
+
+**touch grass** = выйди на улицу / оторвись от экрана / вернись в реальность
+
+Появилось как ответ людям которые слишком глубоко ушли в онлайн.
+
+💬 "You've been debugging for 14 hours. Touch grass."
+💬 "After that deploy, I really need to touch some grass."
+💬 "This argument is insane. Everyone here needs to touch grass."
+
+Тон: всегда немного саркастичный, но не злой.
+
+✅ Юзать в: команда, дружеский чат, комментарии в GitHub на самом деле нет 😅
+❌ Не юзать с: менеджером, клиентом, на интервью
+
+Практикуйся в @engspeech_bot
+```
+
+---
+
+### Пост 41 — 📊 Mini-quiz
+
+```
+📊 **Выбери правильный вариант**
+
+Коллега спрашивает: "Have you finished the report?"
+
+Ты закончил 20 минут назад. Как ответишь?
+
+A) "Yes, I finished it 20 minutes ago."
+B) "Yes, I have finished it 20 minutes ago."
+C) "Yes, I finish it."
+D) "Yes, I had finished it."
+
+⏰ Ответ через 2 часа
+
+Подсказка: конкретное время в прошлом — ключ к правилу.
+
+Практикуйся в @engspeech_bot
+```
+
+*(Ответ: A — Past Simple с конкретным временем "20 minutes ago". Present Perfect не сочетается с конкретным моментом.)*
+
+---
+
+### Пост 42 — 🎤 Слово дня
+
+```
+🎤 Слово дня: **stakeholder**
+
+[ˈsteɪkˌhoʊldər] — заинтересованная сторона
+
+В бизнесе: все кто затронут результатом — клиенты, менеджеры, пользователи, инвесторы.
+
+💬 "We need to align all stakeholders before launching."
+💬 "The key stakeholder is the product owner."
+💬 "Stakeholder feedback is critical at this stage."
+
+📌 **Align stakeholders** = согласовать позиции всех сторон
+📌 **Manage stakeholders** = держать всех в курсе
+
+Знаешь слово → понимаешь о чём говорят на любом product meeting с иностранцами.
+
+Практикуйся в @engspeech_bot
+```
+
+---
+
+### Пост 43 — 💀 Разбор ошибки
+
+```
+💀 **"How you doing?"** — правильно ли это?
+
+✅ Правильно. Но полная форма: **"How are you doing?"**
+
+Разговорное сокращение — норма в устной речи и неформальном чате.
+
+📌 Шкала формальности:
+— формально: **"How are you?"**
+— нейтрально: **"How are you doing?"**
+— дружески: **"How's it going?"** / **"How are things?"**
+— очень неформально: **"How you doing?"** / **"What's up?"** / **"Sup?"**
+
+❌ Частая ошибка — отвечать буквально:
+"How are you?" → ❌ "I am fine, thank you, and you?"
+✅ Просто: "Good, thanks! You?" / "Pretty good, how about you?"
+
+Практикуйся в @engspeech_bot
+```
+
+---
+
+### Пост 44 — 🌶 Slang
+
+```
+🌶 **"It is what it is"** — философия в четырёх словах
+
+**It is what it is** = ничего не поделаешь, такова жизнь
+
+Не грусть и не радость — нейтральное принятие ситуации.
+
+💬 "The deadline got moved up. It is what it is — let's adapt."
+💬 "The client rejected the design. It is what it is."
+💬 "Production went down on Friday evening. It is what it is." 😔
+
+Когда юзать:
+— когда изменить ничего нельзя
+— когда хочешь переключиться и двигаться вперёд
+— как финальная точка в обсуждении неудачи
+
+Звучит зрело. Не жалоба, не оправдание — просто факт.
+
+Практикуйся в @engspeech_bot
+```
+
+---
+
+### Пост 45 — 🎤 Фраза дня
+
+```
+🎤 Фраза дня: **"I'll take a stab at it"**
+
+**take a stab at** = попробовать, взяться за что-то (без гарантий)
+
+Буквально «ударить ножом» — но в переносном смысле «дать попытку».
+
+💬 "I'll take a stab at fixing this bug."
+💬 "Want me to take a stab at the documentation?"
+💬 "Let me take a stab at an answer — correct me if I'm wrong."
+
+📌 Синонимы по стилю:
+— нейтрально: **"I'll give it a try"**
+— формально: **"I'll attempt to..."**
+— уверенно: **"I'll take care of it"**
+
+Звучит как человек который не боится ошибиться — ценится в любой команде.
+
+Практикуйся в @engspeech_bot
+```
+
+---
+
+### Пост 46 — 💀 Разбор ошибки
+
+```
+💀 **"Since" vs "For"** — время которое путает всех
+
+❌ "I've worked here since 3 years."
+✅ **"I've worked here for 3 years."**
+
+❌ "I've known him for 2018."
+✅ **"I've known him since 2018."**
+
+Правило простое:
+— **for** + продолжительность (сколько): for 3 years, for a month, for ages
+— **since** + точка во времени (когда началось): since 2020, since Monday, since we met
+
+💬 "I haven't slept for 24 hours." (продолжительность)
+💬 "I haven't slept since yesterday morning." (точка)
+
+Тест: можно ставить число часов/дней? → for. Можно назвать дату/день? → since.
+
+Практикуйся в @engspeech_bot
+```
+
+---
+
+### Пост 47 — 🌶 Slang
+
+```
+🌶 **"Based"** — одобрение без слов
+
+**based** = уверенный в себе, делает своё не оглядываясь на мнение других
+В разговоре: просто "круто" / "правильно" / одобряю
+
+💬 "He pushed back on the client's bad idea. Based."
+💬 "Refusing to work overtime for free? Based behavior."
+💬 "That's a based take." = хорошая, независимая точка зрения
+
+Антоним: **cringe** = стыдно, неловко
+
+Откуда: 4chan → Reddit → везде
+
+⚠️ Контекст важен. "That's based" от кого-то 25+ может прозвучать странно.
+Но понимать — обязательно если работаешь с молодыми командами.
+
+Практикуйся в @engspeech_bot
+```
+
+---
+
+### Пост 48 — 🎤 Слово дня
+
+```
+🎤 Слово дня: **caveat**
+
+[ˈkæviæt] — оговорка, предупреждение, но...
+
+Когда что-то правда, но с условием.
+
+💬 "The API is fast — with the caveat that it has rate limits."
+💬 "I'd recommend this approach, with one caveat: it won't scale past 10k users."
+💬 "Caveat: I haven't tested this in production."
+
+📌 Фраза-маркер: **"with the caveat that..."** = но при условии / с оговоркой что
+
+Звучит умно и профессионально. Один из маркеров C1+ уровня в деловой речи.
+
+Часто слышишь в документации, дизайн-ревью, обсуждениях архитектуры.
+
+Практикуйся в @engspeech_bot
+```
+
+---
+
+### Пост 49 — 📊 Mini-quiz
+
+```
+📊 **Что звучит естественнее в переписке с коллегой?**
+
+Ты хочешь перенести встречу. Пишешь:
+
+A) "I want to move our meeting."
+B) "Would it be possible to reschedule our meeting?"
+C) "You must change the meeting time."
+D) "Meeting should be rescheduled."
+
+⏰ Ответ через 2 часа
+
+Подсказка: в английской деловой переписке прямолинейность ≠ профессионализм.
+
+Практикуйся в @engspeech_bot
+```
+
+*(Ответ: B — "Would it be possible to..." — вежливая формула. A слишком прямо, C звучит как приказ, D безличный и странный.)*
+
+---
+
+### Пост 50 — 🚀 Use-case
+
+```
+🚀 **История: релокация без знания "делового" английского**
+
+_Артём, 29, DevOps-инженер, Варшава._
+
+Технический английский — отличный. Читал доки, писал код, понимал всё.
+
+Но на первом командном созвоне в польском офисе замолчал на 40 минут.
+Не понял шутку. Не знал как вступить в разговор. Не поймал контекст.
+
+**Проблема была не в грамматике. Проблема была в культуре речи.**
+
+Что сработало за 2 месяца:
+→ Каждый день 10 минут — small talk и ситуационные диалоги в боте
+→ Изучил фразы входа в разговор: _"Can I add something here?"_, _"Building on what you said..."_
+→ Стал замечать паттерны: как носители шутят, как соглашаются, как отказывают
+
+_"Теперь я не молчу. Иногда даже смешно получается."_
+
+Технический English открывает дверь. Разговорный — оставляет тебя в команде.
+
+Практикуйся в @engspeech_bot
+```
+
+---
+
 ## Расписание публикации 30 постов (5 недель)
 
 | Неделя | Посты | Дни |
