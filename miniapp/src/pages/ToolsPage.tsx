@@ -287,6 +287,10 @@ function PhotoTab() {
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
+    if (file.type === 'image/svg+xml' || file.name.endsWith('.svg')) {
+      showToast('SVG не поддерживается. Загрузи фото или скриншот.')
+      return
+    }
     setResult(null)
     setNoText(false)
     setPreview(URL.createObjectURL(file))
@@ -324,14 +328,14 @@ function PhotoTab() {
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
         style={{ display: 'none' }}
         onChange={handleFileChange}
       />
 
       {!preview ? (
         <>
-          <div className="tool-hint">Пришли фото — меню, вывеску, скриншот, страницу книги — переведём текст и сохраним слова</div>
+          <div className="tool-hint">Пришли фото или скриншот — меню, вывеску, страницу книги — переведём текст и сохраним слова (JPEG, PNG, WEBP)</div>
           <button className="tool-photo-pick" onClick={() => inputRef.current?.click()}>
             <span className="tool-photo-icon">📸</span>
             <span>Выбрать фото</span>
