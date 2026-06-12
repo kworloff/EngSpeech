@@ -104,7 +104,7 @@ async def handle_manual_word_input(
 
     await message.bot.send_chat_action(message.chat.id, "typing")
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
-    result = await lookup_word(word_input, level=user.level, use_pro=use_pro)
+    result = await lookup_word(word_input, level=user.level, use_pro=use_pro, native_lang=user.native_lang or "ru")
 
     if "error" in result:
         await message.answer(

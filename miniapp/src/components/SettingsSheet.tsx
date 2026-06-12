@@ -6,6 +6,15 @@ const PLAN_LABELS: Record<string, string> = {
   free: 'Free', basic: 'Basic', pro: 'Pro', premium: 'Premium',
 }
 
+const LANGS: { code: string; flag: string; label: string }[] = [
+  { code: 'ru', flag: '🇷🇺', label: 'Русский' },
+  { code: 'uk', flag: '🇺🇦', label: 'Українська' },
+  { code: 'be', flag: '🇧🇾', label: 'Беларуская' },
+  { code: 'kk', flag: '🇰🇿', label: 'Қазақша' },
+  { code: 'ro', flag: '🇲🇩', label: 'Română' },
+  { code: 'uz', flag: '🇺🇿', label: "O'zbek" },
+]
+
 const LEVEL_LABELS: Record<string, string> = {
   A1: 'Beginner', A2: 'Elementary',
   B1: 'Intermediate', B2: 'Upper-Intermediate',
@@ -21,6 +30,7 @@ export default function SettingsSheet({ open, onClose }: Props) {
   const [data, setData] = useState<Settings | null>(null)
   const [topic, setTopic] = useState('')
   const [notify, setNotify] = useState(true)
+  const [nativeLang, setNativeLang] = useState('ru')
   const [topicSaved, setTopicSaved] = useState(false)
   const [saving, setSaving] = useState(false)
   const backdropRef = useRef<HTMLDivElement>(null)
@@ -31,6 +41,7 @@ export default function SettingsSheet({ open, onClose }: Props) {
         setData(s)
         setTopic(s.checkin_topic ?? '')
         setNotify(s.notifications_enabled)
+        setNativeLang(s.native_lang ?? 'ru')
       })
     }
   }, [open])
@@ -47,6 +58,11 @@ export default function SettingsSheet({ open, onClose }: Props) {
     const next = !notify
     setNotify(next)
     await patchSettings({ notifications_enabled: next })
+  }
+
+  async function selectLang(code: string) {
+    setNativeLang(code)
+    await patchSettings({ native_lang: code })
   }
 
   if (!open) return null
@@ -109,6 +125,25 @@ export default function SettingsSheet({ open, onClose }: Props) {
                     <span className="toggle-thumb" />
                   </button>
                 </div>
+              </div>
+            </div>
+
+            {/* Language */}
+            <div className="settings-section">
+              <div className="settings-label">🌍 Язык объяснений</div>
+              <div className="settings-hint">Переводы, объяснения ошибок и подсказки — на этом языке</div>
+              <div className="lang-grid">
+                {LANGS.map((l) => (
+                  <button
+                    key={l.code}
+                    className={`lang-btn ${nativeLang === l.code ? 'active' : ''}`}
+                    onClick={() => selectLang(l.code)}
+                  >
+                    <span className="lang-flag">{l.flag}</span>
+                    <span className="lang-label">{l.label}</span>
+                    {nativeLang === l.code && <span className="lang-check">✓</span>}
+                  </button>
+                ))}
               </div>
             </div>
 

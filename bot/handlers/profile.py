@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.filters.admin import ADMIN_ID
+from bot.texts.strings import t
 from db.models import SubscriptionPlan, User
 from services.vocab_service import get_word_count
 from services.xp_service import get_progress, progress_bar
@@ -62,6 +63,10 @@ def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False,
         [InlineKeyboardButton(
             text="🔔 Уведомления: вкл" if notify_on else "🔕 Уведомления: выкл",
             callback_data="profile:notify:toggle",
+        )],
+        [InlineKeyboardButton(
+            text="🌍 Язык обучения",
+            callback_data="profile:lang",
         )],
     ]
     if is_paid or is_admin:
@@ -239,6 +244,17 @@ async def cb_notify_toggle(call: CallbackQuery, user: User, session: AsyncSessio
         pass
     status = "включены 🔔" if mem["notify_enabled"] else "выключены 🔕"
     await call.answer(f"Уведомления {status}", show_alert=True)
+
+
+@router.callback_query(F.data == "profile:lang")
+async def cb_profile_lang(call: CallbackQuery, user: User) -> None:
+    from bot.handlers.start import lang_select_kb
+    lang = user.native_lang or "ru"
+    await call.message.answer(
+        t(lang, "choose_lang"),
+        reply_markup=lang_select_kb(highlight=lang),
+    )
+    await call.answer()
 
 
 @router.callback_query(F.data == "profile:admin")

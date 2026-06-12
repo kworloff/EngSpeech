@@ -53,11 +53,15 @@ class SettingsOut(BaseModel):
     checkin_topic: str | None
     notifications_enabled: bool
     created_at: str
+    native_lang: str
 
+
+SUPPORTED_LANGS = {"ru", "uk", "be", "kk", "ro", "uz"}
 
 class SettingsPatch(BaseModel):
     checkin_topic: str | None = None
     notifications_enabled: bool | None = None
+    native_lang: str | None = None
 
 
 @router.get("", response_model=ProgressOut)
@@ -124,6 +128,7 @@ async def get_settings(user: User = Depends(_get_user)):
         checkin_topic=user.checkin_topic,
         notifications_enabled=bool(mem.get("notify_enabled", True)),
         created_at=user.created_at.strftime("%d.%m.%Y") if user.created_at else "—",
+        native_lang=user.native_lang or "ru",
     )
 
 
@@ -139,5 +144,7 @@ async def patch_settings(
         mem = dict(user.memory or {})
         mem["notify_enabled"] = body.notifications_enabled
         user.memory = mem
+    if body.native_lang is not None and body.native_lang in SUPPORTED_LANGS:
+        user.native_lang = body.native_lang
     await session.commit()
     return {"ok": True}

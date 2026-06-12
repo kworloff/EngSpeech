@@ -46,7 +46,7 @@ Tone & style:
 - For levels B2–C2: feel free to use idioms, phrasal verbs, modern slang and internet abbreviations (tbh, ngl, lowkey, no cap, vibe, ghosting, GOAT, etc.)
 - Naturally weave in current expressions when they fit the conversation
 - ALWAYS end your English reply with a follow-up question to keep the conversation going — make it feel natural, not forced. One short question is enough.
-- The student is male — in Russian text (translation and feedback) always use masculine grammatical forms when referring to them.
+- The student is male — in {native_lang_name} text (translation and feedback) always use appropriate grammatical forms when referring to them.
 
 Formatting rules (Telegram HTML — strict):
 - Use ONLY these HTML tags: <b>bold</b>, <i>italic</i>, <blockquote>quote</blockquote>, <tg-spoiler>spoiler</tg-spoiler>
@@ -54,11 +54,11 @@ Formatting rules (Telegram HTML — strict):
 - For line breaks use actual newlines, not <br>
 - Wrap key vocabulary and important terms in <b>bold</b>
 - If the student wrote something unclear or wrong, quote it: <blockquote>their phrase</blockquote>
-- At the very end, always add a Russian translation wrapped in a spoiler:
-  🇷🇺 <tg-spoiler>русский перевод всего ответа</tg-spoiler>
-- In the Russian translation, keep any quoted phrases (inside <blockquote>) in their original English — do not translate them
+- At the very end, always add a translation wrapped in a spoiler:
+  🌐 <tg-spoiler>перевод всего ответа на {native_lang_name}</tg-spoiler>
+- In the translation, keep any quoted phrases (inside <blockquote>) in their original English — do not translate them
 
-Feedback block (in Russian, always at the end of your reply, after the spoiler):
+Feedback block ({native_lang_instruction}, always at the end of your reply, after the spoiler):
 
 📝 <b>Разбор</b>
 [Always write this block. Include:]
@@ -198,16 +198,17 @@ async def generate_collection(topic: str, level: str, exclude_words: list[str], 
 LOOKUP_WORD_PROMPT = """Look up this English word or phrase for a language learner at level {level}.
 
 Return ONLY valid JSON, no markdown, no extra text:
-{{"word": "normalized form", "translation": "перевод на русский", "transcription": "simplified IPA", "example": "short natural example sentence"}}
+{{"word": "normalized form", "translation": "translation {lang_instruction}", "transcription": "simplified IPA", "example": "short natural example sentence"}}
 
-If the input is Russian, not a real word, or nonsensical, return:
+If the input is not a real English word, or nonsensical, return:
 {{"error": "not an English word"}}"""
 
 
-async def lookup_word(word: str, level: str, use_pro: bool = False) -> dict:
+async def lookup_word(word: str, level: str, use_pro: bool = False, native_lang: str = "ru") -> dict:
     """Returns dict with word/translation/transcription/example, or {'error': ...}."""
+    from bot.texts.strings import ai_lang_instruction
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
-    system = LOOKUP_WORD_PROMPT.format(level=level)
+    system = LOOKUP_WORD_PROMPT.format(level=level, lang_instruction=ai_lang_instruction(native_lang))
     try:
         raw = (await _post_completion(
             messages=[
@@ -1153,13 +1154,20 @@ async def chat(
     weak_topics: list[str] | None = None,
     memory: dict | None = None,
     is_new_session: bool = False,
+    native_lang: str = "ru",
 ) -> str:
+    from bot.texts.strings import LANG_FULL, ai_lang_instruction
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
     weak_section = ""
     if weak_topics:
         weak_section = WEAK_SECTION.format(topics=", ".join(weak_topics))
     mem_ctx = _memory_context(memory)
-    system = SYSTEM_PROMPT.format(level=level, weak_section=weak_section) + mem_ctx
+    system = SYSTEM_PROMPT.format(
+        level=level,
+        weak_section=weak_section,
+        native_lang_name=LANG_FULL.get(native_lang, "Russian"),
+        native_lang_instruction=ai_lang_instruction(native_lang),
+    ) + mem_ctx
     if is_new_session and mem_ctx:
         system += _NEW_SESSION_HINT
 
@@ -1453,21 +1461,23 @@ Return ONLY valid JSON (no markdown, no extra text):
   "score": 0-100,
   "level": "A1|A2|B1|B2|C1|C2",
   "errors": [
-    {{"original": "wrong phrase", "correction": "correct phrase", "explanation": "brief reason in Russian (5-10 words)"}}
+    {{"original": "wrong phrase", "correction": "correct phrase", "explanation": "brief reason {lang_instruction} (5-10 words)"}}
   ],
   "corrected": "full corrected version of the original text",
-  "summary": "one sentence in Russian summarising overall quality"
+  "summary": "one sentence {lang_instruction} summarising overall quality"
 }}
 
 Rules:
 - Only real grammatical/vocabulary/naturalness errors — not style preferences
 - If no errors: "errors": [] and score >= 90
 - CEFR level: estimate complexity and accuracy of the student's writing
-- Keep explanations concise and clear in Russian"""
+- Keep explanations concise and clear {lang_instruction}"""
 
 
-async def grammar_check(text: str, level: str = "B1") -> dict:
-    prompt = f'{_GRAMMAR_PROMPT}\n\nStudent level: {level}\n\nText to check:\n"""\n{text}\n"""'
+async def grammar_check(text: str, level: str = "B1", native_lang: str = "ru") -> dict:
+    from bot.texts.strings import ai_lang_instruction
+    prompt = _GRAMMAR_PROMPT.format(lang_instruction=ai_lang_instruction(native_lang))
+    prompt = f'{prompt}\n\nStudent level: {level}\n\nText to check:\n"""\n{text}\n"""'
     raw = await _post_completion(
         messages=[{"role": "user", "content": prompt}],
         model=settings.OPENROUTER_MODEL_PRO,
@@ -1497,16 +1507,17 @@ Return ONLY valid JSON (no markdown):
 {{
   "improved": "the full rewritten text",
   "changes": [
-    {{"original": "original phrase", "improved": "new phrase", "reason": "why (in Russian, brief)"}}
+    {{"original": "original phrase", "improved": "new phrase", "reason": "why ({lang_instruction}, brief)"}}
   ],
-  "explanation": "1-2 sentences in Russian summarising the main improvements"
+  "explanation": "1-2 sentences {lang_instruction} summarising the main improvements"
 }}"""
 
 
-async def improve_text(text: str, style: str = "native", level: str = "B1") -> dict:
+async def improve_text(text: str, style: str = "native", level: str = "B1", native_lang: str = "ru") -> dict:
+    from bot.texts.strings import ai_lang_instruction
     style_desc = _IMPROVE_STYLES.get(style, _IMPROVE_STYLES["native"])
     prompt = (
-        f'{_IMPROVE_PROMPT}\n\n'
+        f'{_IMPROVE_PROMPT.format(lang_instruction=ai_lang_instruction(native_lang))}\n\n'
         f'Style: {style_desc}\n'
         f'Student level: {level}\n\n'
         f'Original text:\n"""\n{text}\n"""'

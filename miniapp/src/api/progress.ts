@@ -23,6 +23,7 @@ export interface Settings {
   checkin_topic: string | null
   notifications_enabled: boolean
   created_at: string
+  native_lang: string
 }
 
 export async function getProgress(): Promise<Progress> {
@@ -35,6 +36,10 @@ export async function getSettings(): Promise<Settings> {
   return data
 }
 
-export async function patchSettings(body: { checkin_topic?: string | null; notifications_enabled?: boolean }): Promise<void> {
+export async function patchSettings(body: {
+  checkin_topic?: string | null
+  notifications_enabled?: boolean
+  native_lang?: string
+}): Promise<void> {
   await client.patch('/progress/settings', body)
 }

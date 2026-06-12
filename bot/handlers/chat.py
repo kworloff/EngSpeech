@@ -234,6 +234,7 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
             weak_topics=user.weak_topics or [],
             memory=user.memory or {},
             is_new_session=is_new_session and use_pro,
+            native_lang=user.native_lang or "ru",
         )
 
     clean_reply, metrics = parse_chat_metrics(raw_reply)

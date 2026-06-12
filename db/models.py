@@ -68,6 +68,7 @@ class User(Base):
 
     target_accent: Mapped[str | None] = mapped_column(String(16), nullable=True)  # "american" | "british" | "neutral"
     trial_used: Mapped[bool] = mapped_column(Boolean, default=False)
+    native_lang: Mapped[str] = mapped_column(String(8), default="ru")  # ru/uk/be/kk/ro/uz
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

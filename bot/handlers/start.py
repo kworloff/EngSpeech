@@ -1,12 +1,29 @@
 from aiogram import F, Router
 from aiogram.filters import CommandObject, CommandStart
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.keyboards.main_kb import info_kb, learn_menu_kb, main_menu, miniapp_btn, onboarding_start, practice_menu_kb, upgrade_inline, upsell_nudge_kb
+from bot.texts.strings import LANGS, TG_LANG_MAP, t
 from db.models import CefrLevel, User
 from services.funnel_service import log_event
 from services.xp_service import get_progress, progress_bar
+
+
+def lang_select_kb(highlight: str | None = None) -> InlineKeyboardMarkup:
+    """Inline keyboard for language selection."""
+    items = list(LANGS.items())
+    rows = []
+    row = []
+    for code, label in items:
+        text = f"✓ {label}" if code == highlight else label
+        row.append(InlineKeyboardButton(text=text, callback_data=f"set_lang:{code}"))
+        if len(row) == 2:
+            rows.append(row)
+            row = []
+    if row:
+        rows.append(row)
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 router = Router()
 
@@ -77,21 +94,21 @@ async def cmd_start(
     await session.commit()
 
     if user.level == CefrLevel.UNKNOWN:
+        # Автодетект языка по Telegram language_code
+        tg_lang = (message.from_user.language_code or "").lower()[:2]
+        suggested = TG_LANG_MAP.get(tg_lang)  # None если русский или неизвестный
+
+        # Показываем выбор языка только новым пользователям у которых native_lang ещё не выбран вручную
+        if not user.native_lang or user.native_lang == "ru":
+            if suggested:
+                # Для нерусских — сразу предлагаем их язык первым
+                user.native_lang = suggested
+                await session.commit()
+
+        lang = user.native_lang or "ru"
         await message.answer(
-            "👋 <b>Добро пожаловать в EngSpeech</b> 🇬🇧\n"
-            "\n"
-            "Твой AI-репетитор английского языка.\n\n"
-            "🗣  Разговорная практика с живым диалогом\n"
-            "✍️  Исправление ошибок в реальном времени\n"
-            "📚  Умный словарь с интервальным повторением\n"
-            "📈  Уровни A1 → C2\n\n"
-            "Поддержка: @EngSpeech_support_bot\n\n"
-            "Используя бота, вы соглашаетесь с "
-            "<a href=\"https://telegra.ph/Polzovatelskoe-soglashenie-04-01-19\">Пользовательским соглашением</a>"
-            " и "
-            "<a href=\"https://telegra.ph/Politika-konfidencialnosti-04-01-26\">Политикой конфиденциальности</a>.\n\n"
-            "Для начала пройдём короткую калибровку уровня:",
-            reply_markup=onboarding_start(),
+            t(lang, "choose_lang"),
+            reply_markup=lang_select_kb(highlight=lang),
         )
     else:
         title, _ = LEVEL_DESCRIPTIONS.get(user.level, ("—", ""))
@@ -109,6 +126,47 @@ async def cmd_start(
             "📱 Или открой полноценное приложение:",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[[miniapp_btn()]]),
         )
+
+
+# ── Language selection callback ───────────────────────────────────────────────
+
+@router.callback_query(F.data.startswith("set_lang:"))
+async def cb_set_lang(call: CallbackQuery, user: User, session: AsyncSession) -> None:
+    code = call.data.split(":")[1]
+    _supported = {"ru", "uk", "be", "kk", "ro", "uz"}
+    if code not in _supported:
+        await call.answer()
+        return
+
+    user.native_lang = code
+    await session.commit()
+
+    lang = code
+    await call.answer(t(lang, "lang_saved"))
+
+    if user.level == CefrLevel.UNKNOWN:
+        # Продолжаем онбординг — показываем приветствие и кнопку начала теста
+        await call.message.edit_text(
+            t(lang, "welcome"),
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(
+                    text="🚀 Пройти тест уровня" if lang == "ru" else "🚀 Start level test",
+                    callback_data="onboarding_start"
+                )]
+            ]),
+        )
+    else:
+        # Смена языка из профиля — просто обновляем клавиатуру
+        await call.message.edit_reply_markup(reply_markup=lang_select_kb(highlight=code))
+
+
+@router.callback_query(F.data == "onboarding_start")
+async def cb_onboarding_start(call: CallbackQuery, user: User, session: AsyncSession) -> None:
+    await call.message.delete()
+    await call.message.answer(
+        "Для начала пройдём короткую калибровку уровня:",
+        reply_markup=onboarding_start(),
+    )
 
 
 # ── Menu button handlers ───────────────────────────────────────────────────────

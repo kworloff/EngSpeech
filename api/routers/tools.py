@@ -55,7 +55,7 @@ async def tool_grammar(
     if not body.text.strip():
         raise HTTPException(status_code=400, detail="text required")
 
-    result = await grammar_check(body.text.strip(), user.level or "B1")
+    result = await grammar_check(body.text.strip(), user.level or "B1", user.native_lang or "ru")
     await track(user.id, "miniapp_grammar")
     await award_xp(session, user, "tool_grammar")
     await session.commit()
@@ -83,7 +83,7 @@ async def tool_improve(
     if body.style not in ("formal", "native", "conversational", "simplified"):
         raise HTTPException(status_code=400, detail="invalid style")
 
-    result = await improve_text(body.text.strip(), body.style, user.level or "B1")
+    result = await improve_text(body.text.strip(), body.style, user.level or "B1", user.native_lang or "ru")
     await track(user.id, "miniapp_improve")
     await award_xp(session, user, "tool_improve")
     await session.commit()
