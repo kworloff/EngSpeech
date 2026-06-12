@@ -78,38 +78,62 @@ TRUE_PAIRS = [
 ]
 
 
-def _generate_grid() -> list[list[dict]]:
-    """6×5 grid. Guaranteed safe path bottom→top. ~40% of other cells are mines."""
-    # 1. Случайный безопасный путь снизу вверх
+def _generate_grid(level: int = 1) -> list[list[dict]]:
+    """6×5 grid. Guaranteed safe path bottom→top.
+
+    Mine density grows with level. Mines are a mix of:
+    - false friends (magazine = магазин)
+    - mismatched translations of ordinary words (blanket = подушка) — so every
+      cell has to be verified, not just the famous false-friend list.
+    """
+    mine_p = min(0.40 + 0.06 * (level - 1), 0.72)
+    mismatch_share = min(0.3 + 0.1 * (level - 1), 0.7)
+
     path: set[tuple[int, int]] = set()
     col = random.randrange(COLS)
     for row in range(ROWS - 1, -1, -1):
         path.add((row, col))
-        # боковое смещение внутри ряда (0–2 шага)
         for _ in range(random.randint(0, 2)):
             nc = col + random.choice([-1, 1])
             if 0 <= nc < COLS:
                 col = nc
                 path.add((row, col))
 
-    ff = random.sample(FALSE_FRIENDS, min(len(FALSE_FRIENDS), ROWS * COLS))
-    tp = random.sample(TRUE_PAIRS, min(len(TRUE_PAIRS), ROWS * COLS))
-    ff_i = tp_i = 0
+    ff = random.sample(FALSE_FRIENDS, len(FALSE_FRIENDS))
+    tp = random.sample(TRUE_PAIRS, len(TRUE_PAIRS))
+    ff_i = 0
+    tp_i = 0
+
+    def next_tp():
+        nonlocal tp_i
+        pair = tp[tp_i % len(tp)]
+        tp_i += 1
+        return pair
 
     grid: list[list[dict]] = []
     for r in range(ROWS):
         row_cells = []
         for c in range(COLS):
             on_path = (r, c) in path
-            is_mine = (not on_path) and random.random() < 0.45 and ff_i < len(ff)
-            if is_mine:
+            is_mine = (not on_path) and random.random() < mine_p
+            if is_mine and random.random() < mismatch_share:
+                # обманка: обычное слово с переводом от другого слова
+                w, real = next_tp()
+                wrong = real
+                while wrong == real:
+                    wrong = random.choice(TRUE_PAIRS)[1]
+                row_cells.append({
+                    "word": w, "shown": wrong, "safe": False,
+                    "real": real, "note": f"{w} — это «{real}»",
+                })
+            elif is_mine and ff_i < len(ff):
                 w, fake, real, note = ff[ff_i]; ff_i += 1
                 row_cells.append({
                     "word": w, "shown": fake, "safe": False,
                     "real": real, "note": note,
                 })
             else:
-                w, ru = tp[tp_i]; tp_i += 1
+                w, ru = next_tp()
                 row_cells.append({"word": w, "shown": ru, "safe": True, "real": ru, "note": ""})
         grid.append(row_cells)
     return grid
@@ -120,22 +144,30 @@ async def _get_session():
         yield s
 
 
+class StartIn(BaseModel):
+    level: int = 1
+
+
 @router.post("/minefield/start")
 async def minefield_start(
+    body: StartIn | None = None,
     tg: dict = Depends(get_tg_user),
     session: AsyncSession = Depends(_get_session),
 ):
     user = await session.get(User, tg["id"])
     if not user:
         raise HTTPException(status_code=404)
-    await track(user.id, "miniapp_game_minefield")
-    return {"rows": ROWS, "cols": COLS, "grid": _generate_grid()}
+    level = max(1, min((body.level if body else 1), 10))
+    if level == 1:
+        await track(user.id, "miniapp_game_minefield")
+    return {"rows": ROWS, "cols": COLS, "grid": _generate_grid(level), "level": level}
 
 
 class FinishIn(BaseModel):
     won: bool
     steps: int
     mines_hit: int
+    levels: int = 0
 
 
 @router.post("/minefield/finish")

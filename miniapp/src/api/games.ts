@@ -14,12 +14,16 @@ export interface MinefieldStart {
   grid: MineCell[][]
 }
 
-export async function startMinefield(): Promise<MinefieldStart> {
-  const { data } = await client.post('/games/minefield/start')
+export async function startMinefield(level = 1): Promise<MinefieldStart> {
+  const { data } = await client.post('/games/minefield/start', { level })
   return data
 }
 
-export async function finishMinefield(won: boolean, steps: number, minesHit: number): Promise<{ xp: number }> {
-  const { data } = await client.post('/games/minefield/finish', { won, steps, mines_hit: minesHit })
+export async function finishMinefield(
+  won: boolean, steps: number, minesHit: number, levels: number,
+): Promise<{ xp: number }> {
+  const { data } = await client.post('/games/minefield/finish', {
+    won, steps, mines_hit: minesHit, levels,
+  })
   return data
 }
