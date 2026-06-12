@@ -1,6 +1,8 @@
 import base64
+import io
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from PIL import Image
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -101,7 +103,20 @@ async def translate_image(
         raise HTTPException(status_code=404)
 
     data = await file.read()
-    mime = file.content_type or "image/jpeg"
+
+    # Convert any format (HEIC, PNG, WEBP…) to JPEG and cap at 1600px long edge
+    try:
+        img = Image.open(io.BytesIO(data)).convert("RGB")
+        max_side = 1600
+        if max(img.size) > max_side:
+            img.thumbnail((max_side, max_side), Image.LANCZOS)
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=85)
+        data = buf.getvalue()
+    except Exception:
+        pass  # keep original bytes if Pillow can't open it
+
+    mime = "image/jpeg"
     image_b64 = base64.b64encode(data).decode()
 
     result = await analyze_image(image_b64, mime, user.level or "B1")
