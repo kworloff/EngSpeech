@@ -9,14 +9,16 @@ interface Session {
   rounds: FlipperRound[]
   idx: number
   phase: Phase
-  selected: string[]        // слова в порядке нажатия
-  available: boolean[]      // какие тайлы ещё доступны (по индексу в tiles)
+  selected: string[]
+  available: boolean[]
   timeLeft: number
-  mistakes: number          // в текущей фразе
+  mistakes: number          // ошибочных тапов в текущей фразе
+  lives: number
   solved: number
-  perfect: number           // без ошибок в фразе
-  wrongTile: number | null  // индекс тайла, подсвеченного красным
+  perfect: number           // серия фраз без ошибок подряд
+  wrongTile: number | null
   over: boolean
+  failReason: 'timeout' | 'lives' | 'done' | null
   xp: number | null
   achievements: GameAchievement[]
   best: number
@@ -61,8 +63,8 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
         rounds: d.rounds, idx: 0, phase: 'memorize',
         selected: [], available: r.tiles.map(() => true),
         timeLeft: r.mem_time,
-        mistakes: 0, solved: 0, perfect: 0, wrongTile: null,
-        over: false, xp: null, achievements: [], best: 0,
+        mistakes: 0, lives: 3, solved: 0, perfect: 0, wrongTile: null,
+        over: false, failReason: null, xp: null, achievements: [], best: 0,
       })
     } catch {
       setLoading(false)
@@ -100,7 +102,12 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
   function handleTimeout() {
     const s = sessRef.current
     if (!s || s.phase !== 'build') return
-    handleWrong(s)
+    const lives = s.lives - 1
+    if (lives <= 0) {
+      endGame({ ...s, lives: 0, failReason: 'timeout' })
+    } else {
+      handleWrong({ ...s, lives, failReason: 'timeout' })
+    }
   }
 
   function tapTile(tileIdx: number) {
@@ -116,10 +123,19 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
     const expected = r.words[pos]
 
     if (r.tiles[tileIdx] !== expected) {
-      // неверный тайл — флаш красного, вернуть
-      setSess({ ...s, wrongTile: tileIdx, mistakes: s.mistakes + 1 })
+      const newMistakes = s.mistakes + 1
+      setSess({ ...s, wrongTile: tileIdx, mistakes: newMistakes })
       setTimeout(() => {
-        setSess((cur) => cur ? { ...cur, wrongTile: null } : cur)
+        setSess((cur) => {
+          if (!cur) return cur
+          // после flash анимации — снимаем жизнь
+          const lives = cur.lives - 1
+          if (lives <= 0) {
+            endGame({ ...cur, lives: 0, wrongTile: null, failReason: 'lives' })
+            return cur
+          }
+          return { ...cur, wrongTile: null, lives, phase: 'wrong' as Phase, perfect: 0 }
+        })
       }, 500)
       return
     }
@@ -155,13 +171,13 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
 
   function handleWrong(s: Session) {
     clearTimer()
-    setSess({ ...s, phase: 'wrong' })
+    setSess({ ...s, phase: 'wrong', perfect: 0 })
   }
 
   async function nextRound(s: Session) {
     const nextIdx = s.idx + 1
     if (nextIdx >= s.rounds.length) {
-      await endGame(s)
+      await endGame({ ...s, failReason: 'done' })
       return
     }
     const r = s.rounds[nextIdx]
@@ -179,6 +195,7 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
       .catch(() => ({ xp: 0, achievements: [], best: 0 }))
     setSess((cur) => cur ? { ...cur, xp: res.xp, achievements: res.achievements, best: res.best } : cur)
   }
+
 
   // ── Intro ──
   if (!sess) {
@@ -207,12 +224,16 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
 
   // ── End screen ──
   if (sess.over) {
+    const title =
+      sess.failReason === 'done' ? '🏁 Все фразы пройдены!' :
+      sess.failReason === 'lives' ? '💀 Жизни закончились' :
+      '⏱ Время вышло — игра окончена'
     return (
       <div className="gp-result-wrap">
         <div className="mf-result lose">
-          <div className="mf-result-title">🪞 Сессия окончена</div>
+          <div className="mf-result-title">{title}</div>
           <div className="mf-result-stats">
-            Собрал: {sess.solved} фраз · Серия без ошибок: {sess.perfect}
+            Собрал: {sess.solved} / {sess.rounds.length} фраз
             {sess.best > 0 && <> · Рекорд: {sess.best}</>}
           </div>
           {sess.achievements.length > 0 && (
@@ -244,8 +265,12 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
     const newSolved = won ? sess.solved + 1 : sess.solved
     return (
       <div className="fl-result-card">
+        <div className="mf-status" style={{ width: '100%' }}>
+          <span>{'❤️'.repeat(sess.lives)}{'🖤'.repeat(Math.max(0, 3 - sess.lives))}</span>
+          <span className="fl-round-stats">Фраза {sess.idx + 1} / {sess.rounds.length}</span>
+        </div>
         <div className={`fl-verdict ${won ? 'ok' : 'miss'}`}>
-          {won ? (sess.mistakes === 0 ? '🔥 Без ошибок!' : '✅ Собрал!') : '⏱ Не успел'}
+          {won ? (sess.mistakes === 0 ? '🔥 Без ошибок!' : '✅ Собрал!') : (sess.failReason === 'timeout' ? '⏱ Не успел −❤️' : '❌ Ошибка −❤️')}
         </div>
         <div className="fl-phrase-reveal">
           {r.words.map((w, i) => (
@@ -257,9 +282,7 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
             </span>
           ))}
         </div>
-        <div className="fl-round-stats">
-          Фраза {sess.idx + 1} / {sess.rounds.length} · Собрано: {newSolved}
-        </div>
+        <div className="fl-round-stats">Собрано: {newSolved}</div>
         <div className="fl-btn-row">
           {sess.idx + 1 < sess.rounds.length ? (
             <button
@@ -271,7 +294,7 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
           ) : (
             <button
               className="tool-submit-btn"
-              onClick={() => endGame({ ...sess, solved: newSolved })}
+              onClick={() => endGame({ ...sess, solved: newSolved, failReason: 'done' })}
             >
               Завершить
             </button>
@@ -286,6 +309,7 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
     return (
       <div className="fl-game">
         <div className="fl-top-bar">
+          <span>{'❤️'.repeat(sess.lives)}{'🖤'.repeat(Math.max(0, 3 - sess.lives))}</span>
           <span className="mf-level-badge">Фраза {sess.idx + 1}/{sess.rounds.length}</span>
           <span className="fl-timer-label">⏱ {sess.timeLeft}с</span>
         </div>
@@ -306,6 +330,7 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
   return (
     <div className="fl-game">
       <div className="fl-top-bar">
+        <span>{'❤️'.repeat(sess.lives)}{'🖤'.repeat(Math.max(0, 3 - sess.lives))}</span>
         <span className="mf-level-badge">Фраза {sess.idx + 1}/{sess.rounds.length}</span>
         <span className={`fl-timer-label ${sess.timeLeft <= 4 ? 'danger' : ''}`}>⏱ {sess.timeLeft}с</span>
       </div>
