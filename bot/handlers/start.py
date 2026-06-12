@@ -156,8 +156,15 @@ async def cb_set_lang(call: CallbackQuery, user: User, session: AsyncSession) ->
             ]),
         )
     else:
-        # Смена языка из профиля — просто обновляем клавиатуру
-        await call.message.edit_reply_markup(reply_markup=lang_select_kb(highlight=code))
+        # Смена языка из профиля — обновляем инлайн и сразу отправляем новую reply-клавиатуру
+        try:
+            await call.message.edit_reply_markup(reply_markup=lang_select_kb(highlight=code))
+        except Exception:
+            pass
+        await call.message.answer(
+            t(lang, "lang_saved"),
+            reply_markup=main_menu(lang),
+        )
 
 
 @router.callback_query(F.data == "onboarding_start")

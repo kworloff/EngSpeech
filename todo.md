@@ -1037,17 +1037,21 @@ Free — полный paywall: апгрейд или токены. Basic при 
 - [x] Тексты кнопок и меню бота локализованы через `t(lang, key)` + `all_variants()` в F.text фильтрах (2026-06-12)
 - [ ] A/B тест: украинские пользователи → новый онбординг → замерить конверсию
 
-### 17.8 Оптимизация и доработка локализации (ревизия 2026-06-12)
+### 17.8 Оптимизация и доработка локализации ✅ (2026-06-12)
 
 **Mini App:**
-- [ ] Кэшировать `native_lang` в `localStorage` — сейчас при каждом открытии UI мигает: сначала угадывание по Telegram language_code, потом через ~0.5–1с язык перескакивает после ответа `getSettings()`. localStorage даст мгновенный правильный язык с первого кадра
-- [ ] Подключить уже существующие, но неиспользуемые ключи: `settings.profile/notify/notify_sub/checkin/support`, весь блок `vocab.*`, `courses.*` — словарь переведён, компоненты не подключены
-- [ ] Типизация ключей: `type StrKey = keyof typeof strings` в `tStr()` — опечатка в ключе сейчас молча возвращает сам ключ вместо ошибки компиляции
-- [ ] Локализовать оставшиеся страницы: VocabPage, ProgressPage, CoursesPage, PlansPage, ChatPage
-- [ ] Убрать дублирование TG_LANG_MAP: та же мапа захардкожена в `LangContext.tsx` и в `bot/texts/strings.py`
+- [x] `localStorage`-кэш языка в `LangContext` — мгновенный старт без мигания (2026-06-12)
+- [x] Типизация ключей: `StrKey = keyof typeof strings`, `satisfies Record<…>` — опечатка = ошибка компиляции (2026-06-12)
+- [x] TG_LANG_MAP вынесен в `strings.ts`, импортируется в `LangContext` — дублирование устранено (2026-06-12)
+- [x] Подключены ранее неиспользуемые ключи: `settings.profile/notify/notify_sub/checkin/support/name/level/plan/since` в `SettingsSheet` (2026-06-12)
+- [x] Локализованы `VocabPage`, `ProgressPage`, `CoursesPage`, `PlansPage`, `ChatPage` — ~100 новых ключей в strings.ts (2026-06-12)
 
 **Бот:**
-- [ ] Удалить мёртвые ключи `btn_chat`…`btn_learn` из `strings.py` — полные дубли `menu_*` ключей, нигде не используются
-- [ ] Тела сообщений бота всё ещё на русском: ответы /help, меню словаря, тексты профиля, тарифов, онбординг после welcome — локализован только каркас (меню, welcome, лимиты, ошибки)
-- [ ] `native_lang` в `generate_lesson()`, `generate_checkin()` (дубль из 17.1, ключевой пробел: уроки и чек-ины идут на русском даже у uk/kk юзеров)
-- [ ] Push-уведомления scheduler.py — на русском для всех
+- [x] Удалены мёртвые ключи `btn_chat`…`btn_learn` из `strings.py` (2026-06-12)
+- [x] Кнопки профиля (`_profile_kb`) через `t(lang, ...)` — профиль на языке юзера (2026-06-12)
+- [x] Меню словаря (`_vocab_menu_text`) через `t(lang, ...)` (2026-06-12)
+- [x] Уведомления scheduler через `t(lang, ...)`: стрик, слова, weekly report, чек-ин, upsell, review (2026-06-12)
+- [x] `native_lang` в `generate_lesson()`, `generate_course_final_quiz()`, `check_lesson_answer()` — уроки на языке юзера (2026-06-12)
+- [x] `native_lang` в `evaluate_checkin_answer()` — фидбэк чек-ина на языке юзера (2026-06-12)
+- [ ] Тела длинных сообщений бота (about.py, планы, онбординг) — не приоритетно, рефакторинг большой объём
+- [ ] A/B тест: украинские пользователи → новый онбординг → замерить конверсию
