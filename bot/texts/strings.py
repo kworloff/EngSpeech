@@ -29,7 +29,7 @@ LANG_FULL: dict[str, str] = {
     "ru": "Russian",
     "uk": "Ukrainian",
     "be": "Belarusian",
-    "kk": "Kazakh",
+    "kk": "Kazakh (Cyrillic script only — never use Latin Kazakh)",
     "ro": "Romanian (Moldovan)",
     "uz": "Uzbek",
 }
@@ -289,5 +289,7 @@ def ai_lang_instruction(native_lang: str) -> str:
     """Returns instruction to inject into AI prompts for explanation language."""
     if native_lang == "ru":
         return "in Russian"
+    if native_lang == "kk":
+        return "in Kazakh using Cyrillic script only (never use Latin Kazakh alphabet)"
     full = LANG_FULL.get(native_lang, "Russian")
     return f"in {full}"
