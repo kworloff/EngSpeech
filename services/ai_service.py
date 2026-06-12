@@ -871,6 +871,8 @@ async def analyze_image(image_base64: str, mime_type: str = "image/jpeg", level:
             )
             response.raise_for_status()
             raw = response.json()["choices"][0]["message"]["content"].strip()
+        import logging as _log
+        _log.warning("analyze_image raw response: %r", raw[:500])
         # Strip markdown code fences if model adds them
         if raw.startswith("```"):
             raw = raw.split("```")[1]
@@ -883,7 +885,9 @@ async def analyze_image(image_base64: str, mime_type: str = "image/jpeg", level:
             "translation": result.get("translation", ""),
             "words": result.get("words", []),
         }
-    except Exception:
+    except Exception as e:
+        import logging as _log
+        _log.error("analyze_image error: %s", e)
         return {"original": "", "translation": "", "words": [], "error": True}
 
 
