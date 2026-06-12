@@ -209,7 +209,7 @@ async def checkin_submit(
 
     feedbacks = []
     for q, answer in zip(questions, body.answers):
-        fb = await evaluate_checkin_answer(q, answer, user.level or "B1")
+        fb = await evaluate_checkin_answer(q, answer, user.level or "B1", native_lang=user.native_lang or "ru")
         feedbacks.append({"question": q, "answer": answer, "feedback": fb})
 
     user.checkin_last_date = date.today()

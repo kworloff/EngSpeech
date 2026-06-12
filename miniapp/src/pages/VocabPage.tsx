@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getDueWords, reviewWord } from '../api/vocab'
 import type { Word } from '../api/vocab'
 import WordList from '../components/WordList'
+import { useLang } from '../i18n/LangContext'
 
 type SwipeDir = 'left' | 'right' | null
 type Tab = 'review' | 'all'
@@ -17,6 +18,7 @@ function speak(text: string) {
 }
 
 export default function VocabPage() {
+  const { t } = useLang()
   const [tab, setTab] = useState<Tab>('review')
   const [words, setWords] = useState<Word[]>([])
   const [idx, setIdx] = useState(0)
@@ -29,7 +31,7 @@ export default function VocabPage() {
   useEffect(() => {
     getDueWords()
       .then((w) => { setWords(w); setLoading(false) })
-      .catch((e) => { setError(e?.response?.data?.detail ?? 'Ошибка загрузки'); setLoading(false) })
+      .catch((e) => { setError(e?.response?.data?.detail ?? ''); setLoading(false) })
   }, [])
 
   const current = words[idx]
@@ -52,10 +54,10 @@ export default function VocabPage() {
   const tabs = (
     <div className="tabs">
       <button className={tab === 'review' ? 'tab active' : 'tab'} onClick={() => setTab('review')}>
-        Повторение
+        {t('vocab.review')}
       </button>
       <button className={tab === 'all' ? 'tab active' : 'tab'} onClick={() => setTab('all')}>
-        Все слова
+        {t('vocab.all')}
       </button>
     </div>
   )
@@ -69,8 +71,8 @@ export default function VocabPage() {
     )
   }
 
-  if (loading) return <div className="vocab-page">{tabs}<div className="page-center">Загрузка...</div></div>
-  if (error) return <div className="vocab-page">{tabs}<div className="page-center" style={{color:'var(--danger)'}}>{error}</div></div>
+  if (loading) return <div className="vocab-page">{tabs}<div className="page-center">{t('loading')}</div></div>
+  if (error !== null) return <div className="vocab-page">{tabs}<div className="page-center" style={{color:'var(--danger)'}}>{error || t('error_load')}</div></div>
 
   if (!words.length || done) {
     return (
@@ -78,8 +80,8 @@ export default function VocabPage() {
         {tabs}
         <div className="page-center">
           <div className="done-icon">🎉</div>
-          <h2>Все карточки пройдены!</h2>
-          <p>Возвращайся завтра — новые слова уже ждут.</p>
+          <h2>{t('vocab.done_title')}</h2>
+          <p>{t('vocab.done_sub')}</p>
         </div>
       </div>
     )
@@ -91,7 +93,7 @@ export default function VocabPage() {
 
       <div className="vocab-header">
         <span className="vocab-count">{idx + 1} / {words.length}</span>
-        <span className="vocab-label">к повторению</span>
+        <span className="vocab-label">{t('vocab.to_review')}</span>
       </div>
 
       <div
@@ -115,7 +117,7 @@ export default function VocabPage() {
                 <path d="M18.5 5.5a9 9 0 0 1 0 13" />
               </svg>
             </button>
-            <div className="card-hint">нажми чтобы перевернуть</div>
+            <div className="card-hint">{t('vocab.flip_hint')}</div>
           </div>
           <div className="card-back">
             <div className="card-translation">{current.translation}</div>
@@ -128,10 +130,10 @@ export default function VocabPage() {
 
       <div className="vocab-actions">
         <button className="btn-no" onClick={() => handleReview(false)}>
-          Не знал
+          {t('vocab.forgot')}
         </button>
         <button className="btn-yes" onClick={() => handleReview(true)}>
-          Знал
+          {t('vocab.knew')}
         </button>
       </div>
     </div>

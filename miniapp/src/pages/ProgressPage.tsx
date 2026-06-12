@@ -3,6 +3,7 @@ import { getProgress } from '../api/progress'
 import type { Progress } from '../api/progress'
 import SettingsSheet from '../components/SettingsSheet'
 import PlansPage from './PlansPage'
+import { useLang } from '../i18n/LangContext'
 
 const PLAN_LABELS: Record<string, string> = {
   free: 'Free', basic: 'Basic', pro: 'Pro', premium: 'Premium',
@@ -16,6 +17,7 @@ const GearIcon = (
 )
 
 export default function ProgressPage() {
+  const { t } = useLang()
   const [data, setData] = useState<Progress | null>(null)
   const [loading, setLoading] = useState(true)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -27,8 +29,8 @@ export default function ProgressPage() {
       .catch(() => setLoading(false))
   }, [])
 
-  if (loading) return <div className="page-center">Загрузка...</div>
-  if (!data) return <div className="page-center">Ошибка загрузки</div>
+  if (loading) return <div className="page-center">{t('loading')}</div>
+  if (!data) return <div className="page-center">{t('error_load')}</div>
 
   if (showPlans) return <PlansPage onBack={() => setShowPlans(false)} />
 
@@ -77,12 +79,12 @@ export default function ProgressPage() {
         {/* Plans CTA */}
         {data.subscription === 'free' ? (
           <button className="plans-cta-banner" onClick={() => setShowPlans(true)}>
-            <span>🚀 Попробуй Pro — безлимит + голос</span>
+            <span>{t('progress.try_pro')}</span>
             <span className="plans-cta-arrow">→</span>
           </button>
         ) : (
           <button className="plans-cta-quiet" onClick={() => setShowPlans(true)}>
-            💎 Тарифы и реферальная программа
+            {t('progress.plans_ref')}
           </button>
         )}
 
@@ -90,22 +92,22 @@ export default function ProgressPage() {
         <div className="stats-row">
           <div className="stat-card">
             <div className="stat-value">{data.streak}</div>
-            <div className="stat-label">дней стрик</div>
+            <div className="stat-label">{t('progress.streak')}</div>
           </div>
           <div className="stat-card">
             <div className="stat-value">{data.word_count}</div>
-            <div className="stat-label">слов</div>
+            <div className="stat-label">{t('progress.words')}</div>
           </div>
           <div className="stat-card">
             <div className="stat-value">{data.due_count}</div>
-            <div className="stat-label">к повторению</div>
+            <div className="stat-label">{t('vocab.to_review')}</div>
           </div>
         </div>
 
         {/* XP chart */}
         {data.xp_history.length > 0 && (
           <div className="chart-card">
-            <div className="chart-title">XP за 7 дней</div>
+            <div className="chart-title">{t('progress.xp_week')}</div>
             <div className="chart-bars">
               {data.xp_history.slice(-7).map((h) => (
                 <div key={h.date} className="chart-bar-wrap">
@@ -124,7 +126,7 @@ export default function ProgressPage() {
         {/* Weak topics */}
         {data.weak_topics.length > 0 && (
           <div className="weak-card">
-            <div className="weak-title">Слабые темы</div>
+            <div className="weak-title">{t('progress.weak')}</div>
             <div className="weak-tags">
               {data.weak_topics.map((t) => (
                 <span key={t} className="weak-tag">{t}</span>

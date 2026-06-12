@@ -3,19 +3,22 @@ import json
 from httpx import AsyncClient
 
 from core.config import settings
+from bot.texts.strings import LANG_FULL
 
 LESSON_PROMPT = """You are an English teacher creating a focused mini-lesson on a specific grammar/vocabulary topic for a student at level {level}.
 
 Topic: "{topic}"
 
+The student's native language is {lang_name}. ALL explanations, theory, hints, translations and feedback must be written in {lang_name} (the "ru" JSON key always holds the {lang_name} translation).
+
 Generate a structured JSON lesson with:
-- short theory in Russian (2-4 sentences explaining the rule)
+- short theory in {lang_name} (2-4 sentences explaining the rule)
 - formula or pattern (1 line, e.g. "have/has + V3")
-- 2 example sentences in English with Russian translation
+- 2 example sentences in English with {lang_name} translation
 - exactly 5 exercises mixing 3 types:
   - "fill": fill-in-the-blank (English sentence with ___)
   - "choice": multiple choice (4 options)
-  - "translate": translate Russian to English
+  - "translate": translate {lang_name} to English
 
 STRICT RULES for exercises:
 1. Difficulty MUST match level {level}. For B1+ use complex grammar structures, not basic vocabulary like colors or common nouns.
@@ -58,6 +61,8 @@ Exercises must be at level {level} difficulty and laser-focused on the grammar/v
 
 COURSE_FINAL_QUIZ_PROMPT = """You are an English teacher building a FINAL QUIZ that covers an entire course at level {level}.
 
+The student's native language is {lang_name}. All hints and "translate" prompts must be in {lang_name}.
+
 Course title: "{course_title}"
 Course topics (these were the lessons taught in order):
 {topics_block}
@@ -65,7 +70,7 @@ Course topics (these were the lessons taught in order):
 Generate ONE comprehensive final quiz of EXACTLY 10 exercises that tests the student on ALL course topics combined. Mix exercise types:
 - ~4 "choice" (4 options)
 - ~3 "fill" (fill-in-the-blank — the blank must replace a grammar element, never a noun)
-- ~3 "translate" (Ru→En)
+- ~3 "translate" ({lang_name}→En)
 
 STRICT rules:
 1. EVERY topic from the list above must be represented by at least 1 exercise.
@@ -113,8 +118,9 @@ Examples:
 - Expected "She doesn't speak French", got "She no speak French" → {"correct": false, "feedback": "Нужен вспомогательный глагол 'doesn't'."}"""
 
 
-async def generate_lesson(topic: str, level: str, use_pro: bool = False) -> dict | None:
-    system = LESSON_PROMPT.format(topic=topic, level=level)
+async def generate_lesson(topic: str, level: str, use_pro: bool = False, native_lang: str = "ru") -> dict | None:
+    lang_name = LANG_FULL.get(native_lang, "Russian")
+    system = LESSON_PROMPT.format(topic=topic, level=level, lang_name=lang_name)
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
     try:
         async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
@@ -146,12 +152,13 @@ async def generate_lesson(topic: str, level: str, use_pro: bool = False) -> dict
 
 
 async def generate_course_final_quiz(
-    course_title: str, topics: list[str], level: str, use_pro: bool = False,
+    course_title: str, topics: list[str], level: str, use_pro: bool = False, native_lang: str = "ru",
 ) -> dict | None:
     """Generate a 10-question final quiz covering all course topics."""
     topics_block = "\n".join(f"- {t}" for t in topics)
     system = COURSE_FINAL_QUIZ_PROMPT.format(
         level=level, course_title=course_title, topics_block=topics_block,
+        lang_name=LANG_FULL.get(native_lang, "Russian"),
     )
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
     try:
@@ -187,17 +194,20 @@ async def check_lesson_answer(
     expected: str,
     user_answer: str,
     topic: str,
+    native_lang: str = "ru",
 ) -> tuple[bool, str]:
     """Проверка ответа на упражнение. Сначала exact-match, потом AI."""
     norm = lambda s: " ".join(s.strip().lower().split()).rstrip(".,!?")
     if norm(user_answer) == norm(expected):
         return True, "Точно!"
 
+    lang_name = LANG_FULL.get(native_lang, "Russian")
     user_content = (
         f"Topic: {topic}\n"
         f"Exercise: {prompt}\n"
         f"Expected answer: {expected}\n"
-        f"Student answered: {user_answer}"
+        f"Student answered: {user_answer}\n"
+        f"Write the feedback in {lang_name}."
     )
     try:
         async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:

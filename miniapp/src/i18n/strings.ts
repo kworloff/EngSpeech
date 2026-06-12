@@ -1,6 +1,12 @@
 type Lang = 'ru' | 'uk' | 'be' | 'kk' | 'ro' | 'uz'
 
-const strings: Record<string, Record<Lang, string>> = {
+export const SUPPORTED_LANGS: string[] = ['ru', 'uk', 'be', 'kk', 'ro', 'uz']
+
+export const TG_LANG_MAP: Record<string, string> = {
+  ru: 'ru', uk: 'uk', be: 'be', kk: 'kk', ro: 'ro', uz: 'uz',
+}
+
+const strings = {
   // Nav
   'nav.home':        { ru: 'Главная', uk: 'Головна', be: 'Галоўная', kk: 'Басты', ro: 'Acasă', uz: 'Bosh' },
   'nav.courses':     { ru: 'Курсы', uk: 'Курси', be: 'Курсы', kk: 'Курстар', ro: 'Cursuri', uz: 'Kurslar' },
@@ -74,12 +80,112 @@ const strings: Record<string, Record<Lang, string>> = {
   'games.play_again':    { ru: 'Играть ещё', uk: 'Грати ще', be: 'Гуляць яшчэ', kk: 'Тағы ойнау', ro: 'Joacă din nou', uz: 'Yana o\'ynash' },
   'games.back':          { ru: '← Игры', uk: '← Ігри', be: '← Гульні', kk: '← Ойындар', ro: '← Jocuri', uz: "← O'yinlar" },
 
+  // Vocabulary extra
+  'vocab.review':        { ru: 'Повторение', uk: 'Повторення', be: 'Паўтарэнне', kk: 'Қайталау', ro: 'Repetare', uz: 'Takrorlash' },
+  'vocab.all':           { ru: 'Все слова', uk: 'Усі слова', be: 'Усе словы', kk: 'Барлық сөздер', ro: 'Toate cuvintele', uz: 'Barcha so\'zlar' },
+  'vocab.done_title':    { ru: 'Все карточки пройдены!', uk: 'Усі картки пройдено!', be: 'Усе карткі пройдзены!', kk: 'Барлық карточкалар өтілді!', ro: 'Toate cardurile parcurse!', uz: 'Barcha kartochkalar tugadi!' },
+  'vocab.done_sub':      { ru: 'Возвращайся завтра — новые слова уже ждут.', uk: 'Повертайся завтра — нові слова вже чекають.', be: 'Вяртайся заўтра — новыя словы ўжо чакаюць.', kk: 'Ертең қайтыңыз — жаңа сөздер күтіп тұр.', ro: 'Revino mâine — cuvinte noi te așteaptă.', uz: 'Ertaga qayting — yangi so\'zlar kutmoqda.' },
+  'vocab.to_review':     { ru: 'к повторению', uk: 'до повторення', be: 'да паўтарэння', kk: 'қайталауға', ro: 'de repetat', uz: 'takrorlashga' },
+  'vocab.flip_hint':     { ru: 'нажми чтобы перевернуть', uk: 'натисни щоб перевернути', be: 'націсні каб перавярнуць', kk: 'аудару үшін басыңыз', ro: 'apasă pentru a întoarce', uz: 'aylantirish uchun bosing' },
+
+  // Progress
+  'progress.streak':     { ru: 'дней стрик', uk: 'днів стрік', be: 'дзён стрык', kk: 'күн стрик', ro: 'zile streak', uz: 'kun streak' },
+  'progress.words':      { ru: 'слов', uk: 'слів', be: 'слоў', kk: 'сөз', ro: 'cuvinte', uz: 'so\'z' },
+  'progress.xp_week':    { ru: 'XP за 7 дней', uk: 'XP за 7 днів', be: 'XP за 7 дзён', kk: '7 күндегі XP', ro: 'XP în 7 zile', uz: '7 kunlik XP' },
+  'progress.weak':       { ru: 'Слабые темы', uk: 'Слабкі теми', be: 'Слабыя тэмы', kk: 'Әлсіз тақырыптар', ro: 'Teme slabe', uz: 'Kuchsiz mavzular' },
+  'progress.try_pro':    { ru: '🚀 Попробуй Pro — безлимит + голос', uk: '🚀 Спробуй Pro — безліміт + голос', be: '🚀 Паспрабуй Pro — безліміт + голас', kk: '🚀 Pro байқап көріңіз — лимитсіз + дауыс', ro: '🚀 Încearcă Pro — nelimitat + voce', uz: '🚀 Pro sinab ko\'ring — cheksiz + ovoz' },
+  'progress.plans_ref':  { ru: '💎 Тарифы и реферальная программа', uk: '💎 Тарифи і реферальна програма', be: '💎 Тарыфы і рэферальная праграма', kk: '💎 Тарифтер мен рефералдық бағдарлама', ro: '💎 Planuri și program de recomandare', uz: '💎 Tariflar va referal dasturi' },
+
+  // Courses extra
+  'courses.lesson':      { ru: 'Урок', uk: 'Урок', be: 'Урок', kk: 'Сабақ', ro: 'Lecția', uz: 'Dars' },
+  'courses.lessons':     { ru: 'уроков', uk: 'уроків', be: 'урокаў', kk: 'сабақ', ro: 'lecții', uz: 'dars' },
+  'courses.count':       { ru: 'курсов', uk: 'курсів', be: 'курсаў', kk: 'курс', ro: 'cursuri', uz: 'kurs' },
+  'courses.theory':      { ru: 'Теория', uk: 'Теорія', be: 'Тэорыя', kk: 'Теория', ro: 'Teorie', uz: 'Nazariya' },
+  'courses.examples':    { ru: 'Примеры', uk: 'Приклади', be: 'Прыклады', kk: 'Мысалдар', ro: 'Exemple', uz: 'Misollar' },
+  'courses.start_ex':    { ru: 'Начать упражнения', uk: 'Почати вправи', be: 'Пачаць практыкаванні', kk: 'Жаттығуларды бастау', ro: 'Începe exercițiile', uz: 'Mashqlarni boshlash' },
+  'courses.final_quiz':  { ru: 'Финальный квиз', uk: 'Фінальний квіз', be: 'Фінальны квіз', kk: 'Қорытынды тест', ro: 'Quiz final', uz: 'Yakuniy quiz' },
+  'courses.retry':       { ru: 'Пройти ещё раз', uk: 'Пройти ще раз', be: 'Прайсці яшчэ раз', kk: 'Қайта өту', ro: 'Încearcă din nou', uz: 'Qayta o\'tish' },
+  'courses.start_quiz':  { ru: 'Начать квиз →', uk: 'Почати квіз →', be: 'Пачаць квіз →', kk: 'Тестті бастау →', ro: 'Începe quiz →', uz: 'Quizni boshlash →' },
+  'courses.to_course':   { ru: 'К курсу', uk: 'До курсу', be: 'Да курса', kk: 'Курсқа', ro: 'La curs', uz: 'Kursga' },
+  'courses.to_sections': { ru: 'К разделам', uk: 'До розділів', be: 'Да раздзелаў', kk: 'Бөлімдерге', ro: 'La secțiuni', uz: 'Bo\'limlarga' },
+  'courses.passed':      { ru: 'Отлично! Урок пройден.', uk: 'Чудово! Урок пройдено.', be: 'Выдатна! Урок пройдзены.', kk: 'Тамаша! Сабақ өтілді.', ro: 'Excelent! Lecție finalizată.', uz: 'Ajoyib! Dars tugadi.' },
+  'courses.failed':      { ru: 'Попробуй ещё раз — нужно 70%+', uk: 'Спробуй ще раз — потрібно 70%+', be: 'Паспрабуй яшчэ раз — трэба 70%+', kk: 'Қайталап көріңіз — 70%+ керек', ro: 'Încearcă din nou — necesar 70%+', uz: 'Qayta urinib ko\'ring — 70%+ kerak' },
+  'courses.done':        { ru: 'Курс завершён! Молодец!', uk: 'Курс завершено! Молодець!', be: 'Курс завершаны! Малайчына!', kk: 'Курс аяқталды! Жарайсыз!', ro: 'Curs finalizat! Bravo!', uz: 'Kurs tugadi! Barakalla!' },
+  'courses.question':    { ru: 'Вопрос', uk: 'Питання', be: 'Пытанне', kk: 'Сұрақ', ro: 'Întrebarea', uz: 'Savol' },
+  'courses.ex_choice':   { ru: 'Выбери правильный вариант', uk: 'Вибери правильний варіант', be: 'Выберы правільны варыянт', kk: 'Дұрыс нұсқаны таңдаңыз', ro: 'Alege varianta corectă', uz: 'To\'g\'ri variantni tanlang' },
+  'courses.ex_fill':     { ru: 'Заполни пропуск', uk: 'Заповни пропуск', be: 'Запоўні пропуск', kk: 'Бос орынды толтырыңыз', ro: 'Completează spațiul', uz: 'Bo\'sh joyni to\'ldiring' },
+  'courses.ex_translate':{ ru: 'Переведи на английский', uk: 'Переклади англійською', be: 'Перакладзі на ангельскую', kk: 'Ағылшыншаға аударыңыз', ro: 'Tradu în engleză', uz: 'Inglizchaga tarjima qiling' },
+  'courses.correct':     { ru: '✓ Верно!', uk: '✓ Правильно!', be: '✓ Правільна!', kk: '✓ Дұрыс!', ro: '✓ Corect!', uz: '✓ To\'g\'ri!' },
+  'courses.correct_is':  { ru: '✗ Правильно:', uk: '✗ Правильно:', be: '✗ Правільна:', kk: '✗ Дұрысы:', ro: '✗ Corect:', uz: '✗ To\'g\'risi:' },
+  'courses.fill_ph':     { ru: 'Введи слово...', uk: 'Введи слово...', be: 'Увядзі слова...', kk: 'Сөзді енгізіңіз...', ro: 'Introdu cuvântul...', uz: 'So\'zni kiriting...' },
+  'courses.translate_ph':{ ru: 'Переведи...', uk: 'Переклади...', be: 'Перакладзі...', kk: 'Аударыңыз...', ro: 'Tradu...', uz: 'Tarjima qiling...' },
+  'courses.lesson_err':  { ru: 'Не удалось загрузить урок. Попробуй ещё раз.', uk: 'Не вдалося завантажити урок. Спробуй ще раз.', be: 'Не атрымалася загрузіць урок. Паспрабуй яшчэ раз.', kk: 'Сабақты жүктеу мүмкін болмады. Қайталап көріңіз.', ro: 'Lecția nu a putut fi încărcată. Încearcă din nou.', uz: 'Darsni yuklab bo\'lmadi. Qayta urinib ko\'ring.' },
+  'courses.quiz_err':    { ru: 'Не удалось загрузить квиз. Попробуй ещё раз.', uk: 'Не вдалося завантажити квіз. Спробуй ще раз.', be: 'Не атрымалася загрузіць квіз. Паспрабуй яшчэ раз.', kk: 'Тестті жүктеу мүмкін болмады. Қайталап көріңіз.', ro: 'Quiz-ul nu a putut fi încărcat. Încearcă din nou.', uz: 'Quizni yuklab bo\'lmadi. Qayta urinib ko\'ring.' },
+  'courses.check':       { ru: 'Проверить', uk: 'Перевірити', be: 'Праверыць', kk: 'Тексеру', ro: 'Verifică', uz: 'Tekshirish' },
+
+  // Plans
+  'plans.your':          { ru: 'Твой план', uk: 'Твій план', be: 'Твой план', kk: 'Сіздің жоспарыңыз', ro: 'Planul tău', uz: 'Sizning rejangiz' },
+  'plans.until':         { ru: 'до', uk: 'до', be: 'да', kk: 'дейін', ro: 'până la', uz: 'gacha' },
+  'plans.free':          { ru: 'Бесплатный', uk: 'Безкоштовний', be: 'Бясплатны', kk: 'Тегін', ro: 'Gratuit', uz: 'Bepul' },
+  'plans.why':           { ru: 'Почему EngSpeech?', uk: 'Чому EngSpeech?', be: 'Чаму EngSpeech?', kk: 'Неге EngSpeech?', ro: 'De ce EngSpeech?', uz: 'Nega EngSpeech?' },
+  'plans.popular':       { ru: 'Популярный', uk: 'Популярний', be: 'Папулярны', kk: 'Танымал', ro: 'Popular', uz: 'Mashhur' },
+  'plans.current':       { ru: 'Текущий план', uk: 'Поточний план', be: 'Бягучы план', kk: 'Ағымдағы жоспар', ro: 'Plan curent', uz: 'Joriy reja' },
+  'plans.buy_for':       { ru: 'Купить за', uk: 'Купити за', be: 'Купіць за', kk: 'Сатып алу:', ro: 'Cumpără cu', uz: 'Sotib olish:' },
+  'plans.paid':          { ru: '✓ Оплата прошла! Подписка активирована.', uk: '✓ Оплата пройшла! Підписку активовано.', be: '✓ Аплата прайшла! Падпіска актываваная.', kk: '✓ Төлем өтті! Жазылым іске қосылды.', ro: '✓ Plată reușită! Abonament activat.', uz: '✓ To\'lov o\'tdi! Obuna faollashtirildi.' },
+  'plans.pay_err':       { ru: 'Ошибка оплаты. Попробуй ещё раз.', uk: 'Помилка оплати. Спробуй ще раз.', be: 'Памылка аплаты. Паспрабуй яшчэ раз.', kk: 'Төлем қатесі. Қайталап көріңіз.', ro: 'Eroare de plată. Încearcă din nou.', uz: 'To\'lov xatosi. Qayta urinib ko\'ring.' },
+  'plans.invoice_err':   { ru: 'Не удалось создать счёт. Попробуй позже.', uk: 'Не вдалося створити рахунок. Спробуй пізніше.', be: 'Не атрымалася стварыць рахунак. Паспрабуй пазней.', kk: 'Шот жасау мүмкін болмады. Кейінірек көріңіз.', ro: 'Factura nu a putut fi creată. Încearcă mai târziu.', uz: 'Hisob yaratib bo\'lmadi. Keyinroq urinib ko\'ring.' },
+  'plans.link_copied':   { ru: 'Ссылка скопирована!', uk: 'Посилання скопійовано!', be: 'Спасылка скапіяваная!', kk: 'Сілтеме көшірілді!', ro: 'Link copiat!', uz: 'Havola nusxalandi!' },
+  'plans.ref_title':     { ru: 'Пригласи друга — получи бонус', uk: 'Запроси друга — отримай бонус', be: 'Запрасі сябра — атрымай бонус', kk: 'Досыңызды шақырыңыз — бонус алыңыз', ro: 'Invită un prieten — primește bonus', uz: 'Do\'stingizni taklif qiling — bonus oling' },
+  'plans.invited':       { ru: 'приглашено', uk: 'запрошено', be: 'запрошана', kk: 'шақырылды', ro: 'invitați', uz: 'taklif qilindi' },
+  'plans.active':        { ru: 'активных', uk: 'активних', be: 'актыўных', kk: 'белсенді', ro: 'activi', uz: 'faol' },
+  'plans.days_got':      { ru: 'дней получено', uk: 'днів отримано', be: 'дзён атрымана', kk: 'күн алынды', ro: 'zile primite', uz: 'kun olindi' },
+  'plans.share':         { ru: 'Поделиться', uk: 'Поділитися', be: 'Падзяліцца', kk: 'Бөлісу', ro: 'Distribuie', uz: 'Ulashish' },
+
+  // Chat
+  'chat.free':           { ru: 'Свободный чат', uk: 'Вільний чат', be: 'Свабодны чат', kk: 'Еркін чат', ro: 'Chat liber', uz: 'Erkin chat' },
+  'chat.free_desc':      { ru: 'Говори на любые темы, бот исправляет и помогает', uk: 'Говори на будь-які теми, бот виправляє і допомагає', be: 'Размаўляй на любыя тэмы, бот выпраўляе і дапамагае', kk: 'Кез келген тақырыпта сөйлесіңіз, бот түзетеді', ro: 'Vorbește despre orice, botul corectează și ajută', uz: 'Istalgan mavzuda gapiring, bot to\'g\'rilaydi' },
+  'chat.pick_mode':      { ru: 'Выбери режим', uk: 'Вибери режим', be: 'Выберы рэжым', kk: 'Режимді таңдаңыз', ro: 'Alege modul', uz: 'Rejimni tanlang' },
+  'chat.pick_track':     { ru: 'Выбери трек интервью', uk: 'Вибери трек інтерв\'ю', be: 'Выберы трэк інтэрв\'ю', kk: 'Сұхбат тректі таңдаңыз', ro: 'Alege track-ul de interviu', uz: 'Intervyu trekini tanlang' },
+  'chat.interview':      { ru: 'Интервью', uk: 'Інтерв\'ю', be: 'Інтэрв\'ю', kk: 'Сұхбат', ro: 'Interviu', uz: 'Intervyu' },
+  'chat.start_title':    { ru: 'Начни разговор', uk: 'Почни розмову', be: 'Пачні размову', kk: 'Сөйлесуді бастаңыз', ro: 'Începe conversația', uz: 'Suhbatni boshlang' },
+  'chat.start_hint':     { ru: 'Пиши по-английски — бот исправит ошибки и поможет говорить лучше', uk: 'Пиши англійською — бот виправить помилки і допоможе говорити краще', be: 'Пішы па-ангельску — бот выправіць памылкі і дапаможа', kk: 'Ағылшынша жазыңыз — бот қателерді түзетеді', ro: 'Scrie în engleză — botul corectează greșelile', uz: 'Inglizcha yozing — bot xatolarni to\'g\'rilaydi' },
+  'chat.interview_hint': { ru: 'Нажми ⌄ в шапке → Mock Interview → выбери трек', uk: 'Натисни ⌄ у шапці → Mock Interview → вибери трек', be: 'Націсні ⌄ у шапцы → Mock Interview → выберы трэк', kk: 'Жоғарыдағы ⌄ басыңыз → Mock Interview → трек таңдаңыз', ro: 'Apasă ⌄ sus → Mock Interview → alege track', uz: 'Yuqorida ⌄ bosing → Mock Interview → trek tanlang' },
+  'chat.show_tr':        { ru: '🇷🇺 Показать перевод', uk: '🇺🇦 Показати переклад', be: '🇧🇾 Паказаць пераклад', kk: '🇰🇿 Аударманы көрсету', ro: '🇲🇩 Arată traducerea', uz: '🇺🇿 Tarjimani ko\'rsatish' },
+  'chat.conn_err':       { ru: 'Ошибка соединения', uk: 'Помилка з\'єднання', be: 'Памылка злучэння', kk: 'Байланыс қатесі', ro: 'Eroare de conexiune', uz: 'Ulanish xatosi' },
+  'chat.interview_done': { ru: '🏆 Интервью завершено!', uk: '🏆 Інтерв\'ю завершено!', be: '🏆 Інтэрв\'ю завершана!', kk: '🏆 Сұхбат аяқталды!', ro: '🏆 Interviu finalizat!', uz: '🏆 Intervyu tugadi!' },
+  'chat.interview_err':  { ru: 'Не удалось начать интервью', uk: 'Не вдалося почати інтерв\'ю', be: 'Не атрымалася пачаць інтэрв\'ю', kk: 'Сұхбатты бастау мүмкін болмады', ro: 'Interviul nu a putut începe', uz: 'Intervyuni boshlab bo\'lmadi' },
+  'chat.repeat':         { ru: 'Повтори за диктором', uk: 'Повтори за диктором', be: 'Паўтары за дыктарам', kk: 'Диктордан кейін қайталаңыз', ro: 'Repetă după vorbitor', uz: 'Diktordan keyin takrorlang' },
+  'chat.listen':         { ru: '▶ Послушать', uk: '▶ Послухати', be: '▶ Паслухаць', kk: '▶ Тыңдау', ro: '▶ Ascultă', uz: '▶ Tinglash' },
+  'chat.playing':        { ru: '🔊 Играет…', uk: '🔊 Грає…', be: '🔊 Грае…', kk: '🔊 Ойнауда…', ro: '🔊 Se redă…', uz: '🔊 Ijro etilmoqda…' },
+  'chat.next_phrase':    { ru: 'Следующая фраза →', uk: 'Наступна фраза →', be: 'Наступная фраза →', kk: 'Келесі фраза →', ro: 'Fraza următoare →', uz: 'Keyingi ibora →' },
+  'chat.mic_hint':       { ru: 'Нажми 🎤 — повтори фразу голосом', uk: 'Натисни 🎤 — повтори фразу голосом', be: 'Націсні 🎤 — паўтары фразу голасам', kk: '🎤 басыңыз — фразаны дауыспен қайталаңыз', ro: 'Apasă 🎤 — repetă fraza cu vocea', uz: '🎤 bosing — iborani ovoz bilan takrorlang' },
+  'chat.phrase_loading': { ru: 'Загрузка фразы…', uk: 'Завантаження фрази…', be: 'Загрузка фразы…', kk: 'Фраза жүктелуде…', ro: 'Se încarcă fraza…', uz: 'Ibora yuklanmoqda…' },
+  'chat.phrase_err':     { ru: 'Ошибка загрузки фразы', uk: 'Помилка завантаження фрази', be: 'Памылка загрузкі фразы', kk: 'Фразаны жүктеу қатесі', ro: 'Eroare la încărcarea frazei', uz: 'Iborani yuklash xatosi' },
+  'chat.missed':         { ru: 'пропущено', uk: 'пропущено', be: 'прапушчана', kk: 'өткізілді', ro: 'omis', uz: 'tashlab ketildi' },
+  'chat.no_mic':         { ru: 'Нет доступа к микрофону', uk: 'Немає доступу до мікрофона', be: 'Няма доступу да мікрафона', kk: 'Микрофонға қол жеткізу жоқ', ro: 'Fără acces la microfon', uz: 'Mikrofonga ruxsat yo\'q' },
+  'chat.no_speech':      { ru: 'Не удалось распознать речь', uk: 'Не вдалося розпізнати мовлення', be: 'Не атрымалася распазнаць маўленне', kk: 'Сөйлеуді тану мүмкін болмады', ro: 'Vorbirea nu a putut fi recunoscută', uz: 'Nutqni aniqlab bo\'lmadi' },
+  'chat.recording':      { ru: 'Запись…', uk: 'Запис…', be: 'Запіс…', kk: 'Жазылуда…', ro: 'Înregistrare…', uz: 'Yozilmoqda…' },
+  'chat.new':            { ru: 'Новый чат', uk: 'Новий чат', be: 'Новы чат', kk: 'Жаңа чат', ro: 'Chat nou', uz: 'Yangi chat' },
+  'chat.mock_desc':      { ru: '5 вопросов, разбор каждого ответа, итоговый скор', uk: '5 питань, розбір кожної відповіді, підсумковий скор', be: '5 пытанняў, разбор кожнага адказу, выніковы скор', kk: '5 сұрақ, әр жауапты талдау, қорытынды балл', ro: '5 întrebări, analiza fiecărui răspuns, scor final', uz: '5 savol, har bir javob tahlili, yakuniy ball' },
+  'chat.shadow_desc':    { ru: 'Слушай фразу — повторяй голосом — получай оценку', uk: 'Слухай фразу — повторюй голосом — отримуй оцінку', be: 'Слухай фразу — паўтарай голасам — атрымлівай адзнаку', kk: 'Фразаны тыңдаңыз — дауыспен қайталаңыз — баға алыңыз', ro: 'Ascultă fraza — repetă cu vocea — primește notă', uz: 'Iborani tinglang — ovoz bilan takrorlang — baho oling' },
+
+  // Settings extra
+  'settings.name':       { ru: 'Имя', uk: 'Ім\'я', be: 'Імя', kk: 'Аты', ro: 'Nume', uz: 'Ism' },
+  'settings.level':      { ru: 'Уровень', uk: 'Рівень', be: 'Узровень', kk: 'Деңгей', ro: 'Nivel', uz: 'Daraja' },
+  'settings.plan':       { ru: 'Тариф', uk: 'Тариф', be: 'Тарыф', kk: 'Тариф', ro: 'Plan', uz: 'Tarif' },
+  'settings.since':      { ru: 'В приложении с', uk: 'У застосунку з', be: 'У дадатку з', kk: 'Қосымшада:', ro: 'În aplicație din', uz: 'Ilovada:' },
+  'settings.checkin_hint': { ru: 'Вопросы будут на эту тему — Work meetings, Travel, Technology…', uk: 'Питання будуть на цю тему — Work meetings, Travel, Technology…', be: 'Пытанні будуць на гэтую тэму — Work meetings, Travel, Technology…', kk: 'Сұрақтар осы тақырыпта болады — Work meetings, Travel…', ro: 'Întrebările vor fi pe această temă — Work meetings, Travel…', uz: 'Savollar shu mavzuda bo\'ladi — Work meetings, Travel…' },
+  'settings.bot':        { ru: 'Бот', uk: 'Бот', be: 'Бот', kk: 'Бот', ro: 'Bot', uz: 'Bot' },
+
   // Generic
   'loading':             { ru: 'Загрузка...', uk: 'Завантаження...', be: 'Загрузка...', kk: 'Жүктелуде...', ro: 'Se încarcă...', uz: 'Yuklanmoqda...' },
   'error':               { ru: 'Ошибка. Попробуй ещё раз.', uk: 'Помилка. Спробуй ще раз.', be: 'Памылка. Паспрабуй яшчэ раз.', kk: 'Қате. Қайталап көріңіз.', ro: 'Eroare. Încearcă din nou.', uz: 'Xato. Qaytadan urinib ko\'ring.' },
-}
+  'error_load':          { ru: 'Ошибка загрузки', uk: 'Помилка завантаження', be: 'Памылка загрузкі', kk: 'Жүктеу қатесі', ro: 'Eroare de încărcare', uz: 'Yuklash xatosi' },
+} satisfies Record<string, Record<Lang, string>>
 
-export function tStr(lang: string, key: string): string {
+export type StrKey = keyof typeof strings
+
+export function tStr(lang: string, key: StrKey): string {
   const entry = strings[key]
   if (!entry) return key
   return entry[(lang as Lang)] ?? entry['ru'] ?? key

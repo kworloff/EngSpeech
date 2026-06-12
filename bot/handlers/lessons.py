@@ -424,7 +424,7 @@ async def cb_course_quiz(call: CallbackQuery, user: User, session: AsyncSession,
     await call.message.bot.send_chat_action(call.message.chat.id, "typing")
 
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
-    quiz = await generate_course_final_quiz(course.title, course.topics or [], user.level, use_pro=use_pro)
+    quiz = await generate_course_final_quiz(course.title, course.topics or [], user.level, use_pro=use_pro, native_lang=user.native_lang or "ru")
     if not quiz:
         await call.message.answer("Не получилось собрать квиз. Попробуй ещё раз.")
         return
@@ -512,7 +512,7 @@ async def _start_lesson(target, user: User, session: AsyncSession, state: FSMCon
     """target = Message or CallbackQuery.message"""
     await target.bot.send_chat_action(target.chat.id, "typing")
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
-    lesson = await generate_lesson(topic, user.level, use_pro=use_pro)
+    lesson = await generate_lesson(topic, user.level, use_pro=use_pro, native_lang=user.native_lang or "ru")
     if not lesson:
         await target.answer("Не получилось сгенерировать урок. Попробуй ещё раз.")
         return
@@ -972,6 +972,7 @@ async def handle_lesson_answer(
         expected=expected,
         user_answer=message.text,
         topic=topic,
+        native_lang=user.native_lang or "ru",
     )
     await _process_result(message, state, user, session, correct, feedback, expected)
 

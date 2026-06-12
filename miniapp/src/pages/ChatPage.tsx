@@ -16,6 +16,7 @@ import {
   transcribeAudio,
 } from '../api/chat'
 import type { ChatMessage, InterviewTrack, Scenario, ShadowResult } from '../api/chat'
+import { useLang } from '../i18n/LangContext'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -47,6 +48,7 @@ function parseSegments(text: string): Segment[] {
 }
 
 function BotBubble({ text, isReport }: { text: string; isReport?: boolean }) {
+  const { t } = useLang()
   const [revealed, setRevealed] = useState(false)
   const segments = parseSegments(text)
   const hasSpoiler = segments.some((s) => s.kind === 'spoiler')
@@ -62,7 +64,7 @@ function BotBubble({ text, isReport }: { text: string; isReport?: boolean }) {
       )}
       {hasSpoiler && !revealed && (
         <button className="spoiler-btn" onClick={() => setRevealed(true)}>
-          🇷🇺 Показать перевод
+          {t('chat.show_tr')}
         </button>
       )}
     </div>
@@ -80,10 +82,11 @@ function TrackSheet({
   onSelect: (id: string) => void
   onClose: () => void
 }) {
+  const { t } = useLang()
   return (
     <div className="sheet-overlay" onClick={onClose}>
       <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-title">Выбери трек интервью</div>
+        <div className="sheet-title">{t('chat.pick_track')}</div>
         {tracks.map((t) => (
           <button key={t.id} className="scenario-row" onClick={() => onSelect(t.id)}>
             <span className="scenario-emoji">{t.emoji}</span>
@@ -115,15 +118,16 @@ function ScenarioSheet({
   onShadowing: () => void
   onClose: () => void
 }) {
+  const { t } = useLang()
   return (
     <div className="sheet-overlay" onClick={onClose}>
       <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-title">Выбери режим</div>
+        <div className="sheet-title">{t('chat.pick_mode')}</div>
         <button className={`scenario-row ${!current ? 'active' : ''}`} onClick={() => onSelect(null)}>
           <span className="scenario-emoji">💬</span>
           <div className="scenario-info">
-            <div className="scenario-name">Свободный чат</div>
-            <div className="scenario-desc">Говори на любые темы, бот исправляет и помогает</div>
+            <div className="scenario-name">{t('chat.free')}</div>
+            <div className="scenario-desc">{t('chat.free_desc')}</div>
           </div>
           {!current && <span className="scenario-check">✓</span>}
         </button>
@@ -145,14 +149,14 @@ function ScenarioSheet({
           <span className="scenario-emoji">💼</span>
           <div className="scenario-info">
             <div className="scenario-name">Mock Interview</div>
-            <div className="scenario-desc">5 вопросов, разбор каждого ответа, итоговый скор</div>
+            <div className="scenario-desc">{t('chat.mock_desc')}</div>
           </div>
         </button>
         <button className="scenario-row" onClick={onShadowing}>
           <span className="scenario-emoji">🎙</span>
           <div className="scenario-info">
             <div className="scenario-name">Shadowing</div>
-            <div className="scenario-desc">Слушай фразу — повторяй голосом — получай оценку</div>
+            <div className="scenario-desc">{t('chat.shadow_desc')}</div>
           </div>
         </button>
       </div>
@@ -165,6 +169,7 @@ function ScenarioSheet({
 type Mode = 'chat' | 'interview' | 'shadowing'
 
 export default function ChatPage() {
+  const { t } = useLang()
   const [messages, setMessages] = useState<(ChatMessage & { isReport?: boolean })[]>([])
   const [scenarioId, setScenarioId] = useState<string | null>(null)
   const [scenarios, setScenarios] = useState<Scenario[]>([])
@@ -228,7 +233,7 @@ export default function ChatPage() {
       setShadowPhrase(phrase)
       setShadowAudioB64(audio)
     } catch {
-      showToast('Ошибка загрузки фразы')
+      showToast(t('chat.phrase_err'))
       setMode('chat')
     } finally {
       setShadowLoading(false)
@@ -246,7 +251,7 @@ export default function ChatPage() {
       setShadowPhrase(phrase)
       setShadowAudioB64(audio)
     } catch {
-      showToast('Ошибка загрузки фразы')
+      showToast(t('chat.phrase_err'))
     } finally {
       setShadowLoading(false)
     }
@@ -304,7 +309,7 @@ export default function ChatPage() {
       setIvQnum(qnum)
       setMessages([{ role: 'assistant', text: question }])
     } catch {
-      showToast('Не удалось начать интервью')
+      showToast(t('chat.interview_err'))
       setMode('chat')
     } finally {
       setStreaming(false)
@@ -334,7 +339,7 @@ export default function ChatPage() {
       } else {
         setStreaming(false)
         setStreamingText('')
-        showToast('Ошибка соединения')
+        showToast(t('chat.conn_err'))
       }
     })
   }
@@ -364,11 +369,11 @@ export default function ChatPage() {
         ])
         setStreamingText('')
         setStreaming(false)
-        showToast('🏆 Интервью завершено!')
+        showToast(t('chat.interview_done'))
       } else {
         setStreaming(false)
         setStreamingText('')
-        showToast('Ошибка соединения')
+        showToast(t('chat.conn_err'))
       }
     })
   }
@@ -426,7 +431,7 @@ export default function ChatPage() {
             }
           }
         } catch {
-          showToast('Не удалось распознать речь')
+          showToast(t('chat.no_speech'))
         } finally {
           setTranscribing(false)
         }
@@ -436,7 +441,7 @@ export default function ChatPage() {
       mediaRef.current = mr
       setRecording(true)
     } catch {
-      showToast('Нет доступа к микрофону')
+      showToast(t('chat.no_mic'))
     }
   }
 
@@ -445,10 +450,10 @@ export default function ChatPage() {
   const currentScenario = scenarios.find((s) => s.id === scenarioId)
 
   const headerTitle =
-    mode === 'interview' ? `💼 Интервью — Q ${ivQnum}/${ivTotal}`
+    mode === 'interview' ? `💼 ${t('chat.interview')} — Q ${ivQnum}/${ivTotal}`
     : mode === 'shadowing' ? '🎙 Shadowing'
     : currentScenario ? `${currentScenario.emoji} ${currentScenario.name}`
-    : '💬 Свободный чат'
+    : `💬 ${t('chat.free')}`
 
   return (
     <div className="chat-page">
@@ -463,7 +468,7 @@ export default function ChatPage() {
           <span className="chat-mode-name">{headerTitle}</span>
           {mode === 'chat' && <span className="chat-mode-arrow">⌄</span>}
         </button>
-        <button className="chat-newchat-btn" onClick={handleNewChat} title="Новый чат">
+        <button className="chat-newchat-btn" onClick={handleNewChat} title={t('chat.new')}>
           ✎
         </button>
       </div>
@@ -472,18 +477,18 @@ export default function ChatPage() {
       {mode === 'shadowing' && (
         <div className="shadow-area">
           {shadowLoading ? (
-            <div className="shadow-loading">Загрузка фразы…</div>
+            <div className="shadow-loading">{t('chat.phrase_loading')}</div>
           ) : shadowPhrase ? (
             <>
               <div className="shadow-phrase-card">
-                <div className="shadow-label">Повтори за диктором</div>
+                <div className="shadow-label">{t('chat.repeat')}</div>
                 <div className="shadow-phrase">{shadowPhrase}</div>
                 <button
                   className={`shadow-play-btn ${shadowPlaying ? 'playing' : ''}`}
                   onClick={playPhrase}
                   disabled={shadowPlaying || !shadowAudioB64}
                 >
-                  {shadowPlaying ? '🔊 Играет…' : '▶ Послушать'}
+                  {shadowPlaying ? t('chat.playing') : t('chat.listen')}
                 </button>
               </div>
 
@@ -497,18 +502,18 @@ export default function ChatPage() {
                     <div className="shadow-errors">
                       {shadowResult.wrong_words.map((w, i) => (
                         <span key={i} className="shadow-error-chip">
-                          {w.includes('→') ? w : `${w} — пропущено`}
+                          {w.includes('→') ? w : `${w} — ${t('chat.missed')}`}
                         </span>
                       ))}
                     </div>
                   )}
                   <button className="shadow-next-btn" onClick={loadNextShadowPhrase}>
-                    Следующая фраза →
+                    {t('chat.next_phrase')}
                   </button>
                 </div>
               ) : (
                 <div className="shadow-hint">
-                  Нажми 🎤 — повтори фразу голосом
+                  {t('chat.mic_hint')}
                 </div>
               )}
             </>
@@ -522,12 +527,10 @@ export default function ChatPage() {
           <div className="chat-empty">
             <div className="chat-empty-icon">{mode === 'interview' ? '💼' : '💬'}</div>
             <div className="chat-empty-title">
-              {mode === 'interview' ? 'Mock Interview' : 'Начни разговор'}
+              {mode === 'interview' ? 'Mock Interview' : t('chat.start_title')}
             </div>
             <div className="chat-empty-hint">
-              {mode === 'interview'
-                ? 'Нажми ⌄ в шапке → Mock Interview → выбери трек'
-                : 'Пиши по-английски — бот исправит ошибки и поможет говорить лучше'}
+              {mode === 'interview' ? t('chat.interview_hint') : t('chat.start_hint')}
             </div>
           </div>
         )}
@@ -559,7 +562,7 @@ export default function ChatPage() {
         </button>
         <textarea
           className="chat-input"
-          placeholder={recording ? 'Запись…' : 'Write in English…'}
+          placeholder={recording ? t('chat.recording') : 'Write in English…'}
           value={input}
           onChange={(e) => {
             setInput(e.target.value)

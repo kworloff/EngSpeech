@@ -208,7 +208,7 @@ async def msg_checkin_answer(message: Message, user: User, session: AsyncSession
 
     await message.bot.send_chat_action(message.chat.id, "typing")
     try:
-        feedback = await evaluate_checkin_answer(questions[current], answer, user.level)
+        feedback = await evaluate_checkin_answer(questions[current], answer, user.level, native_lang=user.native_lang or "ru")
     except Exception:
         feedback = "✅ Ответ принят!"
 

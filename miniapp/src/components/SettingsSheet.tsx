@@ -84,28 +84,28 @@ export default function SettingsSheet({ open, onClose }: Props) {
         </div>
 
         {!data ? (
-          <div className="sheet-loading">Загрузка...</div>
+          <div className="sheet-loading">{t('loading')}</div>
         ) : (
           <div className="sheet-body">
 
             {/* Profile */}
             <div className="settings-section">
-              <div className="settings-label">Профиль</div>
+              <div className="settings-label">{t('settings.profile')}</div>
               <div className="settings-rows">
                 <div className="settings-row">
-                  <span className="sr-key">Имя</span>
+                  <span className="sr-key">{t('settings.name')}</span>
                   <span className="sr-val">{data.first_name}</span>
                 </div>
                 <div className="settings-row">
-                  <span className="sr-key">Уровень</span>
+                  <span className="sr-key">{t('settings.level')}</span>
                   <span className="sr-val">{data.level} · {LEVEL_LABELS[data.level] ?? data.level}</span>
                 </div>
                 <div className="settings-row">
-                  <span className="sr-key">Тариф</span>
+                  <span className="sr-key">{t('settings.plan')}</span>
                   <span className="sr-val sr-accent">{PLAN_LABELS[data.subscription] ?? data.subscription}</span>
                 </div>
                 <div className="settings-row no-border">
-                  <span className="sr-key">В приложении с</span>
+                  <span className="sr-key">{t('settings.since')}</span>
                   <span className="sr-val">{data.created_at}</span>
                 </div>
               </div>
@@ -113,17 +113,17 @@ export default function SettingsSheet({ open, onClose }: Props) {
 
             {/* Notifications */}
             <div className="settings-section">
-              <div className="settings-label">Уведомления</div>
+              <div className="settings-label">{t('settings.notify')}</div>
               <div className="settings-rows">
                 <div className="settings-row no-border">
                   <div>
-                    <div className="sr-val">Напоминания от бота</div>
-                    <div className="sr-key" style={{ marginTop: 2 }}>Ежедневные задания и стрик</div>
+                    <div className="sr-val">{t('settings.notify')}</div>
+                    <div className="sr-key" style={{ marginTop: 2 }}>{t('settings.notify_sub')}</div>
                   </div>
                   <button
                     className={`toggle ${notify ? 'on' : ''}`}
                     onClick={toggleNotify}
-                    aria-label="Уведомления"
+                    aria-label={t('settings.notify')}
                   >
                     <span className="toggle-thumb" />
                   </button>
@@ -152,8 +152,8 @@ export default function SettingsSheet({ open, onClose }: Props) {
 
             {/* Checkin topic */}
             <div className="settings-section">
-              <div className="settings-label">Тема чек-ина</div>
-              <div className="settings-hint">Вопросы будут на эту тему — Work meetings, Travel, Technology…</div>
+              <div className="settings-label">{t('settings.checkin')}</div>
+              <div className="settings-hint">{t('settings.checkin_hint')}</div>
               <input
                 className="settings-input"
                 placeholder="General English"
@@ -169,14 +169,14 @@ export default function SettingsSheet({ open, onClose }: Props) {
 
             {/* Support */}
             <div className="settings-section">
-              <div className="settings-label">Поддержка</div>
+              <div className="settings-label">{t('settings.support')}</div>
               <div className="settings-rows">
                 <div className="settings-row">
-                  <span className="sr-key">Бот</span>
+                  <span className="sr-key">{t('settings.bot')}</span>
                   <span className="sr-val">@engspeech_bot</span>
                 </div>
                 <div className="settings-row no-border">
-                  <span className="sr-key">Поддержка</span>
+                  <span className="sr-key">{t('settings.support')}</span>
                   <span className="sr-val">@EngSpeech_support_bot</span>
                 </div>
               </div>

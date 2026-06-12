@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.filters.admin import ADMIN_ID
-from bot.texts.strings import t
+from bot.texts.strings import all_variants, t
 from db.models import SubscriptionPlan, User
 from services.vocab_service import get_word_count
 from services.xp_service import get_progress, progress_bar
@@ -41,31 +41,31 @@ PLAN_LABELS = {
 }
 
 
-def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False, notify_on: bool = True, has_level: bool = True, is_paid: bool = False) -> InlineKeyboardMarkup:
+def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False, notify_on: bool = True, has_level: bool = True, is_paid: bool = False, lang: str = "ru") -> InlineKeyboardMarkup:
     rows = [
         [InlineKeyboardButton(
-            text="🔗 Поделиться ссылкой",
+            text=t(lang, "pf_share"),
             switch_inline_query=ref_link,
             style="primary",
         )],
         [InlineKeyboardButton(
-            text="📋 Скопировать ссылку",
+            text=t(lang, "pf_copy"),
             callback_data="profile:copy_ref",
         )],
         [InlineKeyboardButton(
-            text="🪙 Купить токены",
+            text=t(lang, "pf_tokens"),
             callback_data="tokens:menu",
         )],
         [InlineKeyboardButton(
-            text="🎁 Подарить подписку другу",
+            text=t(lang, "pf_gift"),
             callback_data="gift:menu",
         )],
         [InlineKeyboardButton(
-            text="🔔 Уведомления: вкл" if notify_on else "🔕 Уведомления: выкл",
+            text=t(lang, "pf_notify_on") if notify_on else t(lang, "pf_notify_off"),
             callback_data="profile:notify:toggle",
         )],
         [InlineKeyboardButton(
-            text="🌍 Язык обучения",
+            text=t(lang, "btn_change_lang"),
             callback_data="profile:lang",
         )],
     ]
@@ -80,7 +80,7 @@ def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False,
         )])
     if has_level:
         rows.append([InlineKeyboardButton(
-            text="📸 Карточка прогресса",
+            text=t(lang, "pf_story"),
             callback_data="story:menu",
         )])
     if is_admin or is_premium:
@@ -97,7 +97,7 @@ def _profile_kb(ref_link: str, is_admin: bool = False, is_premium: bool = False,
         )])
     elif not is_premium:
         rows.append([InlineKeyboardButton(
-            text="💎 Оформить подписку",
+            text=t(lang, "pf_subscribe"),
             callback_data="profile:plans",
             style="success",
         )])
@@ -200,7 +200,7 @@ async def menu_profile(message: Message, user: User, session: AsyncSession) -> N
     has_level = user.level not in (None, "unknown")
     await message.answer(
         text,
-        reply_markup=_profile_kb(ref_link, is_admin=user.id == ADMIN_ID, is_premium=is_premium, notify_on=notify_on, has_level=has_level, is_paid=is_paid),
+        reply_markup=_profile_kb(ref_link, is_admin=user.id == ADMIN_ID, is_premium=is_premium, notify_on=notify_on, has_level=has_level, is_paid=is_paid, lang=user.native_lang or "ru"),
         disable_web_page_preview=True,
     )
 
@@ -210,8 +210,7 @@ async def cb_copy_ref(call: CallbackQuery, user: User) -> None:
     await call.answer()
     ref_link = f"https://t.me/{BOT_USERNAME}?start=ref_{user.id}"
     await call.message.answer(
-        f"🔗 Твоя реферальная ссылка:\n\n<code>{ref_link}</code>\n\n"
-        f"<i>Нажми на ссылку чтобы скопировать</i>",
+        t(user.native_lang or "ru", "copy_ref").format(link=ref_link),
         disable_web_page_preview=True,
     )
 
@@ -229,6 +228,7 @@ async def cb_notify_toggle(call: CallbackQuery, user: User, session: AsyncSessio
     is_premium = user.subscription == SubscriptionPlan.PREMIUM
     is_paid = user.subscription != SubscriptionPlan.FREE
     has_level = user.level not in (None, "unknown")
+    lang = user.native_lang or "ru"
     try:
         await call.message.edit_reply_markup(
             reply_markup=_profile_kb(
@@ -238,12 +238,12 @@ async def cb_notify_toggle(call: CallbackQuery, user: User, session: AsyncSessio
                 notify_on=mem["notify_enabled"],
                 has_level=has_level,
                 is_paid=is_paid,
+                lang=lang,
             )
         )
     except Exception:
         pass
-    status = "включены 🔔" if mem["notify_enabled"] else "выключены 🔕"
-    await call.answer(f"Уведомления {status}", show_alert=True)
+    await call.answer(t(lang, "notify_alert_on" if mem["notify_enabled"] else "notify_alert_off"), show_alert=True)
 
 
 @router.callback_query(F.data == "profile:lang")

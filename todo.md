@@ -985,10 +985,11 @@ Free — полный paywall: апгрейд или токены. Basic при 
 
 ### 17.4 Mini App локализация
 
-- [ ] `react-i18next` — стандартный пакет для React i18n
-- [ ] `miniapp/src/i18n/` — JSON-файлы `ru.json`, `uk.json`, `be.json`, `kk.json`, `ro.json`
-- [ ] Язык берётся из `window.Telegram.WebApp.initDataUnsafe.user.language_code` или из профиля через API
-- [ ] Все строки в компонентах через `t('key')`
+- [x] Своя лёгкая i18n-система вместо react-i18next: `miniapp/src/i18n/strings.ts` + `LangContext.tsx` (~0 KB зависимостей)
+- [x] Язык берётся из `window.Telegram.WebApp.initDataUnsafe.user.language_code`, затем перекрывается профилем через API
+- [x] Навбар, DailyPage, ToolsPage, GamesPage — строки через `t('key')`
+- [ ] VocabPage, ProgressPage, CoursesPage, PlansPage, ChatPage — строки ещё захардкожены на русском
+- [ ] SettingsSheet: заголовки секций «Профиль/Уведомления/Поддержка», «Загрузка...», подписи строк — захардкожены, хотя ключи `settings.profile/notify/support` уже есть в strings.ts (просто не подключены)
 
 ### 17.5 Казахский — отдельный кейс
 
@@ -1033,5 +1034,20 @@ Free — полный paywall: апгрейд или токены. Basic при 
 - [x] `native_lang` во все daily функции и игровые генераторы
 - [x] `native_lang` в `analyze_image()` — перевод по фото
 - [x] `PATCH /progress/settings` принимает `native_lang`, синхронизация бот ↔ Mini App через БД
-- [ ] Тексты кнопок и меню бота локализовать через `t(lang, key)` — `strings.py` готов, нужно подключить в handlers
+- [x] Тексты кнопок и меню бота локализованы через `t(lang, key)` + `all_variants()` в F.text фильтрах (2026-06-12)
 - [ ] A/B тест: украинские пользователи → новый онбординг → замерить конверсию
+
+### 17.8 Оптимизация и доработка локализации (ревизия 2026-06-12)
+
+**Mini App:**
+- [ ] Кэшировать `native_lang` в `localStorage` — сейчас при каждом открытии UI мигает: сначала угадывание по Telegram language_code, потом через ~0.5–1с язык перескакивает после ответа `getSettings()`. localStorage даст мгновенный правильный язык с первого кадра
+- [ ] Подключить уже существующие, но неиспользуемые ключи: `settings.profile/notify/notify_sub/checkin/support`, весь блок `vocab.*`, `courses.*` — словарь переведён, компоненты не подключены
+- [ ] Типизация ключей: `type StrKey = keyof typeof strings` в `tStr()` — опечатка в ключе сейчас молча возвращает сам ключ вместо ошибки компиляции
+- [ ] Локализовать оставшиеся страницы: VocabPage, ProgressPage, CoursesPage, PlansPage, ChatPage
+- [ ] Убрать дублирование TG_LANG_MAP: та же мапа захардкожена в `LangContext.tsx` и в `bot/texts/strings.py`
+
+**Бот:**
+- [ ] Удалить мёртвые ключи `btn_chat`…`btn_learn` из `strings.py` — полные дубли `menu_*` ключей, нигде не используются
+- [ ] Тела сообщений бота всё ещё на русском: ответы /help, меню словаря, тексты профиля, тарифов, онбординг после welcome — локализован только каркас (меню, welcome, лимиты, ошибки)
+- [ ] `native_lang` в `generate_lesson()`, `generate_checkin()` (дубль из 17.1, ключевой пробел: уроки и чек-ины идут на русском даже у uk/kk юзеров)
+- [ ] Push-уведомления scheduler.py — на русском для всех

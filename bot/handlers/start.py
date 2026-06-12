@@ -4,7 +4,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InlineKeyboardBut
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.keyboards.main_kb import info_kb, learn_menu_kb, main_menu, miniapp_btn, onboarding_start, practice_menu_kb, upgrade_inline, upsell_nudge_kb
-from bot.texts.strings import LANGS, TG_LANG_MAP, t
+from bot.texts.strings import LANGS, TG_LANG_MAP, all_variants, t
 from db.models import CefrLevel, User
 from services.funnel_service import log_event
 from services.xp_service import get_progress, progress_bar

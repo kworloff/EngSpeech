@@ -1,4 +1,4 @@
-from bot.texts.strings import all_variants
+from bot.texts.strings import all_variants, t
 import csv
 import io
 
@@ -41,13 +41,9 @@ _review_sessions: dict[int, list[int]] = {}
 
 # ── Menu ──────────────────────────────────────────────────────────────────────
 
-def _vocab_menu_text(word_count: int, due_count: int) -> str:
-    due_text = f"  |  🔔 к повторению: <b>{due_count}</b>" if due_count else ""
-    return (
-        f"📚 <b>Мой словарь</b>\n\n"
-        f"Слов сохранено: <b>{word_count}</b>{due_text}\n\n"
-        "<i>Используй кнопки ниже для управления словарём.</i>"
-    )
+def _vocab_menu_text(word_count: int, due_count: int, lang: str = "ru") -> str:
+    due_text = t(lang, "vocab_due").format(n=due_count) if due_count else ""
+    return t(lang, "vocab_menu").format(count=word_count, due=due_text)
 
 
 @router.message(F.text.in_(all_variants("menu_vocab")))
@@ -55,7 +51,7 @@ async def menu_vocabulary(message: Message, user: User, session: AsyncSession) -
     word_count = await get_word_count(session, user.id)
     due_count = await get_due_count(session, user.id)
     kb = vocab_menu(word_count, due_count)
-    await message.answer(_vocab_menu_text(word_count, due_count), reply_markup=kb)
+    await message.answer(_vocab_menu_text(word_count, due_count, user.native_lang or "ru"), reply_markup=kb)
 
 
 @router.callback_query(F.data == "vocab:menu")
@@ -65,7 +61,7 @@ async def cb_vocab_menu(call: CallbackQuery, user: User, session: AsyncSession) 
     due_count = await get_due_count(session, user.id)
     kb = vocab_menu(word_count, due_count)
     try:
-        await call.message.edit_text(_vocab_menu_text(word_count, due_count), reply_markup=kb)
+        await call.message.edit_text(_vocab_menu_text(word_count, due_count, user.native_lang or "ru"), reply_markup=kb)
     except TelegramBadRequest:
         pass
 

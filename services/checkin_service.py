@@ -2,6 +2,7 @@ import json
 import re
 
 from core.config import settings
+from bot.texts.strings import LANG_FULL
 from services.ai_service import _post_completion
 
 
@@ -37,8 +38,9 @@ Example output:
     return [l for l in lines if l][:3]
 
 
-async def evaluate_checkin_answer(question: str, answer: str, level: str) -> str:
+async def evaluate_checkin_answer(question: str, answer: str, level: str, native_lang: str = "ru") -> str:
     """Return brief feedback on a check-in answer (grammar, vocabulary, naturalness)."""
+    lang_name = LANG_FULL.get(native_lang, "Russian")
     prompt = f"""You are an English tutor. Give brief, encouraging feedback on the student's answer.
 
 Student level: {level}
@@ -51,7 +53,7 @@ Feedback format (Telegram HTML, 3–5 lines max):
 3. Vocabulary: suggest 1 better/more natural word/phrase if applicable
 4. Naturalness: rate the overall flow (Natural / Almost natural / Could sound more natural)
 
-End with a short encouraging note in Russian (1 line): 🇷🇺 <i>...</i>
+End with a short encouraging note in {lang_name} (1 line): <i>...</i>
 
 Use only <b>, <i> HTML tags. Keep it concise."""
 

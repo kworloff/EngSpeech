@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react'
 import { createInvoice, getPlans, getReferral } from '../api/payments'
 import type { Plan, PlansInfo, Referral } from '../api/payments'
 import { copyToClipboard, openInvoice, openTelegramLink } from '../tg'
+import { useLang } from '../i18n/LangContext'
 
 const PLAN_LABELS: Record<string, string> = {
-  free: 'Бесплатный', basic: 'Basic', pro: 'Pro', pro_year: 'Pro (год)', premium: 'Premium',
+  basic: 'Basic', pro: 'Pro', pro_year: 'Pro (год)', premium: 'Premium',
 }
 
 const DUOLINGO_NOTE = 'Duolingo Super — 750 ₽/мес'
 
 export default function PlansPage({ onBack }: { onBack: () => void }) {
+  const { t } = useLang()
   const [info, setInfo] = useState<PlansInfo | null>(null)
   const [referral, setReferral] = useState<Referral | null>(null)
   const [buying, setBuying] = useState<string | null>(null)
@@ -32,16 +34,16 @@ export default function PlansPage({ onBack }: { onBack: () => void }) {
       openInvoice(url, (status) => {
         setBuying(null)
         if (status === 'paid') {
-          showToast('✓ Оплата прошла! Подписка активирована.')
+          showToast(t('plans.paid'))
           getPlans().then(setInfo)
         } else if (status === 'cancelled') {
           // silent
         } else if (status === 'failed') {
-          showToast('Ошибка оплаты. Попробуй ещё раз.')
+          showToast(t('plans.pay_err'))
         }
       })
     } catch {
-      showToast('Не удалось создать счёт. Попробуй позже.')
+      showToast(t('plans.invoice_err'))
       setBuying(null)
     }
   }
@@ -49,7 +51,7 @@ export default function PlansPage({ onBack }: { onBack: () => void }) {
   function handleCopyLink() {
     if (!referral) return
     copyToClipboard(referral.link)
-    showToast('Ссылка скопирована!')
+    showToast(t('plans.link_copied'))
   }
 
   function handleShareLink() {
@@ -60,20 +62,20 @@ export default function PlansPage({ onBack }: { onBack: () => void }) {
     openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(referral.link)}&text=${text}`)
   }
 
-  if (!info) return <div className="page-center">Загрузка...</div>
+  if (!info) return <div className="page-center">{t('loading')}</div>
 
   return (
     <div className="plans-page">
       {toast && <div className="plans-toast">{toast}</div>}
 
-      <button className="back-btn-top" onClick={onBack}>← Назад</button>
+      <button className="back-btn-top" onClick={onBack}>{t('daily.back')}</button>
 
       {/* Current plan */}
       <div className="plans-current">
-        <span className="plans-current-label">Твой план</span>
-        <span className="plans-current-value">{PLAN_LABELS[info.current_plan] ?? info.current_plan}</span>
+        <span className="plans-current-label">{t('plans.your')}</span>
+        <span className="plans-current-value">{info.current_plan === 'free' ? t('plans.free') : PLAN_LABELS[info.current_plan] ?? info.current_plan}</span>
         {info.subscription_until && (
-          <span className="plans-current-until">до {info.subscription_until}</span>
+          <span className="plans-current-until">{t('plans.until')} {info.subscription_until}</span>
         )}
       </div>
 
@@ -92,7 +94,7 @@ export default function PlansPage({ onBack }: { onBack: () => void }) {
 
       {/* Duolingo comparison */}
       <div className="plans-compare">
-        <div className="plans-compare-title">Почему EngSpeech?</div>
+        <div className="plans-compare-title">{t('plans.why')}</div>
         <div className="plans-compare-row"><span>✅ Живой AI-диалог</span><span className="compare-no">❌ Duolingo</span></div>
         <div className="plans-compare-row"><span>✅ Голосовая практика</span><span className="compare-no">❌ Duolingo</span></div>
         <div className="plans-compare-row"><span>✅ Разбор ошибок AI</span><span className="compare-no">❌ Duolingo</span></div>
@@ -102,7 +104,7 @@ export default function PlansPage({ onBack }: { onBack: () => void }) {
       {/* Referral */}
       {referral && (
         <div className="referral-card">
-          <div className="referral-title">Пригласи друга — получи бонус</div>
+          <div className="referral-title">{t('plans.ref_title')}</div>
           <div className="referral-desc">
             За каждого друга, купившего подписку, ты получаешь <b>+{referral.reward_days} дней</b> к своему плану.
           </div>
@@ -110,23 +112,23 @@ export default function PlansPage({ onBack }: { onBack: () => void }) {
           <div className="referral-stats">
             <div className="ref-stat">
               <div className="ref-stat-val">{referral.total}</div>
-              <div className="ref-stat-label">приглашено</div>
+              <div className="ref-stat-label">{t('plans.invited')}</div>
             </div>
             <div className="ref-stat">
               <div className="ref-stat-val">{referral.active}</div>
-              <div className="ref-stat-label">активных</div>
+              <div className="ref-stat-label">{t('plans.active')}</div>
             </div>
             <div className="ref-stat">
               <div className="ref-stat-val">{referral.active * referral.reward_days}</div>
-              <div className="ref-stat-label">дней получено</div>
+              <div className="ref-stat-label">{t('plans.days_got')}</div>
             </div>
           </div>
 
           <div className="referral-link">{referral.link}</div>
 
           <div className="referral-actions">
-            <button className="ref-btn" onClick={handleCopyLink}>Скопировать</button>
-            <button className="ref-btn primary" onClick={handleShareLink}>Поделиться</button>
+            <button className="ref-btn" onClick={handleCopyLink}>{t('tools.copy')}</button>
+            <button className="ref-btn primary" onClick={handleShareLink}>{t('plans.share')}</button>
           </div>
         </div>
       )}
@@ -142,12 +144,13 @@ function PlanCard({
   buying: boolean
   onBuy: () => void
 }) {
+  const { t } = useLang()
   const isPopular = plan.key === 'pro'
   const isYearly = plan.key === 'pro_year'
 
   return (
     <div className={`plan-card ${isCurrent ? 'current' : ''} ${isPopular ? 'popular' : ''}`}>
-      {isPopular && !isCurrent && <div className="plan-popular-badge">Популярный</div>}
+      {isPopular && !isCurrent && <div className="plan-popular-badge">{t('plans.popular')}</div>}
       {isYearly && <div className="plan-popular-badge save">–33%</div>}
 
       <div className="plan-card-top">
@@ -164,14 +167,14 @@ function PlanCard({
       <div className="plan-desc">{plan.description}</div>
 
       {isCurrent ? (
-        <div className="plan-current-tag">Текущий план</div>
+        <div className="plan-current-tag">{t('plans.current')}</div>
       ) : (
         <button
           className={`plan-buy-btn ${isPopular || isYearly ? 'primary' : ''}`}
           onClick={onBuy}
           disabled={buying}
         >
-          {buying ? '...' : `Купить за ${plan.stars} ★`}
+          {buying ? '...' : `${t('plans.buy_for')} ${plan.stars} ★`}
         </button>
       )}
     </div>

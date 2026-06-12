@@ -243,10 +243,11 @@ async def get_lesson(
     if lesson_idx > current_idx:
         raise HTTPException(status_code=403, detail="Lesson locked")
 
-    cache_key = (course_id, lesson_idx)
+    lang = user.native_lang or "ru"
+    cache_key = (course_id, lesson_idx, lang)
     if cache_key not in _lesson_cache:
         topic = topics[lesson_idx]
-        lesson = await generate_lesson(topic, course.level, use_pro=_use_pro(user))
+        lesson = await generate_lesson(topic, course.level, use_pro=_use_pro(user), native_lang=lang)
         if not lesson:
             raise HTTPException(status_code=503, detail="Failed to generate lesson")
         _lesson_cache[cache_key] = lesson
@@ -310,15 +311,17 @@ async def get_final_quiz(
     if not prog or prog.current_idx < total_topics:
         raise HTTPException(status_code=403, detail="Complete all lessons first")
 
-    if course_id not in _quiz_cache:
+    lang = user.native_lang or "ru"
+    quiz_key = (course_id, lang)
+    if quiz_key not in _quiz_cache:
         quiz = await generate_course_final_quiz(
-            course.title, _topics(course), course.level, use_pro=_use_pro(user),
+            course.title, _topics(course), course.level, use_pro=_use_pro(user), native_lang=lang,
         )
         if not quiz:
             raise HTTPException(status_code=503, detail="Failed to generate quiz")
-        _quiz_cache[course_id] = quiz
+        _quiz_cache[quiz_key] = quiz
 
-    return _quiz_cache[course_id]
+    return _quiz_cache[quiz_key]
 
 
 # ── POST /courses/{course_id}/final-quiz/finish ───────────────────────────────

@@ -1,11 +1,23 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 import type { ReactNode } from 'react'
-import { tStr } from './strings'
+import { tStr, TG_LANG_MAP, SUPPORTED_LANGS } from './strings'
+import type { StrKey } from './strings'
+
+const LS_KEY = 'engspeech_lang'
+
+function detectInitialLang(): string {
+  try {
+    const saved = localStorage.getItem(LS_KEY)
+    if (saved && SUPPORTED_LANGS.includes(saved)) return saved
+  } catch { /* private mode */ }
+  const tgLang: string = (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.language_code ?? ''
+  return TG_LANG_MAP[tgLang.slice(0, 2)] ?? 'ru'
+}
 
 interface LangContextValue {
   lang: string
   setLang: (l: string) => void
-  t: (key: string) => string
+  t: (key: StrKey) => string
 }
 
 const LangContext = createContext<LangContextValue>({
@@ -15,21 +27,15 @@ const LangContext = createContext<LangContextValue>({
 })
 
 export function LangProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<string>('ru')
-
-  useEffect(() => {
-    // Try to get language from Telegram WebApp user data first
-    const tgLang = (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.language_code ?? ''
-    const mapped: Record<string, string> = { uk: 'uk', be: 'be', kk: 'kk', ro: 'ro', uz: 'uz' }
-    const initial = mapped[tgLang?.slice(0, 2)] ?? 'ru'
-    setLangState(initial)
-  }, [])
+  const [lang, setLangState] = useState<string>(detectInitialLang)
 
   function setLang(l: string) {
+    if (!SUPPORTED_LANGS.includes(l)) return
     setLangState(l)
+    try { localStorage.setItem(LS_KEY, l) } catch { /* private mode */ }
   }
 
-  function t(key: string): string {
+  function t(key: StrKey): string {
     return tStr(lang, key)
   }
 

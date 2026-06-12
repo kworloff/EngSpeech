@@ -5,6 +5,7 @@ from aiogram import Bot
 from loguru import logger
 from sqlalchemy import func, select
 
+from bot.texts.strings import t
 from db.models import Promocode, SubscriptionPlan, User, Word
 from db.session import async_session_maker
 from services.context_store import _r as _main_redis
@@ -83,22 +84,22 @@ async def due_cards_loop(bot: Bot) -> None:
                 user_ids = [r[0] for r in rows]
                 cnt_map = {r[0]: r[1] for r in rows}
                 if user_ids:
-                    memories = (await session.execute(
-                        select(User.id, User.memory).where(User.id.in_(user_ids))
+                    user_rows = (await session.execute(
+                        select(User.id, User.memory, User.native_lang).where(User.id.in_(user_ids))
                     )).all()
-                    mem_map = {r[0]: r[1] for r in memories}
+                    mem_map = {r[0]: r[1] for r in user_rows}
+                    lang_map = {r[0]: (r[2] or "ru") for r in user_rows}
                 else:
                     mem_map = {}
+                    lang_map = {}
 
             for user_id, cnt in cnt_map.items():
                 if not notify_enabled(mem_map.get(user_id)):
                     continue
-                n = f"{cnt} {'слово' if cnt == 1 else 'слова' if 2 <= cnt <= 4 else 'слов'}"
+                lang = lang_map.get(user_id, "ru")
                 await _send_safe(
                     bot, user_id,
-                    f"🃏 <b>Время повторить слова!</b>\n\n"
-                    f"У тебя <b>{n}</b> готово к повторению.\n"
-                    f"Зайди в 📚 Словарь → Повторять сейчас.",
+                    t(lang, "push_due").format(n=cnt),
                 )
                 await asyncio.sleep(0.05)
         except Exception as e:
@@ -114,22 +115,20 @@ async def streak_reminder_loop(bot: Bot) -> None:
             today_utc = datetime.now(timezone.utc).date()
             async with async_session_maker() as session:
                 users = (await session.execute(
-                    select(User.id, User.streak, User.memory)
+                    select(User.id, User.streak, User.memory, User.native_lang)
                     .where(
                         User.streak > 0,
                         func.date(User.last_active) < today_utc,
                     )
                 )).all()
 
-            for user_id, streak, memory in users:
+            for user_id, streak, memory, native_lang in users:
                 if not notify_enabled(memory):
                     continue
-                days = f"{streak} {'день' if streak == 1 else 'дня' if 2 <= streak <= 4 else 'дней'}"
+                lang = native_lang or "ru"
                 await _send_safe(
                     bot, user_id,
-                    f"🔥 <b>Не потеряй стрик!</b>\n\n"
-                    f"Ты занимаешься уже <b>{days}</b> подряд — не прерывай серию.\n"
-                    f"Напиши пару фраз в 💬 Чат или повтори слова — этого достаточно.",
+                    t(lang, "push_streak").format(n=streak),
                 )
                 await asyncio.sleep(0.05)
         except Exception as e:
@@ -160,11 +159,13 @@ async def subscription_expiry_loop(bot: Bot) -> None:
                 if not notify_enabled(memory):
                     continue
                 name = plan_names.get(plan, plan)
+                # fetch native_lang separately (not part of this query)
+                async with async_session_maker() as _s:
+                    _u = await _s.get(User, user_id)
+                    lang = (_u.native_lang or "ru") if _u else "ru"
                 await _send_safe(
                     bot, user_id,
-                    f"⏰ <b>Подписка {name} заканчивается через 3 дня</b>\n\n"
-                    f"Срок: {until.strftime('%d.%m.%Y')}\n\n"
-                    f"Продли в разделе 💎 Тарифы чтобы не потерять безлимитный доступ.",
+                    t(lang, "push_expiry").format(plan=name, date=until.strftime('%d.%m.%Y')),
                 )
                 await asyncio.sleep(0.05)
         except Exception as e:
@@ -194,44 +195,28 @@ async def weekly_report_loop(bot: Bot) -> None:
             async with async_session_maker() as session:
                 users = (await session.execute(
                     select(User.id, User.xp, User.streak, User.level,
-                           User.activity_log, User.weak_topics, User.memory)
+                           User.activity_log, User.weak_topics, User.memory, User.native_lang)
                     .where(User.last_active.isnot(None))
                 )).all()
 
-            for user_id, xp, streak, level, activity_log, weak_topics, memory in users:
+            for user_id, xp, streak, level, activity_log, weak_topics, memory, native_lang in users:
                 if not notify_enabled(memory):
                     continue
                 log = activity_log or {}
                 msgs, active_days = _week_summary(log)
                 if msgs == 0:
-                    continue  # не было активности — не беспокоим
+                    continue
 
-                streak_line = f"🔥 Стрик: <b>{streak} дн.</b>\n" if streak > 1 else ""
-                weak_line = ""
-                if weak_topics:
-                    top = ", ".join(weak_topics[:3])
-                    weak_line = f"📌 Работаем над: <i>{top}</i>\n"
-
-                days_word = (
-                    "день" if active_days == 1
-                    else "дня" if 2 <= active_days <= 4
-                    else "дней"
-                )
-                msgs_word = (
-                    "сообщение" if msgs == 1
-                    else "сообщения" if 2 <= msgs <= 4
-                    else "сообщений"
-                )
+                lang = native_lang or "ru"
+                streak_line = t(lang, "push_weekly_streak").format(n=streak) if streak > 1 else ""
+                weak_line = t(lang, "push_weekly_weak").format(topics=", ".join(weak_topics[:3])) if weak_topics else ""
 
                 await _send_safe(
                     bot, user_id,
-                    f"📊 <b>Итоги недели</b>\n\n"
-                    f"💬 Написано: <b>{msgs} {msgs_word}</b>\n"
-                    f"📅 Активных дней: <b>{active_days} {days_word}</b>\n"
-                    f"{streak_line}"
-                    f"🎓 Уровень: <b>{level}</b>   ·   XP: <b>{xp}</b>\n"
-                    f"{weak_line}\n"
-                    f"Продолжай в том же духе — до следующей недели! 💪",
+                    t(lang, "push_weekly").format(
+                        msgs=msgs, days=active_days,
+                        streak_line=streak_line, level=level, xp=xp, weak_line=weak_line,
+                    ),
                 )
                 await asyncio.sleep(0.05)
         except Exception as e:
@@ -260,16 +245,15 @@ async def checkin_reminder_loop(bot: Bot) -> None:
                 if not notify_enabled(memory):
                     continue
                 if last_date == today:
-                    continue  # already done today
-                streak_line = ""
-                if streak > 0:
-                    days = f"{streak} {'день' if streak == 1 else 'дня' if 2 <= streak <= 4 else 'дней'}"
-                    streak_line = f"\n🔥 Стрик: {days}"
+                    continue
+                # fetch native_lang
+                async with async_session_maker() as _s:
+                    _u = await _s.get(User, user_id)
+                    lang = (_u.native_lang or "ru") if _u else "ru"
+                streak_line = t(lang, "push_checkin_streak").format(n=streak) if streak > 0 else ""
                 await _send_safe(
                     bot, user_id,
-                    f"🌅 <b>Время для Daily Check-in!</b>\n\n"
-                    f"Тема: <b>{topic}</b>{streak_line}\n\n"
-                    f"Зайди в 👤 Профиль → 🌅 Daily Check-in и ответь на 3 вопроса.",
+                    t(lang, "push_checkin").format(topic=topic, streak_line=streak_line),
                 )
                 await asyncio.sleep(0.05)
         except Exception as e:
@@ -296,15 +280,10 @@ async def free_upsell_loop(bot: Bot) -> None:
                 key = f"upsell:free_notify:{user_id}"
                 if await r.exists(key):
                     continue
-                await _send_safe(
-                    bot, user_id,
-                    "💎 <b>Открой полный EngSpeech</b>\n\n"
-                    "На бесплатном плане доступно только 5 сообщений в день.\n\n"
-                    "⚡ <b>Pro</b> — безлимит · GPT-5.4-nano · голосовые · "
-                    "оценка произношения · Shadowing Mode\n\n"
-                    "От <b>250 ₽/мес</b> — попробуй сегодня 👇\n\n"
-                    "/start → 💎 Тарифы",
-                )
+                async with async_session_maker() as _s:
+                    _u = await _s.get(User, user_id)
+                    lang = (_u.native_lang or "ru") if _u else "ru"
+                await _send_safe(bot, user_id, t(lang, "push_upsell"))
                 await r.setex(key, 3 * 86400, "1")  # кулдаун 3 дня
                 await asyncio.sleep(0.05)
         except Exception as e:
@@ -337,14 +316,10 @@ async def review_notify_loop(bot: Bot) -> None:
                 already = await r.exists(f"support:review_reward:{user_id}")
                 if already:
                     continue
-                await _send_safe(
-                    bot, user_id,
-                    "⭐ <b>Оставь отзыв — получи +1 день Pro!</b>\n\n"
-                    "Твоё мнение очень важно для нас.\n\n"
-                    "Напиши в @EngSpeech_support_bot честный отзыв о боте "
-                    "и мы сразу добавим тебе <b>1 бесплатный день Pro</b>.\n\n"
-                    "<i>Не чаще одного раза в 7 дней.</i>",
-                )
+                async with async_session_maker() as _s:
+                    _u = await _s.get(User, user_id)
+                    lang = (_u.native_lang or "ru") if _u else "ru"
+                await _send_safe(bot, user_id, t(lang, "push_review"))
                 await asyncio.sleep(0.05)
         except Exception as e:
             logger.warning(f"review_notify_loop error: {e}")
