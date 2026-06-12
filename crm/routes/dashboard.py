@@ -39,6 +39,12 @@ FEATURE_LABELS = {
     "miniapp_checkin": "✅ Mini App: чек-ин",
     "miniapp_courses": "📘 Mini App: курсы",
     "miniapp_vocab": "📚 Mini App: словарь",
+    "miniapp_grammar": "✍️ Mini App: грамматика",
+    "miniapp_improve": "✨ Mini App: улучшить текст",
+    "miniapp_image": "📸 Mini App: перевод фото",
+    "miniapp_game_minefield": "💣 Игра: Минное поле",
+    "miniapp_game_minefield_win": "🏆 Минное поле: победы",
+    "miniapp_game_minefield_loss": "💀 Минное поле: поражения",
 }
 
 LANG_TO_COUNTRY = {

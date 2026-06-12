@@ -145,11 +145,16 @@ export default function DailyPage() {
           />
         </div>
 
-        <button className="vocab-shortcut" onClick={() => navigate('/vocab')}>
-          <span>📚</span>
-          <span>Карточки — повторить слова</span>
-          <span className="vocab-shortcut-arrow">›</span>
-        </button>
+        <div className="shortcut-row">
+          <button className="vocab-shortcut" onClick={() => navigate('/vocab')}>
+            <span>📚</span>
+            <span>Карточки</span>
+          </button>
+          <button className="vocab-shortcut" onClick={() => navigate('/games')}>
+            <span>🎲</span>
+            <span>Игры</span>
+          </button>
+        </div>
       </div>
     )
   }

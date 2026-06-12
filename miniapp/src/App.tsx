@@ -5,6 +5,7 @@ import DailyPage from './pages/DailyPage'
 import CoursesPage from './pages/CoursesPage'
 import ChatPage from './pages/ChatPage'
 import ToolsPage from './pages/ToolsPage'
+import GamesPage from './pages/GamesPage'
 import HomeScreenBanner from './components/HomeScreenBanner'
 import './App.css'
 
@@ -59,6 +60,7 @@ function AppInner() {
         <Route path="/courses" element={<CoursesPage />} />
         <Route path="/chat" element={<ChatPage />} />
         <Route path="/tools" element={<ToolsPage />} />
+        <Route path="/games" element={<GamesPage />} />
         <Route path="/progress" element={<ProgressPage />} />
       </Routes>
 

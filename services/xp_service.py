@@ -43,6 +43,8 @@ XP_REWARDS = {
     "duel_win": 20,
     "duel_draw": 10,
     "duel_loss": 5,
+    "game_play": 5,
+    "game_win": 15,
 }
 
 # Штрафы
