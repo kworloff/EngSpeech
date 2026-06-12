@@ -8,6 +8,7 @@ from api.auth import get_tg_user
 from api.tracking import track
 from db.models import User
 from db.session import async_session_maker
+from services.ai_service import generate_patrol_messages
 from services.xp_service import award_custom_xp
 
 router = APIRouter(prefix="/games", tags=["games"])
@@ -171,6 +172,99 @@ MILESTONES = [
     (10, "mf_legend",  "👑 Легенда сапёрного дела", 100),
 ]
 
+# ══════════════════════════ Grammar Patrol ════════════════════════════════════
+
+# (текст с ошибкой, исправление, объяснение)
+PATROL_ERRORS = [
+    ("I am agree with you", "I agree with you", "Agree — глагол, «am» не нужен"),
+    ("He don't know the answer", "He doesn't know the answer", "3-е лицо ед. число — doesn't"),
+    ("I have 25 years old", "I am 25 years old", "Возраст — через to be, не have"),
+    ("It depends from the weather", "It depends on the weather", "Depend on, не from"),
+    ("I feel myself great today", "I feel great today", "Feel без myself — «чувствую себя» уже в глаголе"),
+    ("Can you borrow me ten dollars?", "Can you lend me ten dollars?", "Lend — давать в долг, borrow — брать"),
+    ("I very like this song", "I really like this song", "Very не используется с глаголами"),
+    ("We discussed about the plan", "We discussed the plan", "Discuss без about"),
+    ("She is more taller than me", "She is taller than me", "Двойное сравнение: или more, или -er"),
+    ("I didn't went to the party", "I didn't go to the party", "После didn't — начальная форма"),
+    ("I need some informations", "I need some information", "Information — неисчисляемое"),
+    ("He gave me good advices", "He gave me good advice", "Advice — неисчисляемое"),
+    ("How it works?", "How does it work?", "Вопрос требует does"),
+    ("I look forward to see you", "I look forward to seeing you", "Look forward to + -ing"),
+    ("I'm interesting in art", "I'm interested in art", "Interested — «мне интересно», interesting — «я интересный»"),
+    ("Let's make a photo here", "Let's take a photo here", "Take a photo, не make"),
+    ("I went to home early", "I went home early", "Home без to"),
+    ("I forgot my phone at home", "I left my phone at home", "Забыл где-то = left, forgot — забыл факт"),
+    ("Explain me this rule", "Explain this rule to me", "Explain something to someone"),
+    ("She is married with a doctor", "She is married to a doctor", "Married to, не with"),
+    ("I love listen music", "I love listening to music", "Listen to + -ing после love"),
+    ("I'm waiting you near the metro", "I'm waiting for you near the metro", "Wait for someone"),
+    ("On last week I was sick", "Last week I was sick", "Last week без предлога"),
+    ("Most of people like pizza", "Most people like pizza", "Most people или most of the people"),
+    ("I want that you help me", "I want you to help me", "Want + object + to-infinitive"),
+    ("If I will see him, I'll tell you", "If I see him, I'll tell you", "После if — настоящее время"),
+    ("He suggested me to go there", "He suggested going there", "Suggest + -ing, без объекта"),
+    ("That's a good news!", "That's good news!", "News — неисчисляемое, без артикля a"),
+    ("The party was great, I was boring", "The party was great, I wasn't bored", "Boring — скучный, bored — скучающий"),
+    ("It's depend on you", "It depends on you", "Depends — глагол, it's не нужно"),
+    ("Many peoples came to the concert", "Many people came to the concert", "People — уже множественное"),
+    ("This phone is more better", "This phone is better", "Better — уже сравнительная степень"),
+    ("I didn't saw that movie", "I didn't see that movie", "После didn't — начальная форма"),
+    ("I am here since Monday", "I have been here since Monday", "Since требует Perfect"),
+    ("Where you live now?", "Where do you live now?", "Вопрос требует do"),
+    ("I no have time today", "I don't have time today", "Отрицание через don't"),
+    ("She said me the truth", "She told me the truth", "Say без объекта-лица, tell someone"),
+    ("See you in Monday!", "See you on Monday!", "Дни недели — on"),
+    ("He is good in English", "He is good at English", "Good at something"),
+    ("I'm afraid from dogs", "I'm afraid of dogs", "Afraid of"),
+    ("Don't do a mistake", "Don't make a mistake", "Make a mistake, не do"),
+    ("We winned the game!", "We won the game!", "Win → won, неправильный глагол"),
+    ("Open the light, please", "Turn on the light, please", "Свет включают — turn on"),
+    ("He is sportsman", "He is a sportsman", "Профессия — с артиклем a"),
+    ("I'll call to you tomorrow", "I'll call you tomorrow", "Call без to"),
+]
+
+# Чистые сообщения. Часть — «приманки»: выглядят подозрительно, но правильные
+PATROL_CLEAN = [
+    ("Hey, how's it going?", ""),
+    ("I just got back from the gym", ""),
+    ("Did you watch the match last night?", ""),
+    ("Let's grab coffee tomorrow", ""),
+    ("I'm working from home today", ""),
+    ("Can't wait for the weekend!", ""),
+    ("I finally finished that book", ""),
+    ("My cat knocked over a plant again", ""),
+    ("Traffic was terrible this morning", ""),
+    ("That movie was better than I expected", ""),
+    ("Anyone up for pizza tonight?", ""),
+    ("I need to buy a new laptop", ""),
+    ("Happy birthday, mate!", ""),
+    ("Send me the link, please", ""),
+    ("Just landed in Berlin", ""),
+    ("The meeting got moved to Friday", ""),
+    ("See you at seven then", ""),
+    ("I'm thinking about learning Spanish", ""),
+    ("Thanks for your help yesterday", ""),
+    ("Let me know when you're free", ""),
+    # приманки
+    ("If I were you, I'd take that job", "Приманка! If I were — правильное сослагательное наклонение"),
+    ("I've been working here for five years", "Приманка! Present Perfect Continuous — корректно"),
+    ("Neither of us was ready for that", "Приманка! Neither + was — правильно"),
+    ("The news is really good today", "Приманка! News — единственное число, is верно"),
+    ("I wish I knew the answer", "Приманка! Wish + Past Simple — правильно"),
+    ("Hardly had I arrived when it started raining", "Приманка! Инверсия после hardly — корректно"),
+    ("She insisted that he come early", "Приманка! Subjunctive после insist — без -s правильно"),
+    ("It's high time we left", "Приманка! It's high time + Past — корректная конструкция"),
+]
+
+PATROL_NAMES = ["Alex", "Maria", "Tom", "Kate", "Sam", "Olivia", "Max", "Emma", "Dan", "Sophie"]
+
+PATROL_MILESTONES = [
+    (5,  "gp_first",     "👮 Первое дежурство — 5 арестов", 10),
+    (12, "gp_sergeant",  "🚔 Сержант — 12 арестов за раунд", 25),
+    (20, "gp_inspector", "🕵️ Инспектор — 20 арестов за раунд", 50),
+    (28, "gp_chief",     "👑 Шеф полиции — 28 арестов за раунд", 100),
+]
+
 
 class FinishIn(BaseModel):
     won: bool
@@ -220,3 +314,88 @@ async def minefield_finish(
         await award_custom_xp(session, user, xp)
     await session.commit()
     return {"xp": xp, "achievements": achievements, "best": log.get("mf_best", best)}
+
+
+# ── Grammar Patrol endpoints ───────────────────────────────────────────────────
+
+def _patrol_fallback(n: int = 30, n_err: int = 14) -> list[dict]:
+    errs = random.sample(PATROL_ERRORS, min(n_err, len(PATROL_ERRORS)))
+    cleans = random.sample(PATROL_CLEAN, min(n - n_err, len(PATROL_CLEAN)))
+    msgs = (
+        [{"text": t, "error": True, "fix": f, "note": nt} for t, f, nt in errs]
+        + [{"text": t, "error": False, "fix": "", "note": nt} for t, nt in cleans]
+    )
+    random.shuffle(msgs)
+    return msgs
+
+
+@router.post("/patrol/start")
+async def patrol_start(
+    tg: dict = Depends(get_tg_user),
+    session: AsyncSession = Depends(_get_session),
+):
+    user = await session.get(User, tg["id"])
+    if not user:
+        raise HTTPException(status_code=404)
+    await track(user.id, "miniapp_game_patrol")
+
+    msgs = await generate_patrol_messages(
+        user.level or "B1",
+        user.weak_topics or [],
+    )
+    if not msgs:
+        msgs = _patrol_fallback()
+    else:
+        random.shuffle(msgs)
+
+    names = random.sample(PATROL_NAMES, len(PATROL_NAMES))
+    for i, m in enumerate(msgs):
+        m["id"] = i
+        m["name"] = names[i % len(names)]
+    return {"messages": msgs}
+
+
+class PatrolFinishIn(BaseModel):
+    caught: int
+    missed: int
+    false_taps: int
+
+
+@router.post("/patrol/finish")
+async def patrol_finish(
+    body: PatrolFinishIn,
+    tg: dict = Depends(get_tg_user),
+    session: AsyncSession = Depends(_get_session),
+):
+    user = await session.get(User, tg["id"])
+    if not user:
+        raise HTTPException(status_code=404)
+
+    caught = max(0, min(body.caught, 50))
+    await track(user.id, "miniapp_game_patrol_done")
+
+    log = dict(user.activity_log or {})
+    best = log.get("gp_best", 0)
+    claimed: list[str] = log.get("gp_ach", [])
+
+    xp = 0
+    achievements: list[dict] = []
+
+    for threshold, key, title, reward in PATROL_MILESTONES:
+        if caught >= threshold and key not in claimed:
+            claimed.append(key)
+            xp += reward
+            achievements.append({"title": title, "xp": reward})
+
+    if caught > best and caught > 0:
+        xp += 10
+        achievements.append({"title": f"⚡ Новый рекорд: {caught} арестов", "xp": 10})
+        log["gp_best"] = caught
+
+    log["gp_ach"] = claimed
+    user.activity_log = log
+
+    if xp > 0:
+        await award_custom_xp(session, user, xp)
+    await session.commit()
+    return {"xp": xp, "achievements": achievements, "best": log.get("gp_best", best)}

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { startMinefield, finishMinefield } from '../api/games'
 import type { MineCell, GameAchievement } from '../api/games'
 import Dots from '../components/Dots'
+import Patrol from '../games/Patrol'
 
 // ── Minefield game ────────────────────────────────────────────────────────────
 
@@ -315,6 +316,14 @@ export default function GamesPage() {
     )
   }
 
+  if (active === 'patrol') {
+    return (
+      <div className="games-page">
+        <Patrol onExit={() => setActive(null)} />
+      </div>
+    )
+  }
+
   return (
     <div className="games-page">
       <div className="games-header">
@@ -327,6 +336,15 @@ export default function GamesPage() {
         <div className="game-card-body">
           <div className="game-card-title">Минное поле</div>
           <div className="game-card-sub">Пройди поле, не наступив на ложного друга переводчика</div>
+        </div>
+        <span className="task-arrow">›</span>
+      </button>
+
+      <button className="game-card" onClick={() => setActive('patrol')}>
+        <span className="game-card-icon">👮</span>
+        <div className="game-card-body">
+          <div className="game-card-title">Граммар-патруль</div>
+          <div className="game-card-sub">Лови сообщения с ошибками в живом чате, пока не уехали</div>
         </div>
         <span className="task-arrow">›</span>
       </button>

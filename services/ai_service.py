@@ -927,6 +927,67 @@ async def get_openrouter_balance() -> dict:
         return {"credits": credits, "usage": usage, "remaining": credits - usage}
 
 
+PATROL_GEN_PROMPT = """You generate messages for a "Grammar Patrol" game: a fake group chat where the player must spot messages containing grammar mistakes typical for Russian speakers learning English.
+
+Generate exactly {n} short casual chat messages (4-12 words each, like real Telegram group chat: plans, jokes, daily life, work, weekend).
+
+Rules:
+- {n_err} messages must contain EXACTLY ONE grammar mistake typical for Russian speakers (wrong preposition, missing article, wrong tense, calque from Russian like "I feel myself", uncountable nouns, double comparatives, etc.)
+- {n_clean} messages must be 100% correct natural English
+- 2-3 of the correct ones should LOOK suspicious but be correct (subjunctive, inversion, perfect tenses) — traps
+- Difficulty for CEFR level {level}: on A2 mistakes are obvious, on C1 they are subtle (articles, collocations, register)
+- Vary topics, no repeats{weak_hint}
+
+Reply ONLY with valid JSON array, no markdown:
+[{{"text": "message text", "error": true, "fix": "corrected text", "note": "короткое объяснение на русском"}}, {{"text": "correct message", "error": false, "fix": "", "note": ""}}, ...]
+For trap messages (correct but suspicious-looking) set error=false and note="Приманка! <почему это правильно, по-русски>"."""
+
+
+async def generate_patrol_messages(level: str, weak_topics: list[str] | None = None,
+                                   n: int = 30, n_err: int = 14) -> list[dict] | None:
+    """Generates chat messages for Grammar Patrol. Returns None on failure (caller falls back)."""
+    import json as _json
+    weak_hint = ""
+    if weak_topics:
+        weak_hint = f"\n- Prioritise mistakes in these weak areas of the player: {', '.join(weak_topics[:5])}"
+    prompt = PATROL_GEN_PROMPT.format(
+        n=n, n_err=n_err, n_clean=n - n_err, level=level, weak_hint=weak_hint,
+    )
+    try:
+        async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
+            response = await client.post(
+                "/chat/completions",
+                headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
+                json={
+                    "model": settings.OPENROUTER_MODEL_PRO,
+                    "max_tokens": 3000,
+                    "messages": [{"role": "user", "content": prompt}],
+                },
+                timeout=30,
+            )
+            response.raise_for_status()
+            raw = response.json()["choices"][0]["message"]["content"].strip()
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
+                raw = raw[4:]
+            raw = raw.strip()
+        items = _json.loads(raw)
+        out = []
+        for it in items:
+            if not isinstance(it, dict) or not it.get("text"):
+                continue
+            out.append({
+                "text": str(it["text"])[:120],
+                "error": bool(it.get("error")),
+                "fix": str(it.get("fix", ""))[:120],
+                "note": str(it.get("note", ""))[:200],
+            })
+        return out if len(out) >= 15 else None
+    except Exception:
+        return None
+
+
 _NEW_SESSION_HINT = """
 
 IMPORTANT — NEW CONVERSATION SESSION: You haven't spoken with this student in a while. In your very first reply, naturally weave in ONE brief personal reference from what you know about them (see personal context above). Ask how something is going, or mention their context casually. Example: "How's the interview prep going?" or "Hope the IT project's moving along!" — just ONE warm sentence or question woven naturally into your response. Do NOT make it sound like a formal list or recap."""

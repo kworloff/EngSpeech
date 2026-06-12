@@ -45,6 +45,8 @@ FEATURE_LABELS = {
     "miniapp_game_minefield": "💣 Игра: Минное поле",
     "miniapp_game_minefield_win": "🏆 Минное поле: победы",
     "miniapp_game_minefield_loss": "💀 Минное поле: поражения",
+    "miniapp_game_patrol": "👮 Игра: Граммар-патруль",
+    "miniapp_game_patrol_done": "🚔 Граммар-патруль: смены",
 }
 
 LANG_TO_COUNTRY = {
