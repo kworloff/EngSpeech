@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import Dots from '../components/Dots'
 import {
   awardXp,
   getContext,
@@ -554,7 +555,7 @@ export default function ChatPage() {
           disabled={streaming || transcribing}
           title={recording ? 'Остановить запись' : 'Голосовой ввод'}
         >
-          {transcribing ? '…' : recording ? '⏹' : '🎤'}
+          {transcribing ? <Dots /> : recording ? '⏹' : '🎤'}
         </button>
         <textarea
           className="chat-input"
@@ -574,7 +575,7 @@ export default function ChatPage() {
           onClick={handleSend}
           disabled={streaming || !input.trim()}
         >
-          {streaming ? '…' : '↑'}
+          {streaming ? <Dots /> : '↑'}
         </button>
       </div>
 

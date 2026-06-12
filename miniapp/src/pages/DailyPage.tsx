@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Logo from '../components/Logo'
+import Dots from '../components/Dots'
 import {
   getDailyStatus,
   getWordOfDay, getPhraseOfDay,
@@ -40,7 +41,7 @@ function TaskCard({
       </div>
       {done
         ? <span className="task-check">✓</span>
-        : <span className="task-arrow">{loading ? '…' : '›'}</span>}
+        : <span className="task-arrow">{loading ? <Dots /> : '›'}</span>}
     </button>
   )
 }
@@ -270,7 +271,7 @@ export default function DailyPage() {
           }
           {isLast
             ? <button className="nav-next primary" onClick={submit} disabled={selected === null || busy === 'quiz_finish'}>
-                {busy === 'quiz_finish' ? '…' : 'Завершить'}
+                {busy === 'quiz_finish' ? <Dots /> : 'Завершить'}
               </button>
             : <button className="nav-next primary" onClick={() => setScreen({ type: 'quiz', questions, answers, idx: idx + 1 })} disabled={selected === null}>
                 Далее
@@ -358,7 +359,7 @@ export default function DailyPage() {
             onClick={next}
             disabled={!currentAnswer.trim() || loading}
           >
-            {loading ? '…' : isLast ? 'Отправить' : 'Далее'}
+            {loading ? <Dots /> : isLast ? 'Отправить' : 'Далее'}
           </button>
         </div>
       </div>
