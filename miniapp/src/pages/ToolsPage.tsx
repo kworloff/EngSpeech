@@ -365,10 +365,9 @@ function PhotoTab() {
 
               {words.length > 0 && (
                 <div className="tool-photo-words">
-                  <div className="tool-photo-section-label">📚 Полезные слова</div>
-                  <div className="swipe-hint-row">
-                    <span className="swipe-label-left">✕ убрать</span>
-                    <span className="swipe-label-right">в словарь ✓</span>
+                  <div className="tool-photo-words-header">
+                    <span className="tool-photo-section-label" style={{ marginBottom: 0 }}>📚 Полезные слова</span>
+                    <span className="swipe-meta">← убрать · в словарь →</span>
                   </div>
                   {words.map((w) => (
                     <SwipeWordCard
