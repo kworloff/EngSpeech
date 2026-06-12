@@ -174,6 +174,7 @@ async def minefield_start(
         cells = await generate_minefield_cells(
             user.level or "B1",
             list(user.weak_topics or []),
+            native_lang=user.native_lang or "ru",
         )
         if cells:
             ai_safe = cells["safe"]
@@ -365,6 +366,7 @@ async def patrol_start(
     msgs = await generate_patrol_messages(
         user.level or "B1",
         user.weak_topics or [],
+        native_lang=user.native_lang or "ru",
     )
     if not msgs:
         msgs = _patrol_fallback()
@@ -462,7 +464,7 @@ async def flipper_start(
         raise HTTPException(status_code=404)
     await track(user.id, "miniapp_game_flipper")
 
-    phrases = await generate_flipper_phrases(user.level or "B1", list(user.weak_topics or []))
+    phrases = await generate_flipper_phrases(user.level or "B1", list(user.weak_topics or []), native_lang=user.native_lang or "ru")
     if not phrases:
         phrases = [{"phrase": p, "traps": t} for p, t in FLIPPER_FALLBACK]
 

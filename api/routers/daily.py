@@ -72,7 +72,7 @@ async def get_word(user: User = Depends(_get_user), session: AsyncSession = Depe
 
     cache_key = (user.id, "word", date.today().isoformat())
     if cache_key not in _cache:
-        _cache[cache_key] = await word_of_day(user.level or "B1", user.weak_topics or [])
+        _cache[cache_key] = await word_of_day(user.level or "B1", user.weak_topics or [], user.native_lang or "ru")
     w = _cache[cache_key]
 
     _mark_done(user, "word")
@@ -93,7 +93,7 @@ async def get_phrase(user: User = Depends(_get_user), session: AsyncSession = De
 
     cache_key = (user.id, "phrase", date.today().isoformat())
     if cache_key not in _cache:
-        _cache[cache_key] = await phrase_of_day(user.level or "B1")
+        _cache[cache_key] = await phrase_of_day(user.level or "B1", user.native_lang or "ru")
     p = _cache[cache_key]
 
     _mark_done(user, "phrase")
@@ -118,7 +118,7 @@ async def quiz_start(user: User = Depends(_get_user)):
 
     cache_key = (user.id, "quiz", date.today().isoformat())
     if cache_key not in _cache:
-        _cache[cache_key] = await daily_quiz(user.level or "B1", user.weak_topics or [])
+        _cache[cache_key] = await daily_quiz(user.level or "B1", user.weak_topics or [], user.native_lang or "ru")
 
     questions = _cache[cache_key]
     return {

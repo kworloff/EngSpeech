@@ -119,7 +119,7 @@ async def translate_image(
     mime = "image/jpeg"
     image_b64 = base64.b64encode(data).decode()
 
-    result = await analyze_image(image_b64, mime, user.level or "B1")
+    result = await analyze_image(image_b64, mime, user.level or "B1", user.native_lang or "ru")
     if not result.get("error"):
         await track(user.id, "miniapp_image")
         await award_xp(session, user, "tool_image")

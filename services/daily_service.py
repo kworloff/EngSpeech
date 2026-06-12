@@ -47,36 +47,44 @@ def _extract_json(text: str):
     return _clean_values(raw)
 
 
-async def word_of_day(level: str, weak_topics: list) -> dict:
+async def word_of_day(level: str, weak_topics: list, native_lang: str = "ru") -> dict:
+    from bot.texts.strings import LANG_FULL, ai_lang_instruction
+    lang_name = LANG_FULL.get(native_lang, "Russian")
+    li = ai_lang_instruction(native_lang)
     topics_hint = f" Focus on topics: {', '.join(weak_topics[:3])}." if weak_topics else ""
     prompt = (
         f"Give me one useful English word for a {level} level learner.{topics_hint} "
-        "Return ONLY valid JSON, no markdown, no explanation.\n"
-        "IMPORTANT: all Russian fields must be in Russian only — no Chinese, no other languages.\n"
-        '{"word": "...", "transcription": "...", "translation": "перевод на русском", "example": "English example sentence", "example_ru": "перевод примера на русском", "tip": "совет на русском"}\n'
+        f"Return ONLY valid JSON, no markdown, no explanation.\n"
+        f"All non-English fields must be in {lang_name} only — no other languages.\n"
+        f'{{"word": "...", "transcription": "...", "translation": "translation {li}", "example": "English example sentence", "example_ru": "example translation {li}", "tip": "learning tip {li}"}}\n'
     )
     return _extract_json(await _call_ai(prompt))
 
 
-async def phrase_of_day(level: str) -> dict:
+async def phrase_of_day(level: str, native_lang: str = "ru") -> dict:
+    from bot.texts.strings import LANG_FULL, ai_lang_instruction
+    lang_name = LANG_FULL.get(native_lang, "Russian")
+    li = ai_lang_instruction(native_lang)
     prompt = (
         f"Give me one interesting English idiom or phrasal verb for a {level} level learner. "
-        "Return ONLY valid JSON, no markdown, no explanation.\n"
-        "IMPORTANT: all Russian fields must be in Russian only — no Chinese characters.\n"
-        '{"phrase": "...", "meaning": "значение на русском", "example": "...", "russian": "перевод на русском"}'
+        f"Return ONLY valid JSON, no markdown, no explanation.\n"
+        f"All non-English fields must be in {lang_name} only — no other languages.\n"
+        f'{{"phrase": "...", "meaning": "meaning {li}", "example": "...", "russian": "translation {li}"}}'
     )
     return _extract_json(await _call_ai(prompt))
 
 
-async def daily_quiz(level: str, weak_topics: list) -> list:
+async def daily_quiz(level: str, weak_topics: list, native_lang: str = "ru") -> list:
+    from bot.texts.strings import ai_lang_instruction
+    li = ai_lang_instruction(native_lang)
     topics_hint = f" Focus on: {', '.join(weak_topics[:3])}." if weak_topics else ""
     prompt = (
         f"Create 5 multiple-choice English questions for level {level}.{topics_hint} "
         "Mix grammar and vocabulary. Each question must have exactly 4 answer choices. "
-        "Questions and answer choices must be in English only — no Chinese characters. "
-        "explanation must be in Russian — 1-2 sentences why the correct answer is right. "
+        f"Questions and answer choices must be in English only. "
+        f"explanation must be {li} — 1-2 sentences why the correct answer is right. "
         "Return ONLY a valid JSON array, no markdown:\n"
-        '[{"q": "question text", "choices": ["A", "B", "C", "D"], "correct": 0, "explanation": "объяснение на русском"}, ...]\n'
+        f'[{{"q": "question text", "choices": ["A", "B", "C", "D"], "correct": 0, "explanation": "explanation {li}"}}, ...]\n'
         "correct is the 0-based index of the right answer."
     )
     questions = _extract_json(await _call_ai(prompt))

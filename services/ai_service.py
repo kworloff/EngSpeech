@@ -832,23 +832,26 @@ Extract ALL English text visible in it (menus, signs, labels, captions, screensh
 
 Reply ONLY with valid JSON, no markdown, no explanation:
 
-{
+{{
   "original": "the full extracted English text, preserving line breaks with \\n",
-  "translation": "полный дословный перевод на русский язык",
+  "translation": "full accurate translation {lang_instruction}",
   "words": [
-    {"word": "example", "transcription": "ɪɡˈzɑːmpl", "translation": "пример", "example": "This is an example."},
+    {{"word": "example", "transcription": "ɪɡˈzɑːmpl", "translation": "translation {lang_instruction}", "example": "This is an example."}},
     ...
   ]
-}
+}}
 
 - "words": 3–5 most useful vocabulary items for the user's level. Empty array [] if text is too simple.
-- If you truly find zero English text in the image, return: {"original": "", "translation": "", "words": []}
+- If you truly find zero English text in the image, return: {{"original": "", "translation": "", "words": []}}
 - NEVER wrap JSON in markdown code blocks. Output raw JSON only."""
 
 
-async def analyze_image(image_base64: str, mime_type: str = "image/jpeg", level: str = "B1") -> dict:
+async def analyze_image(image_base64: str, mime_type: str = "image/jpeg", level: str = "B1",
+                        native_lang: str = "ru") -> dict:
     """Analyze image with vision model. Returns {original, translation, words}."""
     import json as _json
+    from bot.texts.strings import ai_lang_instruction
+    system = IMAGE_ANALYSIS_PROMPT.format(lang_instruction=ai_lang_instruction(native_lang))
     try:
         async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
             response = await client.post(
@@ -858,7 +861,7 @@ async def analyze_image(image_base64: str, mime_type: str = "image/jpeg", level:
                     "model": settings.OPENROUTER_MODEL_VISION,
                     "max_tokens": 2000,
                     "messages": [
-                        {"role": "system", "content": IMAGE_ANALYSIS_PROMPT},
+                        {"role": "system", "content": system},
                         {"role": "user", "content": [
                             {"type": "text", "text": f"User level: {level}. Analyze this image."},
                             {"type": "image_url", "image_url": {
@@ -928,21 +931,21 @@ async def get_openrouter_balance() -> dict:
         return {"credits": credits, "usage": usage, "remaining": credits - usage}
 
 
-MINEFIELD_GEN_PROMPT = """You generate word pairs for a "Minefield" English learning game. Players walk across a grid; each cell shows an English word and a Russian translation. Correct translation = safe step, wrong = explosion.
+MINEFIELD_GEN_PROMPT = """You generate word pairs for a "Minefield" English learning game. Players walk across a grid; each cell shows an English word and a translation. Correct translation = safe step, wrong = explosion.
 
-Generate exactly {n_safe} safe pairs and {n_mine} mine pairs for CEFR level {level}.
+Generate exactly {{n_safe}} safe pairs and {{n_mine}} mine pairs for CEFR level {{level}}.
 
-Safe pairs: correct English word → correct Russian translation.
-Mine pairs: English word → WRONG Russian translation that looks plausible (false friends, near-miss translations, common Russian learner mistakes). The word itself must be real English.{weak_hint}
+Safe pairs: correct English word → correct {lang_name} translation.
+Mine pairs: English word → WRONG {lang_name} translation that looks plausible (false friends, near-miss translations, common mistakes). The word itself must be real English.{{weak_hint}}
 
 Rules:
 - No duplicates
 - Vary difficulty: mix common words (walk, list) and tricky ones for the level
 - Mine translations must be believable wrong answers, not obviously silly
-- Safe pairs for level {level}: use vocabulary appropriate for that level
+- Safe pairs for level {{level}}: use vocabulary appropriate for that level
 
 Reply ONLY with valid JSON, no markdown:
-{{"safe": [{{"word": "...", "ru": "..."}}], "mine": [{{"word": "...", "shown": "WRONG_ru", "real": "CORRECT_ru", "note": "короткое объяснение на русском"}}]}}"""
+{{"safe": [{{"word": "...", "ru": "..."}}], "mine": [{{"word": "...", "shown": "WRONG_{lang_short}", "real": "CORRECT_{lang_short}", "note": "brief explanation {lang_instruction}"}}]}}"""
 
 
 FLIPPER_GEN_PROMPT = """Generate exactly {n} English phrases for a word-order memory game. The player sees the phrase, it disappears, then reassembles it from shuffled tiles.
@@ -991,6 +994,7 @@ async def generate_flipper_phrases(
     level: str,
     weak_topics: list[str] | None = None,
     n: int = 12,
+    native_lang: str = "ru",
 ) -> list[dict] | None:
     """Returns list of {phrase, traps} or None on failure."""
     import json as _json
@@ -1040,13 +1044,20 @@ async def generate_minefield_cells(
     weak_topics: list[str] | None = None,
     n_safe: int = 20,
     n_mine: int = 20,
+    native_lang: str = "ru",
 ) -> dict | None:
     """Returns {safe: [...], mine: [...]} or None on failure."""
     import json as _json
+    from bot.texts.strings import LANG_FULL, ai_lang_instruction
+    lang_name = LANG_FULL.get(native_lang, "Russian")
+    lang_instruction = ai_lang_instruction(native_lang)
     weak_hint = ""
     if weak_topics:
         weak_hint = f"\n- Prioritise vocabulary from these weak areas: {', '.join(weak_topics[:5])}"
     prompt = MINEFIELD_GEN_PROMPT.format(
+        lang_name=lang_name, lang_instruction=lang_instruction,
+        lang_short=native_lang,
+    ).format(
         n_safe=n_safe, n_mine=n_mine, level=level, weak_hint=weak_hint,
     )
     try:
@@ -1081,30 +1092,36 @@ async def generate_minefield_cells(
         return None
 
 
-PATROL_GEN_PROMPT = """You generate messages for a "Grammar Patrol" game: a fake group chat where the player must spot messages containing grammar mistakes typical for Russian speakers learning English.
+PATROL_GEN_PROMPT = """You generate messages for a "Grammar Patrol" game: a fake group chat where the player must spot messages containing grammar mistakes typical for speakers of {lang_name} learning English.
 
-Generate exactly {n} short casual chat messages (4-12 words each, like real Telegram group chat: plans, jokes, daily life, work, weekend).
+Generate exactly {{n}} short casual chat messages (4-12 words each, like real Telegram group chat: plans, jokes, daily life, work, weekend).
 
 Rules:
-- {n_err} messages must contain EXACTLY ONE grammar mistake typical for Russian speakers (wrong preposition, missing article, wrong tense, calque from Russian like "I feel myself", uncountable nouns, double comparatives, etc.)
-- {n_clean} messages must be 100% correct natural English
+- {{n_err}} messages must contain EXACTLY ONE grammar mistake typical for {lang_name} speakers (wrong preposition, missing article, wrong tense, calques from {lang_name}, uncountable nouns, double comparatives, etc.)
+- {{n_clean}} messages must be 100% correct natural English
 - 2-3 of the correct ones should LOOK suspicious but be correct (subjunctive, inversion, perfect tenses) — traps
-- Difficulty for CEFR level {level}: on A2 mistakes are obvious, on C1 they are subtle (articles, collocations, register)
-- Vary topics, no repeats{weak_hint}
+- Difficulty for CEFR level {{level}}: on A2 mistakes are obvious, on C1 they are subtle (articles, collocations, register)
+- Vary topics, no repeats{{weak_hint}}
 
 Reply ONLY with valid JSON array, no markdown:
-[{{"text": "message text", "error": true, "fix": "corrected text", "note": "короткое объяснение на русском"}}, {{"text": "correct message", "error": false, "fix": "", "note": ""}}, ...]
-For trap messages (correct but suspicious-looking) set error=false and note="Приманка! <почему это правильно, по-русски>"."""
+[{{"text": "message text", "error": true, "fix": "corrected text", "note": "brief explanation {lang_instruction}"}}, {{"text": "correct message", "error": false, "fix": "", "note": ""}}, ...]
+For trap messages (correct but suspicious-looking) set error=false and note="[word meaning 'Trap!' {lang_instruction}] <why it's correct, {lang_instruction}>"."""
 
 
 async def generate_patrol_messages(level: str, weak_topics: list[str] | None = None,
-                                   n: int = 30, n_err: int = 14) -> list[dict] | None:
+                                   n: int = 30, n_err: int = 14,
+                                   native_lang: str = "ru") -> list[dict] | None:
     """Generates chat messages for Grammar Patrol. Returns None on failure (caller falls back)."""
     import json as _json
+    from bot.texts.strings import LANG_FULL, ai_lang_instruction
+    lang_name = LANG_FULL.get(native_lang, "Russian")
+    lang_instruction = ai_lang_instruction(native_lang)
     weak_hint = ""
     if weak_topics:
         weak_hint = f"\n- Prioritise mistakes in these weak areas of the player: {', '.join(weak_topics[:5])}"
     prompt = PATROL_GEN_PROMPT.format(
+        lang_name=lang_name, lang_instruction=lang_instruction,
+    ).format(
         n=n, n_err=n_err, n_clean=n - n_err, level=level, weak_hint=weak_hint,
     )
     try:
