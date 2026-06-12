@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { checkGrammar, improveText, translateImage } from '../api/tools'
-import type { GrammarResult, ImageTranslateResult, ImproveResult } from '../api/tools'
+import type { GrammarResult, ImageTranslateResult, ImproveResult, ImageWord } from '../api/tools'
+import { addWord } from '../api/vocab'
 
 type Tab = 'grammar' | 'improve' | 'picture'
 
@@ -192,11 +193,87 @@ function ImproveTab() {
   )
 }
 
+// ── Swipeable word card ───────────────────────────────────────────────────────
+
+type SwipeState = 'idle' | 'added' | 'dismissed'
+
+function SwipeWordCard({ w, onDone }: { w: ImageWord; onDone: (added: boolean) => void }) {
+  const startX = useRef(0)
+  const [dx, setDx] = useState(0)
+  const [state, setState] = useState<SwipeState>('idle')
+
+  const THRESHOLD = 72
+
+  function onTouchStart(e: React.TouchEvent) {
+    startX.current = e.touches[0].clientX
+  }
+  function onTouchMove(e: React.TouchEvent) {
+    if (state !== 'idle') return
+    setDx(e.touches[0].clientX - startX.current)
+  }
+  function onTouchEnd() {
+    if (state !== 'idle') return
+    if (dx > THRESHOLD) {
+      setState('added')
+      addWord(w.word).catch(() => {})
+      setTimeout(() => onDone(true), 350)
+    } else if (dx < -THRESHOLD) {
+      setState('dismissed')
+      setTimeout(() => onDone(false), 350)
+    } else {
+      setDx(0)
+    }
+  }
+
+  const clampedDx = Math.max(-160, Math.min(160, dx))
+  const ratio = Math.min(Math.abs(clampedDx) / THRESHOLD, 1)
+  const isRight = clampedDx > 0
+
+  let bg = 'var(--surface)'
+  if (state === 'added')     bg = 'rgba(34,197,94,0.15)'
+  else if (state === 'dismissed') bg = 'rgba(239,68,68,0.12)'
+  else if (ratio > 0.1)     bg = isRight ? `rgba(34,197,94,${ratio * 0.18})` : `rgba(239,68,68,${ratio * 0.15})`
+
+  const finalDx = state === 'added' ? 260 : state === 'dismissed' ? -260 : clampedDx
+
+  return (
+    <div
+      className="tool-photo-word-card swipe-card"
+      style={{
+        transform: `translateX(${finalDx}px)`,
+        background: bg,
+        opacity: state !== 'idle' ? 0 : 1,
+        transition: state !== 'idle' ? 'transform .35s ease, opacity .3s ease' : 'background .1s',
+        position: 'relative',
+        userSelect: 'none',
+        touchAction: 'pan-y',
+      }}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+    >
+      {/* hint icons */}
+      {ratio > 0.15 && (
+        <span className="swipe-hint" style={{ left: isRight ? 'auto' : 12, right: isRight ? 12 : 'auto', opacity: ratio }}>
+          {isRight ? '✓' : '✕'}
+        </span>
+      )}
+      <div className="tool-photo-word-top">
+        <span className="tool-photo-word-en">{w.word}</span>
+        {w.transcription && <span className="tool-photo-word-tr">[{w.transcription}]</span>}
+        <span className="tool-photo-word-ru">{w.translation}</span>
+      </div>
+      {w.example && <div className="tool-photo-word-ex">{w.example}</div>}
+    </div>
+  )
+}
+
 // ── Photo translation tab ─────────────────────────────────────────────────────
 
 function PhotoTab() {
   const [preview, setPreview] = useState<string | null>(null)
   const [result, setResult] = useState<ImageTranslateResult | null>(null)
+  const [words, setWords] = useState<ImageWord[]>([])
   const [loading, setLoading] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [noText, setNoText] = useState(false)
@@ -224,6 +301,7 @@ function PhotoTab() {
         setNoText(true)
       } else {
         setResult(r)
+        setWords(r.words)
       }
     } catch {
       showToast('Не удалось обработать фото. Попробуй ещё раз.')
@@ -235,6 +313,7 @@ function PhotoTab() {
   function handleReset() {
     setPreview(null)
     setResult(null)
+    setWords([])
     setNoText(false)
     if (inputRef.current) inputRef.current.value = ''
   }
@@ -280,18 +359,22 @@ function PhotoTab() {
                 <div className="tool-photo-section-body">{result.translation}</div>
               </div>
 
-              {result.words.length > 0 && (
+              {words.length > 0 && (
                 <div className="tool-photo-words">
                   <div className="tool-photo-section-label">📚 Полезные слова</div>
-                  {result.words.map((w, i) => (
-                    <div key={i} className="tool-photo-word-card">
-                      <div className="tool-photo-word-top">
-                        <span className="tool-photo-word-en">{w.word}</span>
-                        {w.transcription && <span className="tool-photo-word-tr">[{w.transcription}]</span>}
-                        <span className="tool-photo-word-ru">{w.translation}</span>
-                      </div>
-                      {w.example && <div className="tool-photo-word-ex">{w.example}</div>}
-                    </div>
+                  <div className="swipe-hint-row">
+                    <span className="swipe-label-left">✕ убрать</span>
+                    <span className="swipe-label-right">в словарь ✓</span>
+                  </div>
+                  {words.map((w) => (
+                    <SwipeWordCard
+                      key={w.word}
+                      w={w}
+                      onDone={(added) => {
+                        if (added) showToast(`«${w.word}» добавлено в словарь`)
+                        setWords((prev) => prev.filter((x) => x.word !== w.word))
+                      }}
+                    />
                   ))}
                 </div>
               )}

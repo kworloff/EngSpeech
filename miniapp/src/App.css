@@ -2245,7 +2245,27 @@
 }
 .tool-photo-word-ex {
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--hint);
   margin-top: 4px;
   font-style: italic;
 }
+
+.swipe-card { overflow: hidden; }
+.swipe-hint {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 18px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.swipe-hint-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--hint);
+  padding: 2px 4px 6px;
+  letter-spacing: 0.02em;
+}
+.swipe-label-left  { color: #ef4444; opacity: 0.7; }
+.swipe-label-right { color: #22c55e; opacity: 0.7; }
