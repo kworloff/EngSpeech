@@ -220,10 +220,15 @@ export default function DailyPage() {
     async function submit() {
       const payload = answers.map((a, i) => ({ question_idx: i, choice_idx: a ?? 0 }))
       setBusy('quiz_finish')
-      const res = await finishQuiz(payload)
-      await reload()
-      setBusy(null)
-      setScreen({ type: 'quiz_result', data: res })
+      try {
+        const res = await finishQuiz(payload)
+        await reload()
+        setScreen({ type: 'quiz_result', data: res })
+      } catch {
+        setScreen({ type: 'home' })
+      } finally {
+        setBusy(null)
+      }
     }
 
     const isLast = idx === questions.length - 1
@@ -309,9 +314,13 @@ export default function DailyPage() {
     async function next() {
       if (isLast) {
         setScreen({ type: 'checkin', data, answers, idx, loading: true })
-        const res = await submitCheckin(answers)
-        await reload()
-        setScreen({ type: 'checkin_result', data: res })
+        try {
+          const res = await submitCheckin(answers)
+          await reload()
+          setScreen({ type: 'checkin_result', data: res })
+        } catch {
+          setScreen({ type: 'home' })
+        }
       } else {
         setScreen({ type: 'checkin', data, answers, idx: idx + 1, loading: false })
       }

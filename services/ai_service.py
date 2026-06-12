@@ -862,12 +862,12 @@ async def analyze_image(image_base64: str, mime_type: str = "image/jpeg", level:
                             {"type": "text", "text": f"User level: {level}. Analyze this image."},
                             {"type": "image_url", "image_url": {
                                 "url": f"data:{mime_type};base64,{image_base64}",
-                                "detail": "high",
+                                "detail": "auto",
                             }},
                         ]},
                     ],
                 },
-                timeout=60,
+                timeout=90,
             )
             response.raise_for_status()
             raw = response.json()["choices"][0]["message"]["content"].strip()
