@@ -1,4 +1,5 @@
 import client from './client'
+import { getInitData } from '../tg'
 
 export interface GrammarError {
   original: string
@@ -52,8 +53,17 @@ export async function improveText(text: string, style: string): Promise<ImproveR
 export async function translateImage(file: File): Promise<ImageTranslateResult> {
   const form = new FormData()
   form.append('file', file)
-  const { data } = await client.post('/tools/translate-image', form, {
-    timeout: 100_000,
-  })
-  return data
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 100_000)
+
+  const res = await fetch('/api/tools/translate-image', {
+    method: 'POST',
+    headers: { 'X-Telegram-Init-Data': getInitData() },
+    body: form,
+    signal: controller.signal,
+  }).finally(() => clearTimeout(timer))
+
+  if (!res.ok) throw new Error(`${res.status}`)
+  return res.json()
 }

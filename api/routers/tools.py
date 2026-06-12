@@ -105,9 +105,8 @@ async def translate_image(
     image_b64 = base64.b64encode(data).decode()
 
     result = await analyze_image(image_b64, mime, user.level or "B1")
-    if result.get("error") or not result.get("original") and not result.get("translation"):
-        raise HTTPException(status_code=422, detail="No text found in image")
-    await track(user.id, "miniapp_image")
-    await award_xp(session, user, "tool_image")
-    await session.commit()
+    if not result.get("error"):
+        await track(user.id, "miniapp_image")
+        await award_xp(session, user, "tool_image")
+        await session.commit()
     return result
