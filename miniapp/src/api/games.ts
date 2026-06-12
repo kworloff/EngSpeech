@@ -19,9 +19,20 @@ export async function startMinefield(level = 1): Promise<MinefieldStart> {
   return data
 }
 
+export interface GameAchievement {
+  title: string
+  xp: number
+}
+
+export interface MinefieldFinish {
+  xp: number
+  achievements: GameAchievement[]
+  best: number
+}
+
 export async function finishMinefield(
   won: boolean, steps: number, minesHit: number, levels: number,
-): Promise<{ xp: number }> {
+): Promise<MinefieldFinish> {
   const { data } = await client.post('/games/minefield/finish', {
     won, steps, mines_hit: minesHit, levels,
   })

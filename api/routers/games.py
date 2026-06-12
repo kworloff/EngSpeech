@@ -8,7 +8,7 @@ from api.auth import get_tg_user
 from api.tracking import track
 from db.models import User
 from db.session import async_session_maker
-from services.xp_service import award_xp
+from services.xp_service import award_custom_xp
 
 router = APIRouter(prefix="/games", tags=["games"])
 
@@ -163,6 +163,15 @@ async def minefield_start(
     return {"rows": ROWS, "cols": COLS, "grid": _generate_grid(level), "level": level}
 
 
+# Пожизненные ачивки: (уровней пройдено, ключ, название, XP)
+MILESTONES = [
+    (1,  "mf_first",   "🥾 Первое поле", 10),
+    (3,  "mf_sapper",  "💣 Сапёр", 25),
+    (5,  "mf_veteran", "🎖 Ветеран минного поля", 50),
+    (10, "mf_legend",  "👑 Легенда сапёрного дела", 100),
+]
+
+
 class FinishIn(BaseModel):
     won: bool
     steps: int
@@ -179,8 +188,35 @@ async def minefield_finish(
     user = await session.get(User, tg["id"])
     if not user:
         raise HTTPException(status_code=404)
-    action = "game_win" if body.won else "game_play"
-    await track(user.id, "miniapp_game_minefield_win" if body.won else "miniapp_game_minefield_loss")
-    await award_xp(session, user, action)
+
+    levels = max(0, min(body.levels, 100))
+    await track(user.id, "miniapp_game_minefield_win" if levels > 0 else "miniapp_game_minefield_loss")
+
+    log = dict(user.activity_log or {})
+    best = log.get("mf_best", 0)
+    claimed: list[str] = log.get("mf_ach", [])
+
+    xp = 0
+    achievements: list[dict] = []
+
+    # Одноразовые ачивки за пройденные уровни
+    for threshold, key, title, reward in MILESTONES:
+        if levels >= threshold and key not in claimed:
+            claimed.append(key)
+            xp += reward
+            achievements.append({"title": title, "xp": reward})
+
+    # Новый личный рекорд
+    is_record = levels > best
+    if is_record and levels > 0:
+        xp += 10
+        achievements.append({"title": f"⚡ Новый рекорд: {levels} ур.", "xp": 10})
+        log["mf_best"] = levels
+
+    log["mf_ach"] = claimed
+    user.activity_log = log
+
+    if xp > 0:
+        await award_custom_xp(session, user, xp)
     await session.commit()
-    return {"xp": 15 if body.won else 5}
+    return {"xp": xp, "achievements": achievements, "best": log.get("mf_best", best)}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { startMinefield, finishMinefield } from '../api/games'
-import type { MineCell } from '../api/games'
+import type { MineCell, GameAchievement } from '../api/games'
 import Dots from '../components/Dots'
 
 // ── Minefield game ────────────────────────────────────────────────────────────
@@ -27,6 +27,8 @@ interface GameState {
   over: 'lose' | null
   lastNote: string | null
   xp: number | null
+  achievements: GameAchievement[]
+  best: number
   levelUp: boolean               // флеш «Уровень N» при переходе
 }
 
@@ -75,8 +77,9 @@ function Minefield({ onExit }: { onExit: () => void }) {
     stopTimer()
     const final = { ...g, over: 'lose' as const }
     setGame(final)
-    const res = await finishMinefield(g.level > 1, g.steps, g.minesHit, g.level - 1).catch(() => ({ xp: 0 }))
-    setGame((cur) => cur ? { ...cur, xp: res.xp } : cur)
+    const res = await finishMinefield(g.level > 1, g.steps, g.minesHit, g.level - 1)
+      .catch(() => ({ xp: 0, achievements: [], best: 0 }))
+    setGame((cur) => cur ? { ...cur, xp: res.xp, achievements: res.achievements, best: res.best } : cur)
   }
 
   async function newGame() {
@@ -88,7 +91,8 @@ function Minefield({ onExit }: { onExit: () => void }) {
         grid: d.grid, rows: d.rows, cols: d.cols,
         states: Array.from({ length: d.rows }, () => Array(d.cols).fill('hidden') as CellState[]),
         pos: null, level: 1, lives: 3, probes: 3, probeMode: false,
-        steps: 0, minesHit: 0, over: null, lastNote: null, xp: null, levelUp: false,
+        steps: 0, minesHit: 0, over: null, lastNote: null,
+        xp: null, achievements: [], best: 0, levelUp: false,
       })
     } finally {
       setLoading(false)
@@ -184,6 +188,8 @@ function Minefield({ onExit }: { onExit: () => void }) {
           С каждым уровнем мин больше, а времени на ход меньше.
           <br />
           ❤️ 3 жизни · 🔍 3 щупа · ⏱ 8 сек на ход
+          <br /><br />
+          XP — за достижения: первое поле, 3 / 5 / 10 уровней и личные рекорды 🏆
         </div>
         <button className="tool-submit-btn" onClick={newGame} disabled={loading}>
           {loading ? <Dots /> : 'Начать'}
@@ -272,8 +278,20 @@ function Minefield({ onExit }: { onExit: () => void }) {
           </div>
           <div className="mf-result-stats">
             Уровней пройдено: {game.level - 1} · Шагов: {game.steps} · Взрывов: {game.minesHit}
-            {game.xp != null && <> · <b>+{game.xp} XP</b></>}
+            {game.best > 0 && <> · Рекорд: {game.best}</>}
           </div>
+
+          {game.achievements.length > 0 && (
+            <div className="mf-achievements">
+              {game.achievements.map((a, i) => (
+                <div key={i} className="mf-ach-row">
+                  <span>{a.title}</span>
+                  <span className="mf-ach-xp">+{a.xp} XP</span>
+                </div>
+              ))}
+            </div>
+          )}
+
           {game.lastNote && <div className="mf-note">{game.lastNote}</div>}
           <button className="tool-submit-btn" onClick={newGame}>Играть ещё</button>
           <button className="mf-back" onClick={onExit}>← Игры</button>

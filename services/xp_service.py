@@ -43,8 +43,6 @@ XP_REWARDS = {
     "duel_win": 20,
     "duel_draw": 10,
     "duel_loss": 5,
-    "game_play": 5,
-    "game_win": 15,
 }
 
 # Штрафы
@@ -141,6 +139,17 @@ async def award_xp(session: AsyncSession, user: User, action: str) -> str | None
     if amount == 0:
         return None
 
+    old_level = user.level if user.level in LEVELS_ORDER else "A1"
+    user.xp += amount
+    user.streak_xp += amount
+    _log_xp_today(user, amount)
+    return _check_level_up(user, old_level)
+
+
+async def award_custom_xp(session: AsyncSession, user: User, amount: int) -> str | None:
+    """Начисление произвольного количества XP (ачивки, бонусы)."""
+    if amount <= 0:
+        return None
     old_level = user.level if user.level in LEVELS_ORDER else "A1"
     user.xp += amount
     user.streak_xp += amount
