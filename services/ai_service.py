@@ -927,6 +927,69 @@ async def get_openrouter_balance() -> dict:
         return {"credits": credits, "usage": usage, "remaining": credits - usage}
 
 
+MINEFIELD_GEN_PROMPT = """You generate word pairs for a "Minefield" English learning game. Players walk across a grid; each cell shows an English word and a Russian translation. Correct translation = safe step, wrong = explosion.
+
+Generate exactly {n_safe} safe pairs and {n_mine} mine pairs for CEFR level {level}.
+
+Safe pairs: correct English word → correct Russian translation.
+Mine pairs: English word → WRONG Russian translation that looks plausible (false friends, near-miss translations, common Russian learner mistakes). The word itself must be real English.{weak_hint}
+
+Rules:
+- No duplicates
+- Vary difficulty: mix common words (walk, list) and tricky ones for the level
+- Mine translations must be believable wrong answers, not obviously silly
+- Safe pairs for level {level}: use vocabulary appropriate for that level
+
+Reply ONLY with valid JSON, no markdown:
+{{"safe": [{{"word": "...", "ru": "..."}}], "mine": [{{"word": "...", "shown": "WRONG_ru", "real": "CORRECT_ru", "note": "короткое объяснение на русском"}}]}}"""
+
+
+async def generate_minefield_cells(
+    level: str,
+    weak_topics: list[str] | None = None,
+    n_safe: int = 20,
+    n_mine: int = 20,
+) -> dict | None:
+    """Returns {safe: [...], mine: [...]} or None on failure."""
+    import json as _json
+    weak_hint = ""
+    if weak_topics:
+        weak_hint = f"\n- Prioritise vocabulary from these weak areas: {', '.join(weak_topics[:5])}"
+    prompt = MINEFIELD_GEN_PROMPT.format(
+        n_safe=n_safe, n_mine=n_mine, level=level, weak_hint=weak_hint,
+    )
+    try:
+        async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
+            response = await client.post(
+                "/chat/completions",
+                headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
+                json={
+                    "model": settings.OPENROUTER_MODEL_PRO,
+                    "max_tokens": 2500,
+                    "messages": [{"role": "user", "content": prompt}],
+                },
+                timeout=30,
+            )
+            response.raise_for_status()
+            raw = response.json()["choices"][0]["message"]["content"].strip()
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
+                raw = raw[4:]
+            raw = raw.strip()
+        data = _json.loads(raw)
+        safe = [{"word": s["word"], "ru": s["ru"]} for s in data.get("safe", []) if s.get("word") and s.get("ru")]
+        mine = [
+            {"word": m["word"], "shown": m["shown"], "real": m["real"], "note": m.get("note", "")}
+            for m in data.get("mine", []) if m.get("word") and m.get("shown") and m.get("real")
+        ]
+        if len(safe) >= 12 and len(mine) >= 12:
+            return {"safe": safe, "mine": mine}
+        return None
+    except Exception:
+        return None
+
+
 PATROL_GEN_PROMPT = """You generate messages for a "Grammar Patrol" game: a fake group chat where the player must spot messages containing grammar mistakes typical for Russian speakers learning English.
 
 Generate exactly {n} short casual chat messages (4-12 words each, like real Telegram group chat: plans, jokes, daily life, work, weekend).

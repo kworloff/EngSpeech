@@ -195,6 +195,7 @@ function Minefield({ onExit }: { onExit: () => void }) {
         <button className="tool-submit-btn" onClick={newGame} disabled={loading}>
           {loading ? <Dots /> : 'Начать'}
         </button>
+        {loading && <div className="gp-gen-hint">AI генерирует поле под твой уровень…</div>}
         <button className="mf-back" onClick={onExit}>← Игры</button>
       </div>
     )

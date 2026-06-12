@@ -12,6 +12,8 @@ export interface MinefieldStart {
   rows: number
   cols: number
   grid: MineCell[][]
+  level: number
+  ai: boolean
 }
 
 export async function startMinefield(level = 1): Promise<MinefieldStart> {

@@ -8,7 +8,7 @@ from api.auth import get_tg_user
 from api.tracking import track
 from db.models import User
 from db.session import async_session_maker
-from services.ai_service import generate_patrol_messages
+from services.ai_service import generate_minefield_cells, generate_patrol_messages
 from services.xp_service import award_custom_xp
 
 router = APIRouter(prefix="/games", tags=["games"])
@@ -79,7 +79,11 @@ TRUE_PAIRS = [
 ]
 
 
-def _generate_grid(level: int = 1) -> list[list[dict]]:
+def _generate_grid(
+    game_level: int = 1,
+    ai_safe: list[dict] | None = None,
+    ai_mine: list[dict] | None = None,
+) -> list[list[dict]]:
     """6×5 grid. Guaranteed safe path bottom→top.
 
     Mine density grows with level. Mines are a mix of:
@@ -87,8 +91,7 @@ def _generate_grid(level: int = 1) -> list[list[dict]]:
     - mismatched translations of ordinary words (blanket = подушка) — so every
       cell has to be verified, not just the famous false-friend list.
     """
-    mine_p = min(0.40 + 0.06 * (level - 1), 0.72)
-    mismatch_share = min(0.3 + 0.1 * (level - 1), 0.7)
+    mine_p = min(0.40 + 0.06 * (game_level - 1), 0.72)
 
     path: set[tuple[int, int]] = set()
     col = random.randrange(COLS)
@@ -100,16 +103,27 @@ def _generate_grid(level: int = 1) -> list[list[dict]]:
                 col = nc
                 path.add((row, col))
 
-    ff = random.sample(FALSE_FRIENDS, len(FALSE_FRIENDS))
-    tp = random.sample(TRUE_PAIRS, len(TRUE_PAIRS))
-    ff_i = 0
-    tp_i = 0
+    # Объединяем AI-пул со статичным (AI приоритет, статика — добивка)
+    safe_pool = list(ai_safe or []) + [{"word": w, "ru": r} for w, r in TRUE_PAIRS]
+    mine_pool = list(ai_mine or [])
+    # добавляем ложных друзей из статики
+    mine_pool += [{"word": w, "shown": fk, "real": rl, "note": nt} for w, fk, rl, nt in FALSE_FRIENDS]
 
-    def next_tp():
-        nonlocal tp_i
-        pair = tp[tp_i % len(tp)]
-        tp_i += 1
-        return pair
+    random.shuffle(safe_pool)
+    random.shuffle(mine_pool)
+    sp = mi = 0
+
+    def next_safe() -> dict:
+        nonlocal sp
+        item = safe_pool[sp % len(safe_pool)]
+        sp += 1
+        return item
+
+    def next_mine() -> dict:
+        nonlocal mi
+        item = mine_pool[mi % len(mine_pool)]
+        mi += 1
+        return item
 
     grid: list[list[dict]] = []
     for r in range(ROWS):
@@ -117,25 +131,16 @@ def _generate_grid(level: int = 1) -> list[list[dict]]:
         for c in range(COLS):
             on_path = (r, c) in path
             is_mine = (not on_path) and random.random() < mine_p
-            if is_mine and random.random() < mismatch_share:
-                # обманка: обычное слово с переводом от другого слова
-                w, real = next_tp()
-                wrong = real
-                while wrong == real:
-                    wrong = random.choice(TRUE_PAIRS)[1]
+            if is_mine and mine_pool:
+                m = next_mine()
                 row_cells.append({
-                    "word": w, "shown": wrong, "safe": False,
-                    "real": real, "note": f"{w} — это «{real}»",
-                })
-            elif is_mine and ff_i < len(ff):
-                w, fake, real, note = ff[ff_i]; ff_i += 1
-                row_cells.append({
-                    "word": w, "shown": fake, "safe": False,
-                    "real": real, "note": note,
+                    "word": m["word"], "shown": m["shown"], "safe": False,
+                    "real": m["real"], "note": m.get("note", ""),
                 })
             else:
-                w, ru = next_tp()
-                row_cells.append({"word": w, "shown": ru, "safe": True, "real": ru, "note": ""})
+                s = next_safe()
+                row_cells.append({"word": s["word"], "shown": s["ru"], "safe": True,
+                                   "real": s["ru"], "note": ""})
         grid.append(row_cells)
     return grid
 
@@ -158,10 +163,27 @@ async def minefield_start(
     user = await session.get(User, tg["id"])
     if not user:
         raise HTTPException(status_code=404)
-    level = max(1, min((body.level if body else 1), 10))
-    if level == 1:
+    game_level = max(1, min((body.level if body else 1), 10))
+    if game_level == 1:
         await track(user.id, "miniapp_game_minefield")
-    return {"rows": ROWS, "cols": COLS, "grid": _generate_grid(level), "level": level}
+
+    # AI генерирует новый пул на каждые 3 уровня
+    ai_safe = ai_mine = None
+    if game_level % 3 == 1:
+        cells = await generate_minefield_cells(
+            user.level or "B1",
+            list(user.weak_topics or []),
+        )
+        if cells:
+            ai_safe = cells["safe"]
+            ai_mine = cells["mine"]
+
+    return {
+        "rows": ROWS, "cols": COLS,
+        "grid": _generate_grid(game_level, ai_safe, ai_mine),
+        "level": game_level,
+        "ai": ai_safe is not None,
+    }
 
 
 # Пожизненные ачивки: (уровней пройдено, ключ, название, XP)
