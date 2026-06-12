@@ -53,7 +53,6 @@ export async function translateImage(file: File): Promise<ImageTranslateResult> 
   const form = new FormData()
   form.append('file', file)
   const { data } = await client.post('/tools/translate-image', form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
     timeout: 100_000,
   })
   return data
