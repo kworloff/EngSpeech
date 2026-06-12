@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useLang } from '../i18n/LangContext'
 import { checkGrammar, improveText, translateImage } from '../api/tools'
 import type { GrammarResult, ImageTranslateResult, ImproveResult, ImageWord } from '../api/tools'
 import { addWord } from '../api/vocab'
@@ -19,6 +20,7 @@ function GrammarTab() {
   const [result, setResult] = useState<GrammarResult | null>(null)
   const [loading, setLoading] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const { t } = useLang()
 
   function showToast(msg: string) {
     setToast(msg)
@@ -55,7 +57,7 @@ function GrammarTab() {
         rows={5}
       />
       <button className="tool-submit-btn" onClick={handleCheck} disabled={loading || !text.trim()}>
-        {loading ? 'Проверяю…' : 'Проверить'}
+        {loading ? t('tools.checking') : t('tools.check')}
       </button>
 
       {result && (
@@ -67,7 +69,7 @@ function GrammarTab() {
           <div className="tool-summary">{result.summary}</div>
 
           {result.errors.length === 0 ? (
-            <div className="tool-no-errors">✅ Ошибок не найдено!</div>
+            <div className="tool-no-errors">{t('tools.no_errors')}</div>
           ) : (
             <div className="tool-errors">
               {result.errors.map((e, i) => (
@@ -102,6 +104,7 @@ function ImproveTab() {
   const [loading, setLoading] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const { t } = useLang()
 
   function showToast(msg: string) {
     setToast(msg)
@@ -155,7 +158,7 @@ function ImproveTab() {
         rows={5}
       />
       <button className="tool-submit-btn" onClick={handleImprove} disabled={loading || !text.trim()}>
-        {loading ? 'Улучшаю…' : 'Улучшить'}
+        {loading ? t('tools.improving') : t('tools.improve_btn')}
       </button>
 
       {result && (
@@ -164,7 +167,7 @@ function ImproveTab() {
             <div className="tool-improved-header">
               <span className="tool-corrected-label">Улучшенный текст</span>
               <button className="tool-copy-btn" onClick={handleCopy}>
-                {copied ? '✓ Скопировано' : 'Скопировать'}
+                {copied ? t('tools.copied') : t('tools.copy')}
               </button>
             </div>
             <div className="tool-corrected-text">{result.improved}</div>
@@ -278,6 +281,7 @@ function PhotoTab() {
   const [toast, setToast] = useState<string | null>(null)
   const [noText, setNoText] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const { t } = useLang()
 
   function showToast(msg: string) {
     setToast(msg)
@@ -335,10 +339,10 @@ function PhotoTab() {
 
       {!preview ? (
         <>
-          <div className="tool-hint">Пришли фото или скриншот — меню, вывеску, страницу книги — переведём текст и сохраним слова (JPEG, PNG, WEBP)</div>
+          <div className="tool-hint">{t('tools.photo_hint')}</div>
           <button className="tool-photo-pick" onClick={() => inputRef.current?.click()}>
             <span className="tool-photo-icon">📸</span>
-            <span>Выбрать фото</span>
+            <span>{t('tools.pick_photo')}</span>
           </button>
         </>
       ) : (
@@ -347,9 +351,9 @@ function PhotoTab() {
             <img src={preview} alt="uploaded" className="tool-picture loaded" />
           </div>
 
-          {loading && <div className="tool-photo-loading">Анализирую изображение…</div>}
+          {loading && <div className="tool-photo-loading">{t('tools.analyzing')}</div>}
 
-          {noText && <div className="tool-no-errors">😕 Текст на английском не найден</div>}
+          {noText && <div className="tool-no-errors">{t('tools.no_text')}</div>}
 
           {result && (
             <div className="tool-result">
@@ -386,7 +390,7 @@ function PhotoTab() {
 
           {!loading && (
             <button className="tool-next-btn" onClick={handleReset} style={{ marginTop: 4 }}>
-              ← Другое фото
+              {t('tools.other_photo')}
             </button>
           )}
         </>
@@ -399,18 +403,19 @@ function PhotoTab() {
 
 export default function ToolsPage() {
   const [tab, setTab] = useState<Tab>('grammar')
+  const { t } = useLang()
 
   return (
     <div className="tools-page">
       <div className="tool-tabs">
         <button className={`tool-tab-btn ${tab === 'grammar' ? 'active' : ''}`} onClick={() => setTab('grammar')}>
-          ✍️ Грамматика
+          {t('tools.grammar')}
         </button>
         <button className={`tool-tab-btn ${tab === 'improve' ? 'active' : ''}`} onClick={() => setTab('improve')}>
-          ✨ Улучшить
+          {t('tools.improve')}
         </button>
         <button className={`tool-tab-btn ${tab === 'picture' ? 'active' : ''}`} onClick={() => setTab('picture')}>
-          📸 Фото
+          {t('tools.photo')}
         </button>
       </div>
 

@@ -130,6 +130,32 @@ _STRINGS: dict[str, dict[str, str]] = {
         "uz": "🌍 O'qitish tili",
     },
 
+    # ── Menu button labels (reply keyboard) ───────────────────────────────────
+    "menu_chat":        {"ru": "💬 Чат",         "uk": "💬 Чат",         "be": "💬 Чат",
+                         "kk": "💬 Чат",         "ro": "💬 Chat",        "uz": "💬 Chat"},
+    "menu_learn":       {"ru": "🎯 Учиться",      "uk": "🎯 Навчатися",   "be": "🎯 Вучыцца",
+                         "kk": "🎯 Оқу",          "ro": "🎯 Studiu",      "uz": "🎯 O'rganish"},
+    "menu_practice":    {"ru": "🎭 Практика",     "uk": "🎭 Практика",    "be": "🎭 Практыка",
+                         "kk": "🎭 Практика",     "ro": "🎭 Practică",    "uz": "🎭 Amaliyot"},
+    "menu_vocab":       {"ru": "📚 Словарь",      "uk": "📚 Словник",     "be": "📚 Слоўнік",
+                         "kk": "📚 Сөздік",       "ro": "📚 Vocabular",   "uz": "📚 Lug'at"},
+    "menu_tools":       {"ru": "🛠 Инструменты",  "uk": "🛠 Інструменти", "be": "🛠 Інструменты",
+                         "kk": "🛠 Құралдар",     "ro": "🛠 Instrumente", "uz": "🛠 Vositalar"},
+    "menu_profile":     {"ru": "👤 Профиль",      "uk": "👤 Профіль",     "be": "👤 Профіль",
+                         "kk": "👤 Профиль",      "ro": "👤 Profil",      "uz": "👤 Profil"},
+    "menu_plans":       {"ru": "💎 Тарифы",       "uk": "💎 Тарифи",      "be": "💎 Тарыфы",
+                         "kk": "💎 Тарифтер",     "ro": "💎 Planuri",     "uz": "💎 Tariflar"},
+    "menu_help":        {"ru": "ℹ️ Помощь",       "uk": "ℹ️ Допомога",    "be": "ℹ️ Дапамога",
+                         "kk": "ℹ️ Көмек",        "ro": "ℹ️ Ajutor",      "uz": "ℹ️ Yordam"},
+    "menu_placeholder": {
+        "ru": "Напиши что-нибудь по-английски...",
+        "uk": "Напиши щось англійською...",
+        "be": "Напішы нешта па-ангельску...",
+        "kk": "Ағылшынша бірдеңе жаз...",
+        "ro": "Scrie ceva în engleză...",
+        "uz": "Inglizcha nimadir yoz...",
+    },
+
     # ── Generic ───────────────────────────────────────────────────────────────
     "error_generic": {
         "ru": "😕 Что-то пошло не так. Попробуй ещё раз.",
@@ -145,6 +171,11 @@ _STRINGS: dict[str, dict[str, str]] = {
 def t(lang: str, key: str) -> str:
     """Return localised string. Falls back to Russian if key/lang missing."""
     return _STRINGS.get(key, {}).get(lang) or _STRINGS.get(key, {}).get("ru", key)
+
+
+def all_variants(key: str) -> set[str]:
+    """Return all language variants of a menu button (for F.text filters)."""
+    return set(_STRINGS.get(key, {}).values())
 
 
 def lang_name(code: str) -> str:

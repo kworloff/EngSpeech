@@ -191,7 +191,7 @@ async def _profile_text(user: User, session: AsyncSession) -> tuple[str, str]:
     return text, ref_link
 
 
-@router.message(F.text == "👤 Профиль")
+@router.message(F.text.in_(all_variants("menu_profile")))
 async def menu_profile(message: Message, user: User, session: AsyncSession) -> None:
     text, ref_link = await _profile_text(user, session)
     is_premium = user.subscription == SubscriptionPlan.PREMIUM

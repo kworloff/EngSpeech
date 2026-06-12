@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Logo from '../components/Logo'
 import Dots from '../components/Dots'
+import { useLang } from '../i18n/LangContext'
 import {
   getDailyStatus,
   getWordOfDay, getPhraseOfDay,
@@ -51,6 +52,7 @@ export default function DailyPage() {
   const [screen, setScreen] = useState<Screen>({ type: 'home' })
   const [busy, setBusy] = useState<string | null>(null)
   const navigate = useNavigate()
+  const { t } = useLang()
 
   async function reload() {
     const s = await getDailyStatus()
@@ -59,7 +61,7 @@ export default function DailyPage() {
 
   useEffect(() => { reload() }, [])
 
-  if (!status) return <div className="page-center">Загрузка...</div>
+  if (!status) return <div className="page-center">{t('loading')}</div>
 
   const done = new Set(status.done)
 
@@ -112,7 +114,7 @@ export default function DailyPage() {
             <div className="daily-streak">🔥 {status.streak} дн.</div>
           )}
         </div>
-        <div className="daily-title">Сегодня</div>
+        <div className="daily-title">{t('daily.title')}</div>
 
         {status.checkin_streak > 0 && (
           <div className="checkin-streak-bar">
@@ -128,19 +130,19 @@ export default function DailyPage() {
 
         <div className="task-list">
           <TaskCard
-            icon="📖" title="Слово дня" subtitle="+3 XP"
+            icon="📖" title={t('daily.task.word')} subtitle="+3 XP"
             done={done.has('word')} loading={busy === 'word'} onClick={openWord}
           />
           <TaskCard
-            icon="💬" title="Фраза дня" subtitle="+2 XP"
+            icon="💬" title={t('daily.task.phrase')} subtitle="+2 XP"
             done={done.has('phrase')} loading={busy === 'phrase'} onClick={openPhrase}
           />
           <TaskCard
-            icon="🧠" title="Квиз" subtitle="5 вопросов · +15 XP"
+            icon="🧠" title={t('daily.task.quiz')} subtitle={t('daily.quiz.questions')}
             done={done.has('quiz')} loading={busy === 'quiz'} onClick={openQuiz}
           />
           <TaskCard
-            icon="🎯" title="Чек-ин" subtitle={`3 вопроса · +20 XP · ${status.checkin_topic ?? 'General English'}`}
+            icon="🎯" title={t('daily.task.checkin')} subtitle={`${t('daily.checkin.xp')} · ${status.checkin_topic ?? 'General English'}`}
             done={status.checkin_done} loading={busy === 'checkin'} onClick={openCheckin}
           />
         </div>
@@ -148,11 +150,11 @@ export default function DailyPage() {
         <div className="shortcut-row">
           <button className="vocab-shortcut" onClick={() => navigate('/vocab')}>
             <span>📚</span>
-            <span>Карточки</span>
+            <span>{t('daily.flashcards')}</span>
           </button>
           <button className="vocab-shortcut" onClick={() => navigate('/games')}>
             <span>🎲</span>
-            <span>Игры</span>
+            <span>{t('daily.games')}</span>
           </button>
         </div>
       </div>
@@ -276,7 +278,7 @@ export default function DailyPage() {
           }
           {isLast
             ? <button className="nav-next primary" onClick={submit} disabled={selected === null || busy === 'quiz_finish'}>
-                {busy === 'quiz_finish' ? <Dots /> : 'Завершить'}
+                {busy === 'quiz_finish' ? <Dots /> : t('daily.finish')}
               </button>
             : <button className="nav-next primary" onClick={() => setScreen({ type: 'quiz', questions, answers, idx: idx + 1 })} disabled={selected === null}>
                 Далее
@@ -364,7 +366,7 @@ export default function DailyPage() {
             onClick={next}
             disabled={!currentAnswer.trim() || loading}
           >
-            {loading ? <Dots /> : isLast ? 'Отправить' : 'Далее'}
+            {loading ? <Dots /> : isLast ? t('daily.submit') : t('daily.next')}
           </button>
         </div>
       </div>

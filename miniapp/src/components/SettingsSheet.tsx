@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { getSettings, patchSettings } from '../api/progress'
 import type { Settings } from '../api/progress'
+import { useLang } from '../i18n/LangContext'
 
 const PLAN_LABELS: Record<string, string> = {
   free: 'Free', basic: 'Basic', pro: 'Pro', premium: 'Premium',
@@ -31,6 +32,7 @@ export default function SettingsSheet({ open, onClose }: Props) {
   const [topic, setTopic] = useState('')
   const [notify, setNotify] = useState(true)
   const [nativeLang, setNativeLang] = useState('ru')
+  const { setLang, t } = useLang()
   const [topicSaved, setTopicSaved] = useState(false)
   const [saving, setSaving] = useState(false)
   const backdropRef = useRef<HTMLDivElement>(null)
@@ -62,6 +64,7 @@ export default function SettingsSheet({ open, onClose }: Props) {
 
   async function selectLang(code: string) {
     setNativeLang(code)
+    setLang(code)  // немедленно меняем UI
     await patchSettings({ native_lang: code })
   }
 
@@ -76,7 +79,7 @@ export default function SettingsSheet({ open, onClose }: Props) {
       <div className="sheet">
         <div className="sheet-handle" />
         <div className="sheet-header">
-          <span className="sheet-title">Настройки</span>
+          <span className="sheet-title">{t('settings.title')}</span>
           <button className="sheet-close" onClick={onClose}>✕</button>
         </div>
 
@@ -130,8 +133,8 @@ export default function SettingsSheet({ open, onClose }: Props) {
 
             {/* Language */}
             <div className="settings-section">
-              <div className="settings-label">🌍 Язык объяснений</div>
-              <div className="settings-hint">Переводы, объяснения ошибок и подсказки — на этом языке</div>
+              <div className="settings-label">{t('settings.lang')}</div>
+              <div className="settings-hint">{t('settings.lang_hint')}</div>
               <div className="lang-grid">
                 {LANGS.map((l) => (
                   <button
@@ -160,7 +163,7 @@ export default function SettingsSheet({ open, onClose }: Props) {
                 onKeyDown={(e) => e.key === 'Enter' && saveTopic()}
               />
               <button className="settings-save" onClick={saveTopic} disabled={saving}>
-                {topicSaved ? '✓ Сохранено' : saving ? '…' : 'Сохранить'}
+                {topicSaved ? t('settings.saved') : saving ? '…' : t('settings.save')}
               </button>
             </div>
 

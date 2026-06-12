@@ -120,7 +120,7 @@ async def cmd_start(
             f"{path}\n\n"
             f"⚡️ XP — <b>{user.xp}</b>   🔥 Стрик — <b>{user.streak} дн.</b>\n\n"
             "Выбери раздел в меню ниже 👇",
-            reply_markup=main_menu(),
+            reply_markup=main_menu(user.native_lang or "ru"),
         )
         await message.answer(
             "📱 Или открой полноценное приложение:",
@@ -171,7 +171,7 @@ async def cb_onboarding_start(call: CallbackQuery, user: User, session: AsyncSes
 
 # ── Menu button handlers ───────────────────────────────────────────────────────
 
-@router.message(F.text == "💬 Чат")
+@router.message(F.text.in_(all_variants("menu_chat")))
 async def menu_chat(message: Message, user: User) -> None:
     if user.level == CefrLevel.UNKNOWN:
         await message.answer("Сначала определи уровень — нажми /start")
@@ -188,7 +188,7 @@ async def menu_chat(message: Message, user: User) -> None:
 
 
 
-@router.message(F.text == "🎯 Учиться")
+@router.message(F.text.in_(all_variants("menu_learn")))
 async def menu_learn(message: Message, user: User) -> None:
     if user.level == CefrLevel.UNKNOWN:
         await message.answer("Сначала определи уровень — нажми /start")
@@ -200,7 +200,7 @@ async def menu_learn(message: Message, user: User) -> None:
     )
 
 
-@router.message(F.text == "🎭 Практика")
+@router.message(F.text.in_(all_variants("menu_practice")))
 async def menu_practice(message: Message, user: User) -> None:
     if user.level == CefrLevel.UNKNOWN:
         await message.answer("Сначала определи уровень — нажми /start")
@@ -234,7 +234,7 @@ async def cb_practice_scenarios(call: CallbackQuery) -> None:
 async def menu_legacy_learn(message: Message, user: User) -> None:
     await message.answer(
         "Меню обновилось! Учебные разделы теперь здесь 👇",
-        reply_markup=main_menu(),
+        reply_markup=main_menu(user.native_lang or "ru"),
     )
     await message.answer("🎯 <b>Учиться</b>", reply_markup=learn_menu_kb())
 
@@ -248,7 +248,7 @@ async def menu_legacy_practice(message: Message, user: User) -> None:
     await message.answer("🎭 <b>Практика</b>", reply_markup=practice_menu_kb())
 
 
-@router.message(F.text == "ℹ️ Помощь")
+@router.message(F.text.in_(all_variants("menu_help")))
 async def menu_info(message: Message) -> None:
     await message.answer(
         "ℹ️ <b>Информация</b>\n\n"
@@ -274,7 +274,7 @@ _PAYWALL_TEXT = (
 )
 
 
-@router.message(F.text == "💎 Тарифы")
+@router.message(F.text.in_(all_variants("menu_plans")))
 async def menu_premium(message: Message, user: User, session: AsyncSession) -> None:
     await log_event(session, user.id, "paywall_seen")
     await session.commit()

@@ -1,4 +1,7 @@
+import { useEffect } from 'react'
 import { Routes, Route, NavLink, useLocation } from 'react-router-dom'
+import { useLang } from './i18n/LangContext'
+import { getSettings } from './api/progress'
 import VocabPage from './pages/VocabPage'
 import ProgressPage from './pages/ProgressPage'
 import DailyPage from './pages/DailyPage'
@@ -49,6 +52,12 @@ const ChartIcon = (
 function AppInner() {
   const location = useLocation()
   const isChat = location.pathname === '/chat'
+  const { t, setLang } = useLang()
+
+  // Sync language from server on mount
+  useEffect(() => {
+    getSettings().then((s) => { if (s.native_lang) setLang(s.native_lang) }).catch(() => {})
+  }, [])
 
   return (
     <div className="app">
@@ -67,23 +76,23 @@ function AppInner() {
       <nav className="bottom-nav">
         <NavLink to="/" end className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
           {HomeIcon}
-          <span>Главная</span>
+          <span>{t('nav.home')}</span>
         </NavLink>
         <NavLink to="/courses" className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
           {CoursesIcon}
-          <span>Курсы</span>
+          <span>{t('nav.courses')}</span>
         </NavLink>
         <NavLink to="/chat" className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
           {ChatIcon}
-          <span>Чат</span>
+          <span>{t('nav.chat')}</span>
         </NavLink>
         <NavLink to="/tools" className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
           {ToolsIcon}
-          <span>Инструменты</span>
+          <span>{t('nav.tools')}</span>
         </NavLink>
         <NavLink to="/progress" className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
           {ChartIcon}
-          <span>Прогресс</span>
+          <span>{t('nav.progress')}</span>
         </NavLink>
       </nav>
     </div>

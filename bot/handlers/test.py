@@ -184,7 +184,8 @@ async def _finish_test(
     text += f"\n\n📌 Уровень <b>{final_level}</b> сохранён в профиль."
 
     msg = target.message if isinstance(target, CallbackQuery) else target
-    await msg.answer(text, reply_markup=main_menu())
+    lang = getattr(user, "native_lang", None) or "ru"
+    await msg.answer(text, reply_markup=main_menu(lang))
 
     if trial_activated:
         await msg.answer(

@@ -1,3 +1,4 @@
+from bot.texts.strings import all_variants
 import csv
 import io
 
@@ -49,7 +50,7 @@ def _vocab_menu_text(word_count: int, due_count: int) -> str:
     )
 
 
-@router.message(F.text == "📚 Словарь")
+@router.message(F.text.in_(all_variants("menu_vocab")))
 async def menu_vocabulary(message: Message, user: User, session: AsyncSession) -> None:
     word_count = await get_word_count(session, user.id)
     due_count = await get_due_count(session, user.id)

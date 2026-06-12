@@ -1,3 +1,4 @@
+from bot.texts.strings import all_variants
 import base64
 from datetime import date
 
@@ -129,7 +130,7 @@ def _word_buttons_kb(vocab: list[dict], saved: set[int] | None = None) -> Inline
 
 # ── Главное меню инструментов ─────────────────────────────────────────────────
 
-@router.message(F.text == "🛠 Инструменты")
+@router.message(F.text.in_(all_variants("menu_tools")))
 async def menu_tools(message: Message, state: FSMContext) -> None:
     await state.clear()
     await message.answer(

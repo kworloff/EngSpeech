@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useLang } from '../i18n/LangContext'
 import { startMinefield, finishMinefield } from '../api/games'
 import type { MineCell, GameAchievement } from '../api/games'
 import Dots from '../components/Dots'
@@ -309,6 +310,7 @@ function Minefield({ onExit }: { onExit: () => void }) {
 export default function GamesPage() {
   const [active, setActive] = useState<string | null>(null)
   const navigate = useNavigate()
+  const { t } = useLang()
 
   if (active === 'minefield') {
     return (
@@ -338,7 +340,7 @@ export default function GamesPage() {
     <div className="games-page">
       <div className="games-header">
         <button className="mf-back" onClick={() => navigate('/')}>←</button>
-        <div className="daily-title">Игры</div>
+        <div className="daily-title">{t('games.title')}</div>
       </div>
 
       <button className="game-card" onClick={() => setActive('minefield')}>
@@ -369,7 +371,7 @@ export default function GamesPage() {
       </button>
 
       <div className="games-soon">
-        <div className="games-soon-label">Скоро</div>
+        <div className="games-soon-label">{t('games.coming_soon')}</div>
         <div className="games-soon-item">🕵️ Контрабанда — поймай слово-самозванца</div>
         <div className="games-soon-item">🧩 Эмодзи-шифр — угадай идиому по ребусу</div>
         <div className="games-soon-item">💬 Час пик — small talk на выживание</div>

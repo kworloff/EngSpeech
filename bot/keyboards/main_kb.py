@@ -1,25 +1,31 @@
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton, WebAppInfo
+from bot.texts.strings import all_variants, t
 
 MINIAPP_URL = "https://engspeech.fun"
 
-MENU_BUTTONS = {"💬 Чат", "📚 Словарь", "💎 Тарифы", "👤 Профиль", "🎯 Учиться", "🎭 Практика", "🛠 Инструменты", "ℹ️ Помощь"}
+# All possible menu button texts across all languages — used to detect menu taps
+MENU_BUTTONS: set[str] = (
+    all_variants("menu_chat") | all_variants("menu_learn") | all_variants("menu_practice") |
+    all_variants("menu_vocab") | all_variants("menu_tools") | all_variants("menu_profile") |
+    all_variants("menu_plans") | all_variants("menu_help")
+)
 
 
 def miniapp_btn() -> InlineKeyboardButton:
     return InlineKeyboardButton(text="📱 Открыть приложение", web_app=WebAppInfo(url=MINIAPP_URL))
 
 
-def main_menu() -> ReplyKeyboardMarkup:
+def main_menu(lang: str = "ru") -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="💬 Чат")],
-            [KeyboardButton(text="🎯 Учиться"), KeyboardButton(text="🎭 Практика")],
-            [KeyboardButton(text="📚 Словарь"), KeyboardButton(text="🛠 Инструменты")],
-            [KeyboardButton(text="👤 Профиль"), KeyboardButton(text="💎 Тарифы")],
-            [KeyboardButton(text="ℹ️ Помощь")],
+            [KeyboardButton(text=t(lang, "menu_chat"))],
+            [KeyboardButton(text=t(lang, "menu_learn")), KeyboardButton(text=t(lang, "menu_practice"))],
+            [KeyboardButton(text=t(lang, "menu_vocab")), KeyboardButton(text=t(lang, "menu_tools"))],
+            [KeyboardButton(text=t(lang, "menu_profile")), KeyboardButton(text=t(lang, "menu_plans"))],
+            [KeyboardButton(text=t(lang, "menu_help"))],
         ],
         resize_keyboard=True,
-        input_field_placeholder="Напиши что-нибудь по-английски...",
+        input_field_placeholder=t(lang, "menu_placeholder"),
     )
 
 
