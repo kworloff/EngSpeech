@@ -4,6 +4,7 @@ import { startMinefield, finishMinefield } from '../api/games'
 import type { MineCell, GameAchievement } from '../api/games'
 import Dots from '../components/Dots'
 import Patrol from '../games/Patrol'
+import Flipper from '../games/Flipper'
 
 // ── Minefield game ────────────────────────────────────────────────────────────
 
@@ -325,6 +326,14 @@ export default function GamesPage() {
     )
   }
 
+  if (active === 'flipper') {
+    return (
+      <div className="games-page">
+        <Flipper onExit={() => setActive(null)} />
+      </div>
+    )
+  }
+
   return (
     <div className="games-page">
       <div className="games-header">
@@ -346,6 +355,15 @@ export default function GamesPage() {
         <div className="game-card-body">
           <div className="game-card-title">Граммар-патруль</div>
           <div className="game-card-sub">Лови сообщения с ошибками в живом чате, пока не уехали</div>
+        </div>
+        <span className="task-arrow">›</span>
+      </button>
+
+      <button className="game-card" onClick={() => setActive('flipper')}>
+        <span className="game-card-icon">🪞</span>
+        <div className="game-card-body">
+          <div className="game-card-title">Перевёртыш</div>
+          <div className="game-card-sub">Запомни фразу — потом собери из перемешанных слов</div>
         </div>
         <span className="task-arrow">›</span>
       </button>

@@ -63,6 +63,35 @@ export async function startPatrol(): Promise<{ messages: PatrolMessage[] }> {
   return data
 }
 
+// ── Flipper ───────────────────────────────────────────────────────────────────
+
+export interface FlipperRound {
+  phrase: string
+  words: string[]
+  tiles: string[]
+  traps: string[]
+  mem_time: number
+  build_time: number
+}
+
+export interface FlipperFinish {
+  xp: number
+  achievements: GameAchievement[]
+  best: number
+}
+
+export async function startFlipper(): Promise<{ rounds: FlipperRound[]; ai: boolean }> {
+  const { data } = await client.post('/games/flipper/start', {}, { timeout: 40_000 })
+  return data
+}
+
+export async function finishFlipper(
+  solved: number, perfect: number, longest: number,
+): Promise<FlipperFinish> {
+  const { data } = await client.post('/games/flipper/finish', { solved, perfect, longest })
+  return data
+}
+
 export async function finishPatrol(
   caught: number, missed: number, falseTaps: number,
 ): Promise<PatrolFinish> {

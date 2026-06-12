@@ -944,6 +944,96 @@ Reply ONLY with valid JSON, no markdown:
 {{"safe": [{{"word": "...", "ru": "..."}}], "mine": [{{"word": "...", "shown": "WRONG_ru", "real": "CORRECT_ru", "note": "короткое объяснение на русском"}}]}}"""
 
 
+FLIPPER_GEN_PROMPT = """Generate exactly {n} English phrases for a word-order memory game. The player sees the phrase, it disappears, then reassembles it from shuffled tiles.
+
+CEFR level: {level}{weak_hint}
+
+Distribution (in this exact order):
+- First {n_easy}: 4-5 words each (simple tenses, basic vocabulary)
+- Next {n_med}: 6-8 words each (compound sentences, prepositions, phrasal verbs)
+- Last {n_hard}: 9-13 words each (conditionals, perfect tenses, complex structures)
+
+Rules:
+- Statements only (no questions, no imperatives)
+- Natural everyday English — things people actually say/text
+- No duplicates, varied grammar
+- For EACH phrase provide 2-3 TRAP words: real English words that do NOT belong in THIS phrase but are plausible (same topic or same grammatical category). Traps must not be from the phrase itself.
+
+Reply ONLY with valid JSON array, no markdown:
+[{{"phrase": "She has been working here for five years", "traps": ["office", "since", "ago"]}}, ...]"""
+
+FLIPPER_FALLBACK = [
+    ("I love learning new languages", ["speak", "study", "know"]),
+    ("She went to the market yesterday", ["bought", "store", "today"]),
+    ("They are watching a movie tonight", ["seeing", "film", "now"]),
+    ("He forgot his keys at home", ["lost", "wallet", "again"]),
+    ("We need to finish this project soon", ["start", "work", "quickly"]),
+    ("The coffee shop opens at eight", ["closes", "nine", "morning"]),
+    ("I have never been to Japan before", ["visited", "always", "yet"]),
+    ("She was reading when I called her", ["sleeping", "wrote", "phoned"]),
+    ("My brother just got a new job", ["sister", "found", "old"]),
+    ("They decided to move to another city", ["travel", "stay", "town"]),
+    ("The weather is much better today", ["worse", "warmer", "yesterday"]),
+    ("He has been studying English for two years", ["learning", "three", "since"]),
+    ("I wish I could travel more often", ["would", "want", "less"]),
+    ("She told me everything about the meeting", ["said", "nothing", "conference"]),
+    ("We haven't seen each other for a long time", ["talked", "short", "while"]),
+    ("If I had more time I would read more books", ["money", "could", "write"]),
+    ("The presentation went better than expected", ["worse", "planned", "hoped"]),
+    ("He is used to working late at night", ["sleeping", "early", "morning"]),
+    ("By the time she arrived the party was over", ["left", "started", "finished"]),
+    ("I can't believe how fast the year has gone", ["slow", "time", "passed"]),
+]
+
+
+async def generate_flipper_phrases(
+    level: str,
+    weak_topics: list[str] | None = None,
+    n: int = 12,
+) -> list[dict] | None:
+    """Returns list of {phrase, traps} or None on failure."""
+    import json as _json
+    n_easy = max(3, n // 3)
+    n_hard = max(2, n // 4)
+    n_med = n - n_easy - n_hard
+    weak_hint = ""
+    if weak_topics:
+        weak_hint = f"\n- Include phrases that naturally cover these grammar topics: {', '.join(weak_topics[:4])}"
+    prompt = FLIPPER_GEN_PROMPT.format(
+        n=n, n_easy=n_easy, n_med=n_med, n_hard=n_hard,
+        level=level, weak_hint=weak_hint,
+    )
+    try:
+        async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
+            response = await client.post(
+                "/chat/completions",
+                headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
+                json={
+                    "model": settings.OPENROUTER_MODEL_PRO,
+                    "max_tokens": 2000,
+                    "messages": [{"role": "user", "content": prompt}],
+                },
+                timeout=30,
+            )
+            response.raise_for_status()
+            raw = response.json()["choices"][0]["message"]["content"].strip()
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
+                raw = raw[4:]
+            raw = raw.strip()
+        items = _json.loads(raw)
+        out = []
+        for it in items:
+            phrase = str(it.get("phrase", "")).strip()
+            traps = [str(t) for t in it.get("traps", []) if t][:3]
+            if phrase and len(phrase.split()) >= 4:
+                out.append({"phrase": phrase, "traps": traps})
+        return out if len(out) >= 8 else None
+    except Exception:
+        return None
+
+
 async def generate_minefield_cells(
     level: str,
     weak_topics: list[str] | None = None,

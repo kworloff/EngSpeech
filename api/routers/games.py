@@ -8,7 +8,8 @@ from api.auth import get_tg_user
 from api.tracking import track
 from db.models import User
 from db.session import async_session_maker
-from services.ai_service import generate_minefield_cells, generate_patrol_messages
+from services.ai_service import generate_flipper_phrases, generate_minefield_cells, generate_patrol_messages
+from services.ai_service import FLIPPER_FALLBACK
 from services.xp_service import award_custom_xp
 
 router = APIRouter(prefix="/games", tags=["games"])
@@ -421,3 +422,99 @@ async def patrol_finish(
         await award_custom_xp(session, user, xp)
     await session.commit()
     return {"xp": xp, "achievements": achievements, "best": log.get("gp_best", best)}
+
+
+# ── Flipper endpoints ──────────────────────────────────────────────────────────
+
+FLIPPER_MILESTONES = [
+    (1,  "fl_first",   "🪞 Первый перевёртыш", 10),
+    (5,  "fl_streak5", "🔥 5 фраз подряд без ошибки", 25),
+    (10, "fl_hard",    "🏆 Дошёл до длинных фраз", 50),
+    (20, "fl_master",  "👑 Мастер порядка слов — 20 фраз", 100),
+]
+
+
+def _phrase_to_round(phrase: str, traps: list[str], round_idx: int) -> dict:
+    words = phrase.split()
+    trap_count = 0 if round_idx < 3 else (1 if round_idx < 6 else (2 if round_idx < 9 else 3))
+    active_traps = traps[:trap_count]
+    tiles = words + active_traps
+    random.shuffle(tiles)
+    mem_time = max(2, 4 - round_idx // 5)   # 4→3→2 сек
+    build_time = max(8, 20 - round_idx * 1)  # 20→8 сек
+    return {
+        "phrase": phrase,
+        "words": words,
+        "tiles": tiles,
+        "traps": active_traps,
+        "mem_time": mem_time,
+        "build_time": build_time,
+    }
+
+
+@router.post("/flipper/start")
+async def flipper_start(
+    tg: dict = Depends(get_tg_user),
+    session: AsyncSession = Depends(_get_session),
+):
+    user = await session.get(User, tg["id"])
+    if not user:
+        raise HTTPException(status_code=404)
+    await track(user.id, "miniapp_game_flipper")
+
+    phrases = await generate_flipper_phrases(user.level or "B1", list(user.weak_topics or []))
+    if not phrases:
+        phrases = [{"phrase": p, "traps": t} for p, t in FLIPPER_FALLBACK]
+
+    rounds = [_phrase_to_round(p["phrase"], p["traps"], i) for i, p in enumerate(phrases)]
+    return {"rounds": rounds, "ai": phrases is not None}
+
+
+class FlipperFinishIn(BaseModel):
+    solved: int
+    perfect: int   # решено без единой ошибки
+    longest: int   # длина самой длинной правильно собранной фразы (слов)
+
+
+@router.post("/flipper/finish")
+async def flipper_finish(
+    body: FlipperFinishIn,
+    tg: dict = Depends(get_tg_user),
+    session: AsyncSession = Depends(_get_session),
+):
+    user = await session.get(User, tg["id"])
+    if not user:
+        raise HTTPException(status_code=404)
+    await track(user.id, "miniapp_game_flipper_done")
+
+    solved = max(0, min(body.solved, 50))
+    log = dict(user.activity_log or {})
+    best = log.get("fl_best", 0)
+    claimed: list[str] = log.get("fl_ach", [])
+    streak_best = log.get("fl_streak_best", 0)
+
+    xp = 0
+    achievements: list[dict] = []
+
+    for threshold, key, title, reward in FLIPPER_MILESTONES:
+        val = body.perfect if key == "fl_streak5" else solved
+        if val >= threshold and key not in claimed:
+            claimed.append(key)
+            xp += reward
+            achievements.append({"title": title, "xp": reward})
+
+    if solved > best:
+        xp += 10
+        achievements.append({"title": f"⚡ Рекорд: {solved} фраз за сессию", "xp": 10})
+        log["fl_best"] = solved
+
+    if body.perfect > streak_best:
+        log["fl_streak_best"] = body.perfect
+
+    log["fl_ach"] = claimed
+    user.activity_log = log
+
+    if xp > 0:
+        await award_custom_xp(session, user, xp)
+    await session.commit()
+    return {"xp": xp, "achievements": achievements, "best": log.get("fl_best", best)}
