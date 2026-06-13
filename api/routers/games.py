@@ -114,15 +114,30 @@ def _generate_grid(
     random.shuffle(safe_pool)
     random.shuffle(mine_pool)
     sp = mi = 0
+    placed_words: set[str] = set()
 
     def next_safe() -> dict:
         nonlocal sp
+        # try to find an unused word first
+        for _ in range(len(safe_pool)):
+            item = safe_pool[sp % len(safe_pool)]
+            sp += 1
+            if item["word"] not in placed_words:
+                placed_words.add(item["word"])
+                return item
+        # pool exhausted of unique items — just take next
         item = safe_pool[sp % len(safe_pool)]
         sp += 1
         return item
 
     def next_mine() -> dict:
         nonlocal mi
+        for _ in range(len(mine_pool)):
+            item = mine_pool[mi % len(mine_pool)]
+            mi += 1
+            if item["word"] not in placed_words:
+                placed_words.add(item["word"])
+                return item
         item = mine_pool[mi % len(mine_pool)]
         mi += 1
         return item
