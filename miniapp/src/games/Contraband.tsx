@@ -44,7 +44,7 @@ export default function Contraband({ onExit }: { onExit: () => void }) {
     if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null }
   }
 
-  function startWordTimer(duration: number) {
+  function startWordTimer(_duration: number) {
     clearTimer()
     timerRef.current = setInterval(() => {
       setSess((cur) => {
