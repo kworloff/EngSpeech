@@ -79,7 +79,7 @@ async def handle_custom_topic(
 
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
     try:
-        opening = await custom_scenario_start(topic, level=user.level, use_pro=use_pro)
+        opening = await custom_scenario_start(topic, level=user.level, use_pro=use_pro, native_lang=user.native_lang or "ru")
     except Exception:
         await message.answer("Не удалось запустить сценарий. Попробуй ещё раз.")
         return
@@ -129,7 +129,7 @@ async def cb_scenario_start(
 
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
     try:
-        opening = await scenario_start(sc_id, level=user.level, use_pro=use_pro)
+        opening = await scenario_start(sc_id, level=user.level, use_pro=use_pro, native_lang=user.native_lang or "ru")
     except Exception:
         await call.message.answer("Не удалось запустить сценарий. Попробуй ещё раз.")
         return

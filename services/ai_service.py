@@ -515,8 +515,8 @@ def parse_chat_metrics(text: str) -> tuple[str, dict]:
 SCENARIOS: dict[str, dict] = {
     "it_interview": {
         "emoji": "💼",
-        "name": "IT-собеседование",
-        "desc": "Собеседование на позицию разработчика в IT-компании",
+        "name": {"ru": "IT-собеседование", "uk": "IT-співбесіда", "be": "IT-суразмоўе", "kk": "IT-сұхбат", "ro": "Interviu IT", "uz": "IT-suhbat"},
+        "desc": {"ru": "Собеседование на позицию разработчика в IT-компании", "uk": "Співбесіда на позицію розробника в IT-компанії", "be": "Суразмоўе на пазіцыю распрацоўніка ў IT-кампаніі", "kk": "IT-компанияда әзірлеуші лауазымына сұхбат", "ro": "Interviu pentru un post de developer la o companie IT", "uz": "IT-kompaniyada dasturchi lavozimiga suhbat"},
         "character": "a friendly but professional tech interviewer at a mid-sized software company",
         "role_description": (
             "You are interviewing the student for a software developer role. "
@@ -527,8 +527,8 @@ SCENARIOS: dict[str, dict] = {
     },
     "customer": {
         "emoji": "🤝",
-        "name": "Разговор с клиентом",
-        "desc": "Переговоры и общение с иностранным бизнес-партнёром",
+        "name": {"ru": "Разговор с клиентом", "uk": "Розмова з клієнтом", "be": "Размова з кліентам", "kk": "Клиентпен сөйлесу", "ro": "Conversație cu clientul", "uz": "Mijoz bilan suhbat"},
+        "desc": {"ru": "Переговоры и общение с иностранным бизнес-партнёром", "uk": "Переговори та спілкування з іноземним бізнес-партнером", "be": "Перамовы і зносіны з замежным бізнес-партнёрам", "kk": "Шетелдік бизнес-серіктеспен келіссөздер", "ro": "Negocieri cu un partener de afaceri străin", "uz": "Xorijiy biznes hamkor bilan muzokaralar"},
         "character": "an American business executive evaluating a potential partnership",
         "role_description": (
             "You are a potential client/partner assessing whether to work with the student's company. "
@@ -539,8 +539,8 @@ SCENARIOS: dict[str, dict] = {
     },
     "travel": {
         "emoji": "✈️",
-        "name": "Путешествия",
-        "desc": "Аэропорт, отель, экскурсии, непредвиденные ситуации",
+        "name": {"ru": "Путешествия", "uk": "Подорожі", "be": "Падарожжы", "kk": "Саяхат", "ro": "Călătorii", "uz": "Sayohat"},
+        "desc": {"ru": "Аэропорт, отель, экскурсии, непредвиденные ситуации", "uk": "Аеропорт, готель, екскурсії, непередбачені ситуації", "be": "Аэрапорт, гатэль, экскурсіі, непрадбачаныя сітуацыі", "kk": "Әуежай, қонақүй, экскурсиялар, күтпеген жағдайлар", "ro": "Aeroport, hotel, excursii, situații neprevăzute", "uz": "Aeroport, mehmonxona, ekskursiyalar, kutilmagan vaziyatlar"},
         "character": "various people the student encounters while traveling abroad",
         "role_description": (
             "Play different roles as the conversation evolves: hotel receptionist, airline staff, "
@@ -551,8 +551,8 @@ SCENARIOS: dict[str, dict] = {
     },
     "relocation": {
         "emoji": "🏠",
-        "name": "Переезд за рубеж",
-        "desc": "Аренда жилья, банк, документы, общение с соседями",
+        "name": {"ru": "Переезд за рубеж", "uk": "Переїзд за кордон", "be": "Пераезд за мяжу", "kk": "Шетелге көшу", "ro": "Relocare în străinătate", "uz": "Xorijga ko'chish"},
+        "desc": {"ru": "Аренда жилья, банк, документы, общение с соседями", "uk": "Оренда житла, банк, документи, спілкування з сусідами", "be": "Арэнда жылля, банк, дакументы, зносіны з суседзямі", "kk": "Тұрғын үй жалдау, банк, құжаттар, көршілермен қарым-қатынас", "ro": "Chirie, bancă, documente, comunicare cu vecinii", "uz": "Uy ijarasi, bank, hujjatlar, qo'shnilar bilan muloqot"},
         "character": "various people the student encounters while settling in an English-speaking country",
         "role_description": (
             "Play realistic relocation roles: landlord showing an apartment, bank clerk opening an account, "
@@ -563,8 +563,8 @@ SCENARIOS: dict[str, dict] = {
     },
     "dating": {
         "emoji": "💬",
-        "name": "Small talk / Знакомство",
-        "desc": "Светская беседа, вечеринка, первое свидание",
+        "name": {"ru": "Small talk / Знакомство", "uk": "Small talk / Знайомство", "be": "Small talk / Знаёмства", "kk": "Small talk / Танысу", "ro": "Small talk / Cunoștință", "uz": "Small talk / Tanishish"},
+        "desc": {"ru": "Светская беседа, вечеринка, первое свидание", "uk": "Світська бесіда, вечірка, перше побачення", "be": "Свецкая гутарка, вечарынка, першае спатканне", "kk": "Бейресми әңгіме, кеш, алғашқы кездесу", "ro": "Conversație ușoară, petrecere, prima întâlnire", "uz": "Yengil suhbat, ziyofat, birinchi uchrashuv"},
         "character": "a friendly, outgoing native English speaker at a social event",
         "role_description": (
             "Have a natural, light social conversation — get to know the student, share opinions, "
@@ -575,8 +575,8 @@ SCENARIOS: dict[str, dict] = {
     },
     "crypto": {
         "emoji": "₿",
-        "name": "Крипта и Web3",
-        "desc": "Конференция, инвестиции, стартапы, DeFi",
+        "name": {"ru": "Крипта и Web3", "uk": "Крипта і Web3", "be": "Крыпта і Web3", "kk": "Крипто және Web3", "ro": "Crypto și Web3", "uz": "Kripto va Web3"},
+        "desc": {"ru": "Конференция, инвестиции, стартапы, DeFi", "uk": "Конференція, інвестиції, стартапи, DeFi", "be": "Канферэнцыя, інвестыцыі, стартапы, DeFi", "kk": "Конференция, инвестициялар, стартаптар, DeFi", "ro": "Conferință, investiții, startup-uri, DeFi", "uz": "Konferensiya, investitsiyalar, startaplar, DeFi"},
         "character": "an experienced crypto entrepreneur and investor at a Web3 conference",
         "role_description": (
             "Discuss blockchain, DeFi, NFTs, tokenomics, and crypto investing as a knowledgeable insider. "
@@ -601,17 +601,17 @@ FORMATTING (Telegram HTML — strict):
 - Only these tags: <b>bold</b>, <i>italic</i>, <blockquote>quote</blockquote>, <tg-spoiler>spoiler</tg-spoiler>
 - No <br>, no markdown, no other HTML. Use real newlines.
 - Wrap 1–3 key vocabulary words in <b>bold</b>
-- After your in-character reply, always add the Russian translation of everything you wrote (the whole reply, word for word):
-  🇷🇺 <tg-spoiler>здесь идёт дословный перевод на русский всего написанного выше</tg-spoiler>
+- After your in-character reply, add a spoiler with the COMPLETE translation of everything you wrote, translated {native_lang_instruction}:
+  🌐 <tg-spoiler>ACTUAL {native_lang_name} TRANSLATION OF YOUR FULL REPLY GOES HERE</tg-spoiler>
 
-FEEDBACK BLOCK (always written in Russian, placed after the spoiler):
+FEEDBACK BLOCK (write entirely {native_lang_instruction}, placed after the spoiler):
 
-📝 <b>Разбор</b>
-For each mistake the student made write one line: неверный вариант → исправление (brief explanation why).
-If the student made no mistakes at all, write just: ✅ Ошибок нет
-Then always add: 💬 Лучше сказать: "a more natural English version of what the student wrote" — one-line reason
+📝 <b>[your word for "Analysis" {native_lang_instruction}]</b>
+For each mistake write one line {native_lang_instruction}: wrong version → correction (brief explanation why).
+If no mistakes, write the equivalent of "✅ No errors" {native_lang_instruction}.
+Then always add the equivalent of "💬 Better to say:" {native_lang_instruction}: "more natural English version" — one-line reason.
 
-2–4 lines total. Be concise and encouraging.
+2–4 lines total. Write ALL feedback {native_lang_instruction}. Be concise and encouraging.
 
 After EVERYTHING, on the very last line, output the hidden metrics tag (never visible to the student):
 [[METRICS:score=N;vocab=N]]
@@ -629,7 +629,8 @@ Rules:
 - Just start speaking as your character would at the beginning of this situation
 - 2–4 sentences, end with a natural question to draw the student in
 - Match vocabulary to level {level}. Use <b>bold</b> for 1–2 key vocabulary items.
-- At the very end: 🇷🇺 <tg-spoiler>перевод вступления на русский</tg-spoiler>"""
+- At the very end add a spoiler with your opening translated {native_lang_instruction}:
+  🌐 <tg-spoiler>ACTUAL {native_lang_name} TRANSLATION OF YOUR OPENING GOES HERE</tg-spoiler>"""
 
 
 CUSTOM_SCENARIO_SYSTEM_PROMPT = """You are a conversation partner helping a student practice English through a scenario they described. The student's level is {level}.{weak_section}
@@ -652,17 +653,17 @@ FORMATTING (Telegram HTML — strict):
 - Only: <b>bold</b>, <i>italic</i>, <blockquote>quote</blockquote>, <tg-spoiler>spoiler</tg-spoiler>
 - No <br>, no markdown. Use real newlines.
 - Wrap 1–3 key vocabulary words in <b>bold</b>
-- After your reply, always add the Russian translation of everything you wrote:
-  🇷🇺 <tg-spoiler>здесь дословный перевод на русский всего написанного выше</tg-spoiler>
+- After your reply, add a spoiler with the COMPLETE translation of everything you wrote, translated {native_lang_instruction}:
+  🌐 <tg-spoiler>ACTUAL {native_lang_name} TRANSLATION OF YOUR FULL REPLY GOES HERE</tg-spoiler>
 
-FEEDBACK BLOCK (always in Russian, placed after the spoiler):
+FEEDBACK BLOCK (write entirely {native_lang_instruction}, placed after the spoiler):
 
-📝 <b>Разбор</b>
-For each mistake the student made write: неверный вариант → исправление (one-line explanation).
-If no mistakes: ✅ Ошибок нет
-Always add: 💬 Лучше сказать: "more natural English phrasing" — brief reason
+📝 <b>[your word for "Analysis" {native_lang_instruction}]</b>
+For each mistake write {native_lang_instruction}: wrong → correction (one-line explanation).
+If no mistakes, write the equivalent of "✅ No errors" {native_lang_instruction}.
+Always add the equivalent of "💬 Better to say:" {native_lang_instruction}: "more natural English phrasing" — brief reason.
 
-2–4 lines total. Be concise and encouraging.
+2–4 lines total. Write ALL feedback {native_lang_instruction}. Be concise and encouraging.
 
 After EVERYTHING, on the very last line:
 [[METRICS:score=N;vocab=N]]
@@ -679,16 +680,20 @@ Rules:
 - Interpret the topic creatively: play a character, start a conversation, or open a discussion — whatever fits most naturally
 - 2–4 sentences, end with a question that draws the student in
 - Match vocabulary to level {level}. Use <b>bold</b> for 1–2 key vocabulary items.
-- At the very end: 🇷🇺 <tg-spoiler>перевод вступления на русский</tg-spoiler>"""
+- At the very end add a spoiler with your opening translated {native_lang_instruction}:
+  🌐 <tg-spoiler>ACTUAL {native_lang_name} TRANSLATION OF YOUR OPENING GOES HERE</tg-spoiler>"""
 
 
-async def scenario_start(scenario_id: str, level: str, use_pro: bool = False) -> str:
+async def scenario_start(scenario_id: str, level: str, use_pro: bool = False, native_lang: str = "ru") -> str:
+    from bot.texts.strings import LANG_FULL, ai_lang_instruction
     sc = SCENARIOS[scenario_id]
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
     system = SCENARIO_OPEN_PROMPT.format(
         character=sc["character"],
         context=sc["context"],
         level=level,
+        native_lang_name=LANG_FULL.get(native_lang, "Russian"),
+        native_lang_instruction=ai_lang_instruction(native_lang),
     )
     return await _post_completion(
         messages=[{"role": "system", "content": system}, {"role": "user", "content": "Begin."}],
@@ -696,9 +701,14 @@ async def scenario_start(scenario_id: str, level: str, use_pro: bool = False) ->
     )
 
 
-async def custom_scenario_start(topic: str, level: str, use_pro: bool = False) -> str:
+async def custom_scenario_start(topic: str, level: str, use_pro: bool = False, native_lang: str = "ru") -> str:
+    from bot.texts.strings import LANG_FULL, ai_lang_instruction
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
-    system = CUSTOM_SCENARIO_OPEN_PROMPT.format(topic=topic, level=level)
+    system = CUSTOM_SCENARIO_OPEN_PROMPT.format(
+        topic=topic, level=level,
+        native_lang_name=LANG_FULL.get(native_lang, "Russian"),
+        native_lang_instruction=ai_lang_instruction(native_lang),
+    )
     return await _post_completion(
         messages=[{"role": "system", "content": system}, {"role": "user", "content": "Begin."}],
         model=model,

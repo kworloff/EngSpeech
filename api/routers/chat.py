@@ -354,9 +354,17 @@ def _audio_to_wav(data: bytes) -> bytes:
 # ── Routes ─────────────────────────────────────────────────────────────────────
 
 @router.get("/scenarios")
-async def list_scenarios():
+async def list_scenarios(tg: dict = Depends(get_tg_user), session: AsyncSession = Depends(_get_session)):
+    user = await session.get(User, tg["id"])
+    lang = (user.native_lang or "ru") if user else "ru"
+
+    def _loc(field: dict | str) -> str:
+        if isinstance(field, dict):
+            return field.get(lang) or field.get("ru", "")
+        return field
+
     return [
-        {"id": k, "emoji": v["emoji"], "name": v["name"], "desc": v["desc"]}
+        {"id": k, "emoji": v["emoji"], "name": _loc(v["name"]), "desc": _loc(v["desc"])}
         for k, v in SCENARIOS.items()
     ]
 
