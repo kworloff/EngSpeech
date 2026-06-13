@@ -13,6 +13,9 @@ const strings = {
   'nav.chat':        { ru: 'Чат', uk: 'Чат', be: 'Чат', kk: 'Чат', ro: 'Chat', uz: 'Chat' },
   'nav.tools':       { ru: 'Инструменты', uk: 'Інструменти', be: 'Інструменты', kk: 'Құралдар', ro: 'Instrumente', uz: 'Vositalar' },
   'nav.progress':    { ru: 'Прогресс', uk: 'Прогрес', be: 'Прагрэс', kk: 'Прогресс', ro: 'Progres', uz: 'Jarayon' },
+  'nav.more':        { ru: 'Ещё', uk: 'Ще', be: 'Яшчэ', kk: 'Тағы', ro: 'Mai mult', uz: 'Ko\'proq' },
+  'nav.vocab':       { ru: 'Словарь', uk: 'Словник', be: 'Слоўнік', kk: 'Сөздік', ro: 'Vocabular', uz: "Lug'at" },
+  'nav.games':       { ru: 'Игры', uk: 'Ігри', be: 'Гульні', kk: 'Ойындар', ro: 'Jocuri', uz: "O'yinlar" },
 
   // Daily page
   'daily.title':         { ru: 'Сегодня', uk: 'Сьогодні', be: 'Сёння', kk: 'Бүгін', ro: 'Astăzi', uz: 'Bugun' },

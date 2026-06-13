@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { Routes, Route, NavLink, useLocation } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Routes, Route, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useLang } from './i18n/LangContext'
 import { getSettings } from './api/progress'
 import VocabPage from './pages/VocabPage'
@@ -34,14 +34,24 @@ const ChatIcon = (
   </svg>
 )
 
-const ToolsIcon = (
+const MoreIcon = (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+    <rect x="14" y="14" width="7" height="7" rx="1.5" />
+  </svg>
+)
+
+// Icons for the More sheet grid
+const ToolsGridIcon = (
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
   </svg>
 )
 
-const ChartIcon = (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+const ProgressGridIcon = (
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
     <path d="M4 20V10" />
     <path d="M10 20V4" />
     <path d="M16 20v-7" />
@@ -49,15 +59,88 @@ const ChartIcon = (
   </svg>
 )
 
+const VocabGridIcon = (
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+    <path d="M9 7h6M9 11h6M9 15h4" />
+  </svg>
+)
+
+const GamesGridIcon = (
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="2" y="6" width="20" height="12" rx="4" />
+    <path d="M6 12h4M8 10v4" />
+    <circle cx="15" cy="11" r="1" fill="currentColor" stroke="none" />
+    <circle cx="18" cy="13" r="1" fill="currentColor" stroke="none" />
+  </svg>
+)
+
+interface MoreSheetProps {
+  open: boolean
+  onClose: () => void
+}
+
+function MoreSheet({ open, onClose }: MoreSheetProps) {
+  const { t } = useLang()
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  function go(path: string) {
+    navigate(path)
+    onClose()
+  }
+
+  const MORE_PAGES = [
+    { path: '/tools',    icon: ToolsGridIcon,    label: t('nav.tools'),    color: '#4C52C4' },
+    { path: '/progress', icon: ProgressGridIcon, label: t('nav.progress'), color: '#0ea5e9' },
+    { path: '/vocab',    icon: VocabGridIcon,    label: t('nav.vocab'),    color: '#10b981' },
+    { path: '/games',    icon: GamesGridIcon,    label: t('nav.games'),    color: '#f59e0b' },
+  ]
+
+  return (
+    <>
+      {open && <div className="more-overlay" onClick={onClose} />}
+      <div className={`more-sheet ${open ? 'open' : ''}`}>
+        <div className="more-sheet-handle" />
+        <div className="more-grid">
+          {MORE_PAGES.map(({ path, icon, label, color }) => {
+            const active = location.pathname === path
+            return (
+              <button
+                key={path}
+                className={`more-grid-item ${active ? 'active' : ''}`}
+                onClick={() => go(path)}
+              >
+                <div className="more-grid-icon" style={{ background: color }}>
+                  {icon}
+                </div>
+                <span className="more-grid-label">{label}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    </>
+  )
+}
+
 function AppInner() {
   const location = useLocation()
   const isChat = location.pathname === '/chat'
   const { t, setLang } = useLang()
+  const [moreOpen, setMoreOpen] = useState(false)
 
-  // Sync language from server on mount
   useEffect(() => {
     getSettings().then((s) => { if (s.native_lang) setLang(s.native_lang) }).catch(() => {})
   }, [])
+
+  // Close more sheet on route change
+  useEffect(() => {
+    setMoreOpen(false)
+  }, [location.pathname])
+
+  const moreActive = ['/tools', '/progress', '/vocab', '/games'].includes(location.pathname)
 
   return (
     <div className="app">
@@ -73,6 +156,8 @@ function AppInner() {
         <Route path="/progress" element={<ProgressPage />} />
       </Routes>
 
+      <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
+
       <nav className="bottom-nav">
         <NavLink to="/" end className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
           {HomeIcon}
@@ -86,14 +171,13 @@ function AppInner() {
           {ChatIcon}
           <span>{t('nav.chat')}</span>
         </NavLink>
-        <NavLink to="/tools" className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
-          {ToolsIcon}
-          <span>{t('nav.tools')}</span>
-        </NavLink>
-        <NavLink to="/progress" className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
-          {ChartIcon}
-          <span>{t('nav.progress')}</span>
-        </NavLink>
+        <button
+          className={`nav-item ${moreActive || moreOpen ? 'active' : ''}`}
+          onClick={() => setMoreOpen((v) => !v)}
+        >
+          {MoreIcon}
+          <span>{t('nav.more')}</span>
+        </button>
       </nav>
     </div>
   )
