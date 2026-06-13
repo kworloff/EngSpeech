@@ -84,13 +84,12 @@ def _generate_grid(
     game_level: int = 1,
     ai_safe: list[dict] | None = None,
     ai_mine: list[dict] | None = None,
+    native_lang: str = "ru",
 ) -> list[list[dict]]:
     """6×5 grid. Guaranteed safe path bottom→top.
 
-    Mine density grows with level. Mines are a mix of:
-    - false friends (magazine = магазин)
-    - mismatched translations of ordinary words (blanket = подушка) — so every
-      cell has to be verified, not just the famous false-friend list.
+    Mine density grows with level. Static Russian pools used only for ru users
+    or as emergency fallback when AI returned nothing.
     """
     mine_p = min(0.40 + 0.06 * (game_level - 1), 0.72)
 
@@ -104,11 +103,13 @@ def _generate_grid(
                 col = nc
                 path.add((row, col))
 
-    # Объединяем AI-пул со статичным (AI приоритет, статика — добивка)
-    safe_pool = list(ai_safe or []) + [{"word": w, "ru": r} for w, r in TRUE_PAIRS]
-    mine_pool = list(ai_mine or [])
-    # добавляем ложных друзей из статики
-    mine_pool += [{"word": w, "shown": fk, "real": rl, "note": nt} for w, fk, rl, nt in FALSE_FRIENDS]
+    # Статические русские пулы: добавляем только для ru или как аварийный fallback
+    use_static = (native_lang == "ru") or (not ai_safe)
+    static_safe = [{"word": w, "ru": r} for w, r in TRUE_PAIRS] if use_static else []
+    static_mine = [{"word": w, "shown": fk, "real": rl, "note": nt} for w, fk, rl, nt in FALSE_FRIENDS] if use_static else []
+
+    safe_pool = list(ai_safe or []) + static_safe
+    mine_pool = list(ai_mine or []) + static_mine
 
     random.shuffle(safe_pool)
     random.shuffle(mine_pool)
@@ -168,13 +169,16 @@ async def minefield_start(
     if game_level == 1:
         await track(user.id, "miniapp_game_minefield")
 
-    # AI генерирует новый пул на каждые 3 уровня
+    # Для не-русских: AI на каждом уровне (нет статического пула).
+    # Для русских: AI каждые 3 уровня (статика добивает между ними).
+    lang = user.native_lang or "ru"
+    need_ai = (game_level % 3 == 1) or (lang != "ru")
     ai_safe = ai_mine = None
-    if game_level % 3 == 1:
+    if need_ai:
         cells = await generate_minefield_cells(
             user.level or "B1",
             list(user.weak_topics or []),
-            native_lang=user.native_lang or "ru",
+            native_lang=lang,
         )
         if cells:
             ai_safe = cells["safe"]
@@ -182,7 +186,7 @@ async def minefield_start(
 
     return {
         "rows": ROWS, "cols": COLS,
-        "grid": _generate_grid(game_level, ai_safe, ai_mine),
+        "grid": _generate_grid(game_level, ai_safe, ai_mine, user.native_lang or "ru"),
         "level": game_level,
         "ai": ai_safe is not None,
     }
