@@ -190,13 +190,13 @@ function Minefield({ onExit }: { onExit: () => void }) {
           <br /><br />
           {t('games.mf.rules')}
           <br /><br />
-          XP — за достижения: первое поле, 3 / 5 / 10 уровней и личные рекорды 🏆
+          {t('games.mf.xp_hint')}
         </div>
         <button className="tool-submit-btn" onClick={newGame} disabled={loading}>
-          {loading ? <Dots /> : 'Начать'}
+          {loading ? <Dots /> : t('games.mf.start')}
         </button>
-        {loading && <div className="gp-gen-hint">AI генерирует поле под твой уровень…</div>}
-        <button className="mf-back" onClick={onExit}>← Игры</button>
+        {loading && <div className="gp-gen-hint">{t('games.mf.ai_gen')}</div>}
+        <button className="mf-back" onClick={onExit}>{t('games.back')}</button>
       </div>
     )
   }
