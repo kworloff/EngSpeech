@@ -567,19 +567,30 @@ async def frankenstein_start(
         list(user.weak_topics or []),
         native_lang=user.native_lang or "ru",
     )
+    using_fallback = not puzzles
     if not puzzles:
         puzzles = list(FRANKENSTEIN_FALLBACK)
 
+    random.shuffle(puzzles)
+
+    seen_words: set[str] = set()
     rounds = []
     for p in puzzles:
+        word = p["word"]
+        if word in seen_words:
+            continue
+        seen_words.add(word)
+
         morphemes = p["morphemes"]
-        traps = p.get("traps", [])
+        morpheme_set = set(morphemes)
+        # remove traps that duplicate a morpheme
+        traps = [t for t in p.get("traps", []) if t not in morpheme_set]
         tiles = morphemes + traps
         random.shuffle(tiles)
         n = len(morphemes)
         build_time = 20 if n <= 2 else (28 if n == 3 else 36)
         rounds.append({
-            "word": p["word"],
+            "word": word,
             "morphemes": morphemes,
             "definition": p["definition"],
             "tiles": tiles,
@@ -588,7 +599,7 @@ async def frankenstein_start(
             "build_time": build_time,
         })
 
-    return {"rounds": rounds, "ai": puzzles is not FRANKENSTEIN_FALLBACK}
+    return {"rounds": rounds, "ai": not using_fallback}
 
 
 class FrankensteinFinishIn(BaseModel):
