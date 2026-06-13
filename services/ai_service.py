@@ -954,8 +954,10 @@ Rules:
 - Mine translations must be believable wrong answers, not obviously silly
 - Safe pairs for level {level}: use vocabulary appropriate for that level
 
-Reply ONLY with valid JSON, no markdown:
-{{"safe": [{{"word": "...", "translation": "..."}}], "mine": [{{"word": "...", "shown": "WRONG_{lang_short}", "real": "CORRECT_{lang_short}", "note": "brief explanation {lang_instruction}"}}]}}"""
+Reply ONLY with valid JSON, no markdown. Example for {lang_name}:
+{{"safe": [{{"word": "watch", "translation": "ceas"}}, {{"word": "table", "translation": "masă"}}], "mine": [{{"word": "magazine", "shown": "magazin", "real": "revistă", "note": "Magazin înseamnă shop/store"}}]}}
+
+Replace the example content with real {lang_name} words. "shown" must be a WRONG {lang_name} translation, "real" must be the CORRECT {lang_name} translation, "note" must be {lang_instruction}."""
 
 
 FLIPPER_GEN_PROMPT = """Generate exactly {n} English phrases for a word-order memory game. The player sees the phrase, it disappears, then reassembles it from shuffled tiles.

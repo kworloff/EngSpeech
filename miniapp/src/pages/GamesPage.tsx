@@ -209,7 +209,7 @@ function Minefield({ onExit }: { onExit: () => void }) {
       {/* status bar */}
       <div className="mf-status">
         <span>{'❤️'.repeat(game.lives)}{'🖤'.repeat(Math.max(0, 3 - game.lives))}</span>
-        <span className="mf-level-badge">Ур. {game.level}</span>
+        <span className="mf-level-badge">{t('games.mf.level')} {game.level}</span>
         <button
           className={`mf-probe-btn ${game.probeMode ? 'active' : ''}`}
           onClick={() => setGame({ ...game, probeMode: !game.probeMode })}
@@ -229,9 +229,9 @@ function Minefield({ onExit }: { onExit: () => void }) {
         </div>
       )}
 
-      {game.levelUp && <div className="mf-levelup">⚡ Уровень {game.level} — мин больше, время короче!</div>}
+      {game.levelUp && <div className="mf-levelup">{t('games.mf.levelup').replace('{n}', String(game.level))}</div>}
 
-      <div className="mf-finish-label">🏁 Финиш</div>
+      <div className="mf-finish-label">{t('games.mf.finish')}</div>
 
       {/* grid */}
       <div className="mf-grid" style={{ gridTemplateColumns: `repeat(${game.cols}, 1fr)` }}>
@@ -265,7 +265,7 @@ function Minefield({ onExit }: { onExit: () => void }) {
       </div>
 
       <div className="mf-start-label">
-        {pos ? `Шагов: ${game.steps}` : 'Старт — выбери клетку нижнего ряда'}
+        {pos ? `${t('games.mf.steps')} ${game.steps}` : t('games.mf.start_hint')}
       </div>
 
       {game.lastNote && !over && (
@@ -276,11 +276,11 @@ function Minefield({ onExit }: { onExit: () => void }) {
       {over && (
         <div className="mf-result lose">
           <div className="mf-result-title">
-            {game.level > 1 ? `🏁 Дошёл до уровня ${game.level}` : '💀 Подорвался на первом поле…'}
+            {game.level > 1 ? t('games.mf.reached').replace('{n}', String(game.level)) : t('games.mf.died')}
           </div>
           <div className="mf-result-stats">
-            Уровней пройдено: {game.level - 1} · Шагов: {game.steps} · Взрывов: {game.minesHit}
-            {game.best > 0 && <> · Рекорд: {game.best}</>}
+            {t('games.mf.level')} {game.level - 1} · {t('games.mf.steps')} {game.steps}
+            {game.best > 0 && <> · {t('games.mf.record')} {game.best}</>}
           </div>
 
           {game.achievements.length > 0 && (
@@ -295,8 +295,8 @@ function Minefield({ onExit }: { onExit: () => void }) {
           )}
 
           {game.lastNote && <div className="mf-note">{game.lastNote}</div>}
-          <button className="tool-submit-btn" onClick={newGame}>Играть ещё</button>
-          <button className="mf-back" onClick={onExit}>← Игры</button>
+          <button className="tool-submit-btn" onClick={newGame}>{t('games.play_again')}</button>
+          <button className="mf-back" onClick={onExit}>{t('games.back')}</button>
         </div>
       )}
     </div>
