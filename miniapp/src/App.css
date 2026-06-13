@@ -1054,6 +1054,153 @@
   color: var(--text);
 }
 
+/* ── Frankenstein game ── */
+.fk-game {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 16px 32px;
+  width: 100%;
+  min-height: 100%;
+}
+.fk-definition {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  width: 100%;
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: center;
+}
+.fk-definition-label {
+  margin-right: 6px;
+  opacity: 0.7;
+}
+.fk-definition-text { color: var(--text); }
+
+.fk-assembly {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  justify-content: center;
+}
+.fk-slots {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.fk-slot {
+  min-width: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: 0.5px;
+  transition: background 0.15s;
+}
+.fk-slot.empty {
+  border: 2px dashed var(--border);
+  color: var(--hint);
+  background: var(--bg);
+}
+.fk-slot.filled {
+  background: var(--accent);
+  color: #fff;
+  border: 2px solid transparent;
+}
+
+.fk-preview {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--accent);
+  letter-spacing: 0.5px;
+  text-align: center;
+}
+
+.fk-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  width: 100%;
+}
+.fk-tile {
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s, opacity 0.12s, transform 0.1s;
+  font-family: inherit;
+  letter-spacing: 0.3px;
+}
+.fk-tile:active { transform: scale(0.92); }
+.fk-tile.used { opacity: 0.25; cursor: default; }
+.fk-tile.wrong { background: rgba(239,68,68,.2); border-color: #ef4444; }
+
+.fk-tap-hint { font-size: 12px; color: var(--hint); text-align: center; }
+
+/* Result card */
+.fk-result-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 16px 32px;
+  width: 100%;
+}
+.fk-word-reveal {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: 0.5px;
+  text-align: center;
+}
+.fk-hint-block {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--hint);
+  line-height: 1.4;
+}
+.fk-hint-label { font-weight: 600; color: var(--text); margin-right: 4px; }
+
+.fk-family-block {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.fk-family-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--hint);
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.fk-family-list { display: flex; flex-direction: column; gap: 6px; }
+.fk-family-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.fk-family-word { font-weight: 700; font-size: 15px; color: var(--text); }
+.fk-family-gloss { font-size: 13px; color: var(--hint); }
+
 .task-card {
   width: 100%;
   display: flex;

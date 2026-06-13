@@ -8,8 +8,8 @@ from api.auth import get_tg_user
 from api.tracking import track
 from db.models import User
 from db.session import async_session_maker
-from services.ai_service import generate_flipper_phrases, generate_minefield_cells, generate_patrol_messages
-from services.ai_service import FLIPPER_FALLBACK
+from services.ai_service import generate_flipper_phrases, generate_frankenstein_words, generate_minefield_cells, generate_patrol_messages
+from services.ai_service import FLIPPER_FALLBACK, FRANKENSTEIN_FALLBACK
 from services.xp_service import award_custom_xp
 
 router = APIRouter(prefix="/games", tags=["games"])
@@ -525,3 +525,96 @@ async def flipper_finish(
         await award_custom_xp(session, user, xp)
     await session.commit()
     return {"xp": xp, "achievements": achievements, "best": log.get("fl_best", best)}
+
+
+# ── Frankenstein ──────────────────────────────────────────────────────────────
+
+FRANKENSTEIN_MILESTONES = [
+    (1,  "fk_first",  "🧟 Первое слово собрано",        10),
+    (5,  "fk_5",      "🧟 5 слов — Ассистент доктора",  25),
+    (10, "fk_10",     "🏆 Доктор Франкенштейн",          50),
+    (20, "fk_master", "👑 Мастер морфем — 20 слов",     100),
+]
+
+
+@router.post("/frankenstein/start")
+async def frankenstein_start(
+    tg: dict = Depends(get_tg_user),
+    session: AsyncSession = Depends(_get_session),
+):
+    user = await session.get(User, tg["id"])
+    if not user:
+        raise HTTPException(status_code=404)
+    await track(user.id, "miniapp_game_frankenstein")
+
+    puzzles = await generate_frankenstein_words(
+        user.level or "B1",
+        list(user.weak_topics or []),
+        native_lang=user.native_lang or "ru",
+    )
+    if not puzzles:
+        puzzles = list(FRANKENSTEIN_FALLBACK)
+
+    rounds = []
+    for p in puzzles:
+        morphemes = p["morphemes"]
+        traps = p.get("traps", [])
+        tiles = morphemes + traps
+        random.shuffle(tiles)
+        n = len(morphemes)
+        build_time = 20 if n <= 2 else (28 if n == 3 else 36)
+        rounds.append({
+            "word": p["word"],
+            "morphemes": morphemes,
+            "definition": p["definition"],
+            "tiles": tiles,
+            "family": p.get("family", []),
+            "hint": p.get("hint", ""),
+            "build_time": build_time,
+        })
+
+    return {"rounds": rounds, "ai": puzzles is not FRANKENSTEIN_FALLBACK}
+
+
+class FrankensteinFinishIn(BaseModel):
+    solved: int
+    longest: int   # char length of longest correctly assembled word
+
+
+@router.post("/frankenstein/finish")
+async def frankenstein_finish(
+    body: FrankensteinFinishIn,
+    tg: dict = Depends(get_tg_user),
+    session: AsyncSession = Depends(_get_session),
+):
+    user = await session.get(User, tg["id"])
+    if not user:
+        raise HTTPException(status_code=404)
+    await track(user.id, "miniapp_game_frankenstein_done")
+
+    solved = max(0, min(body.solved, 50))
+    log = dict(user.activity_log or {})
+    best = log.get("fk_best", 0)
+    claimed: list[str] = log.get("fk_ach", [])
+
+    xp = 0
+    achievements: list[dict] = []
+
+    for threshold, key, title, reward in FRANKENSTEIN_MILESTONES:
+        if solved >= threshold and key not in claimed:
+            claimed.append(key)
+            xp += reward
+            achievements.append({"title": title, "xp": reward})
+
+    if solved > best:
+        xp += 10
+        achievements.append({"title": f"⚡ Рекорд: {solved} слов за сессию", "xp": 10})
+        log["fk_best"] = solved
+
+    log["fk_ach"] = claimed
+    user.activity_log = log
+
+    if xp > 0:
+        await award_custom_xp(session, user, xp)
+    await session.commit()
+    return {"xp": xp, "achievements": achievements, "best": log.get("fk_best", best)}

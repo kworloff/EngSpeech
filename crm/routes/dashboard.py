@@ -49,6 +49,8 @@ FEATURE_LABELS = {
     "miniapp_game_patrol_done": "🚔 Граммар-патруль: смены",
     "miniapp_game_flipper": "🪞 Игра: Перевёртыш",
     "miniapp_game_flipper_done": "🪞 Перевёртыш: сессии",
+    "miniapp_game_frankenstein": "🧟 Игра: Франкенштейн",
+    "miniapp_game_frankenstein_done": "🧟 Франкенштейн: сессии",
 }
 
 LANG_TO_COUNTRY = {

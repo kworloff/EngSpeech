@@ -6,6 +6,7 @@ import type { MineCell, GameAchievement } from '../api/games'
 import Dots from '../components/Dots'
 import Patrol from '../games/Patrol'
 import Flipper from '../games/Flipper'
+import Frankenstein from '../games/Frankenstein'
 
 // ── Minefield game ────────────────────────────────────────────────────────────
 
@@ -334,6 +335,14 @@ export default function GamesPage() {
     )
   }
 
+  if (active === 'frankenstein') {
+    return (
+      <div className="games-page">
+        <Frankenstein onExit={() => setActive(null)} />
+      </div>
+    )
+  }
+
   return (
     <div className="games-page">
       <div className="games-header">
@@ -364,6 +373,15 @@ export default function GamesPage() {
         <div className="game-card-body">
           <div className="game-card-title">{t('games.fl.title')}</div>
           <div className="game-card-sub">{t('games.fl.desc')}</div>
+        </div>
+        <span className="task-arrow">›</span>
+      </button>
+
+      <button className="game-card" onClick={() => setActive('frankenstein')}>
+        <span className="game-card-icon">🧟</span>
+        <div className="game-card-body">
+          <div className="game-card-title">{t('games.fk.title')}</div>
+          <div className="game-card-sub">{t('games.fk.desc')}</div>
         </div>
         <span className="task-arrow">›</span>
       </button>

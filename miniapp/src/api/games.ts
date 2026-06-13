@@ -101,3 +101,31 @@ export async function finishPatrol(
   })
   return data
 }
+
+// ── Frankenstein ──────────────────────────────────────────────────────────────
+
+export interface FrankensteinRound {
+  word: string
+  morphemes: string[]
+  definition: string
+  tiles: string[]
+  family: Array<{ word: string; gloss: string }>
+  hint: string
+  build_time: number
+}
+
+export interface FrankensteinFinish {
+  xp: number
+  achievements: GameAchievement[]
+  best: number
+}
+
+export async function startFrankenstein(): Promise<{ rounds: FrankensteinRound[]; ai: boolean }> {
+  const { data } = await client.post('/games/frankenstein/start', {}, { timeout: 40_000 })
+  return data
+}
+
+export async function finishFrankenstein(solved: number, longest: number): Promise<FrankensteinFinish> {
+  const { data } = await client.post('/games/frankenstein/finish', { solved, longest })
+  return data
+}

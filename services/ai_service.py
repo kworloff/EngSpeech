@@ -1079,6 +1079,104 @@ async def generate_flipper_phrases(
         return None
 
 
+FRANKENSTEIN_GEN_PROMPT = """Generate exactly {n} English word-building puzzles for a morpheme assembly game. The player reads a definition and taps morpheme tiles in order to assemble the target word.
+
+CEFR level: {level}{weak_hint}
+Native language of the player: {lang_name}
+
+Difficulty distribution (in this exact order):
+- First {n_easy}: 2 morphemes (prefix+root OR root+suffix). E.g.: ["re","write"]="rewrite", ["help","ful"]="helpful"
+- Next {n_med}: 3 morphemes (prefix+root+suffix). E.g.: ["un","help","ful"]="unhelpful", ["dis","agree","ment"]="disagreement"
+- Last {n_hard}: 4 morphemes. E.g.: ["mis","under","stand","ing"]="misunderstanding"
+
+CRITICAL: "".join(morphemes) MUST equal word EXACTLY. Verify letter-by-letter before output.
+
+For each puzzle provide:
+- word: the target English word (string)
+- morphemes: array of string parts in correct assembly order (their concatenation = word)
+- definition: clear 1-sentence English definition
+- traps: 2-3 plausible distractor morphemes NOT from this word
+- family: 3-4 related English words using the same root, each with a short {lang_name} translation (gloss)
+- hint: short {lang_name} explanation of each morpheme's meaning
+
+Reply ONLY with valid JSON array, no markdown:
+[{{"word": "helpful", "morphemes": ["help", "ful"], "definition": "giving useful assistance to someone", "traps": ["less", "ness", "re"], "family": [{{"word": "help", "gloss": "помощь"}}, {{"word": "helpless", "gloss": "беспомощный"}}], "hint": "help = помощь, -ful = полный чего-то"}}]"""
+
+FRANKENSTEIN_FALLBACK = [
+    # 2 morphemes
+    {"word": "helpful", "morphemes": ["help", "ful"], "definition": "giving useful assistance to someone", "traps": ["less", "ness", "re"], "family": [{"word": "help", "gloss": "помощь"}, {"word": "helpless", "gloss": "беспомощный"}, {"word": "helper", "gloss": "помощник"}], "hint": "help = помощь, -ful = полный чего-то"},
+    {"word": "hopeless", "morphemes": ["hope", "less"], "definition": "having no hope or chance of success", "traps": ["ful", "ness", "re"], "family": [{"word": "hope", "gloss": "надежда"}, {"word": "hopeful", "gloss": "обнадёживающий"}, {"word": "hopefully", "gloss": "надеюсь/возможно"}], "hint": "hope = надежда, -less = без"},
+    {"word": "replay", "morphemes": ["re", "play"], "definition": "to play or show something again", "traps": ["un", "dis", "ment"], "family": [{"word": "play", "gloss": "играть"}, {"word": "player", "gloss": "игрок"}, {"word": "playful", "gloss": "игривый"}], "hint": "re- = снова, play = играть"},
+    {"word": "rebuild", "morphemes": ["re", "build"], "definition": "to build something again after it was damaged", "traps": ["un", "mis", "ful"], "family": [{"word": "build", "gloss": "строить"}, {"word": "builder", "gloss": "строитель"}, {"word": "building", "gloss": "здание"}], "hint": "re- = снова, build = строить"},
+    # 3 morphemes
+    {"word": "unhelpful", "morphemes": ["un", "help", "ful"], "definition": "not providing useful help or assistance", "traps": ["re", "less", "ment"], "family": [{"word": "helpful", "gloss": "полезный"}, {"word": "helpless", "gloss": "беспомощный"}, {"word": "help", "gloss": "помощь"}], "hint": "un- = не, help = помощь, -ful = полный"},
+    {"word": "carelessness", "morphemes": ["care", "less", "ness"], "definition": "the quality of not paying enough attention", "traps": ["un", "ful", "re"], "family": [{"word": "care", "gloss": "забота"}, {"word": "careful", "gloss": "осторожный"}, {"word": "careless", "gloss": "беспечный"}], "hint": "care = забота, -less = без, -ness = качество"},
+    {"word": "disagreement", "morphemes": ["dis", "agree", "ment"], "definition": "a situation where people have different opinions", "traps": ["re", "ful", "un"], "family": [{"word": "agree", "gloss": "соглашаться"}, {"word": "agreement", "gloss": "соглашение"}, {"word": "disagree", "gloss": "не соглашаться"}], "hint": "dis- = не/против, agree = соглашаться, -ment = результат"},
+    {"word": "mistreatment", "morphemes": ["mis", "treat", "ment"], "definition": "cruel or unfair treatment of a person", "traps": ["re", "ful", "less"], "family": [{"word": "treat", "gloss": "обращаться"}, {"word": "treatment", "gloss": "лечение/обращение"}, {"word": "mistreat", "gloss": "жестоко обращаться"}], "hint": "mis- = неправильно, treat = обращаться, -ment = действие"},
+    # 4 morphemes
+    {"word": "misunderstanding", "morphemes": ["mis", "under", "stand", "ing"], "definition": "a failure to correctly understand something said or meant", "traps": ["re", "ful", "less", "ness"], "family": [{"word": "understand", "gloss": "понимать"}, {"word": "misunderstand", "gloss": "неправильно понять"}, {"word": "understanding", "gloss": "понимание"}], "hint": "mis- = неправильно, under- = под, stand = стоять/понимать, -ing = процесс"},
+    {"word": "disenchantment", "morphemes": ["dis", "en", "chant", "ment"], "definition": "disappointment when something turns out less good than expected", "traps": ["re", "ful", "un", "less"], "family": [{"word": "enchant", "gloss": "очаровывать"}, {"word": "enchantment", "gloss": "очарование"}, {"word": "disenchant", "gloss": "разочаровывать"}], "hint": "dis- = разочарование, en- = вовнутрь, chant = чаровать, -ment = результат"},
+]
+
+
+async def generate_frankenstein_words(
+    level: str,
+    weak_topics: list[str] | None = None,
+    n: int = 10,
+    native_lang: str = "ru",
+) -> list[dict] | None:
+    """Returns list of {word, morphemes, definition, traps, family, hint} or None on failure."""
+    import json as _json
+    from bot.texts.strings import LANG_FULL
+    lang_name = LANG_FULL.get(native_lang, "Russian")
+    n_easy = 4
+    n_hard = 2
+    n_med = n - n_easy - n_hard
+    weak_hint = ""
+    if weak_topics:
+        weak_hint = f"\n- Include words related to these grammar/vocabulary topics: {', '.join(weak_topics[:4])}"
+    prompt = FRANKENSTEIN_GEN_PROMPT.format(
+        n=n, n_easy=n_easy, n_med=n_med, n_hard=n_hard,
+        level=level, weak_hint=weak_hint, lang_name=lang_name,
+    )
+    try:
+        async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
+            response = await client.post(
+                "/chat/completions",
+                headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
+                json={
+                    "model": settings.OPENROUTER_MODEL_PRO,
+                    "max_tokens": 3000,
+                    "messages": [{"role": "user", "content": prompt}],
+                },
+                timeout=35,
+            )
+            response.raise_for_status()
+            raw = response.json()["choices"][0]["message"]["content"].strip()
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
+                raw = raw[4:]
+            raw = raw.strip()
+        items = _json.loads(raw)
+        out = []
+        for it in items:
+            word = str(it.get("word", "")).strip().lower()
+            morphemes = [str(m) for m in it.get("morphemes", []) if m]
+            # validate concatenation
+            if not word or not morphemes or "".join(morphemes) != word:
+                continue
+            traps = [str(t) for t in it.get("traps", []) if t][:3]
+            family = [{"word": str(f.get("word", "")), "gloss": str(f.get("gloss", ""))} for f in it.get("family", []) if f.get("word")]
+            hint = str(it.get("hint", "")).strip()
+            definition = str(it.get("definition", "")).strip()
+            if definition:
+                out.append({"word": word, "morphemes": morphemes, "definition": definition, "traps": traps, "family": family, "hint": hint})
+        return out if len(out) >= 6 else None
+    except Exception:
+        return None
+
+
 async def generate_minefield_cells(
     level: str,
     weak_topics: list[str] | None = None,
