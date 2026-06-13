@@ -933,19 +933,19 @@ async def get_openrouter_balance() -> dict:
 
 MINEFIELD_GEN_PROMPT = """You generate word pairs for a "Minefield" English learning game. Players walk across a grid; each cell shows an English word and a translation. Correct translation = safe step, wrong = explosion.
 
-Generate exactly {{n_safe}} safe pairs and {{n_mine}} mine pairs for CEFR level {{level}}.
+Generate exactly {n_safe} safe pairs and {n_mine} mine pairs for CEFR level {level}.
 
 Safe pairs: correct English word → correct {lang_name} translation.
-Mine pairs: English word → WRONG {lang_name} translation that looks plausible (false friends, near-miss translations, common mistakes). The word itself must be real English.{{weak_hint}}
+Mine pairs: English word → WRONG {lang_name} translation that looks plausible (false friends, near-miss translations, common mistakes). The word itself must be real English.{weak_hint}
 
 Rules:
 - No duplicates
 - Vary difficulty: mix common words (walk, list) and tricky ones for the level
 - Mine translations must be believable wrong answers, not obviously silly
-- Safe pairs for level {{level}}: use vocabulary appropriate for that level
+- Safe pairs for level {level}: use vocabulary appropriate for that level
 
 Reply ONLY with valid JSON, no markdown:
-{{"safe": [{{"word": "...", "ru": "..."}}], "mine": [{{"word": "...", "shown": "WRONG_{lang_short}", "real": "CORRECT_{lang_short}", "note": "brief explanation {lang_instruction}"}}]}}"""
+{{"safe": [{{"word": "...", "translation": "..."}}], "mine": [{{"word": "...", "shown": "WRONG_{lang_short}", "real": "CORRECT_{lang_short}", "note": "brief explanation {lang_instruction}"}}]}}"""
 
 
 FLIPPER_GEN_PROMPT = """Generate exactly {n} English phrases for a word-order memory game. The player sees the phrase, it disappears, then reassembles it from shuffled tiles.
@@ -1057,7 +1057,6 @@ async def generate_minefield_cells(
     prompt = MINEFIELD_GEN_PROMPT.format(
         lang_name=lang_name, lang_instruction=lang_instruction,
         lang_short=native_lang,
-    ).format(
         n_safe=n_safe, n_mine=n_mine, level=level, weak_hint=weak_hint,
     )
     try:
@@ -1080,7 +1079,7 @@ async def generate_minefield_cells(
                 raw = raw[4:]
             raw = raw.strip()
         data = _json.loads(raw)
-        safe = [{"word": s["word"], "ru": s["ru"]} for s in data.get("safe", []) if s.get("word") and s.get("ru")]
+        safe = [{"word": s["word"], "ru": s.get("translation") or s.get("ru", "")} for s in data.get("safe", []) if s.get("word") and (s.get("translation") or s.get("ru"))]
         mine = [
             {"word": m["word"], "shown": m["shown"], "real": m["real"], "note": m.get("note", "")}
             for m in data.get("mine", []) if m.get("word") and m.get("shown") and m.get("real")
@@ -1094,14 +1093,14 @@ async def generate_minefield_cells(
 
 PATROL_GEN_PROMPT = """You generate messages for a "Grammar Patrol" game: a fake group chat where the player must spot messages containing grammar mistakes typical for speakers of {lang_name} learning English.
 
-Generate exactly {{n}} short casual chat messages (4-12 words each, like real Telegram group chat: plans, jokes, daily life, work, weekend).
+Generate exactly {n} short casual chat messages (4-12 words each, like real Telegram group chat: plans, jokes, daily life, work, weekend).
 
 Rules:
-- {{n_err}} messages must contain EXACTLY ONE grammar mistake typical for {lang_name} speakers (wrong preposition, missing article, wrong tense, calques from {lang_name}, uncountable nouns, double comparatives, etc.)
-- {{n_clean}} messages must be 100% correct natural English
+- {n_err} messages must contain EXACTLY ONE grammar mistake typical for {lang_name} speakers (wrong preposition, missing article, wrong tense, calques from {lang_name}, uncountable nouns, double comparatives, etc.)
+- {n_clean} messages must be 100% correct natural English
 - 2-3 of the correct ones should LOOK suspicious but be correct (subjunctive, inversion, perfect tenses) — traps
-- Difficulty for CEFR level {{level}}: on A2 mistakes are obvious, on C1 they are subtle (articles, collocations, register)
-- Vary topics, no repeats{{weak_hint}}
+- Difficulty for CEFR level {level}: on A2 mistakes are obvious, on C1 they are subtle (articles, collocations, register)
+- Vary topics, no repeats{weak_hint}
 
 Reply ONLY with valid JSON array, no markdown:
 [{{"text": "message text", "error": true, "fix": "corrected text", "note": "brief explanation {lang_instruction}"}}, {{"text": "correct message", "error": false, "fix": "", "note": ""}}, ...]
@@ -1121,7 +1120,6 @@ async def generate_patrol_messages(level: str, weak_topics: list[str] | None = N
         weak_hint = f"\n- Prioritise mistakes in these weak areas of the player: {', '.join(weak_topics[:5])}"
     prompt = PATROL_GEN_PROMPT.format(
         lang_name=lang_name, lang_instruction=lang_instruction,
-    ).format(
         n=n, n_err=n_err, n_clean=n - n_err, level=level, weak_hint=weak_hint,
     )
     try:
