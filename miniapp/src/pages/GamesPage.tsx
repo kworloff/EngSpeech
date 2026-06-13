@@ -36,6 +36,7 @@ interface GameState {
 }
 
 function Minefield({ onExit }: { onExit: () => void }) {
+  const { t } = useLang()
   const [game, setGame] = useState<GameState | null>(null)
   const [loading, setLoading] = useState(false)
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
@@ -183,14 +184,11 @@ function Minefield({ onExit }: { onExit: () => void }) {
     return (
       <div className="mf-intro">
         <div className="mf-intro-icon">💣</div>
-        <div className="mf-intro-title">Минное поле</div>
+        <div className="mf-intro-title">{t('games.mf.title')}</div>
         <div className="mf-intro-text">
-          Пройди с нижнего ряда до верхнего. Перевод верный — клетка безопасна.
-          <b> Неверный перевод — взрыв!</b> Среди мин не только ложные друзья — проверяй каждое слово.
+          {t('games.mf.intro')}
           <br /><br />
-          С каждым уровнем мин больше, а времени на ход меньше.
-          <br />
-          ❤️ 3 жизни · 🔍 3 щупа · ⏱ 8 сек на ход
+          {t('games.mf.rules')}
           <br /><br />
           XP — за достижения: первое поле, 3 / 5 / 10 уровней и личные рекорды 🏆
         </div>
@@ -346,8 +344,8 @@ export default function GamesPage() {
       <button className="game-card" onClick={() => setActive('minefield')}>
         <span className="game-card-icon">💣</span>
         <div className="game-card-body">
-          <div className="game-card-title">Минное поле</div>
-          <div className="game-card-sub">Пройди поле, не наступив на ложного друга переводчика</div>
+          <div className="game-card-title">{t('games.mf.title')}</div>
+          <div className="game-card-sub">{t('games.mf.desc')}</div>
         </div>
         <span className="task-arrow">›</span>
       </button>
@@ -355,8 +353,8 @@ export default function GamesPage() {
       <button className="game-card" onClick={() => setActive('patrol')}>
         <span className="game-card-icon">👮</span>
         <div className="game-card-body">
-          <div className="game-card-title">Граммар-патруль</div>
-          <div className="game-card-sub">Лови сообщения с ошибками в живом чате, пока не уехали</div>
+          <div className="game-card-title">{t('games.gp.title')}</div>
+          <div className="game-card-sub">{t('games.gp.desc')}</div>
         </div>
         <span className="task-arrow">›</span>
       </button>
@@ -364,17 +362,17 @@ export default function GamesPage() {
       <button className="game-card" onClick={() => setActive('flipper')}>
         <span className="game-card-icon">🪞</span>
         <div className="game-card-body">
-          <div className="game-card-title">Перевёртыш</div>
-          <div className="game-card-sub">Запомни фразу — потом собери из перемешанных слов</div>
+          <div className="game-card-title">{t('games.fl.title')}</div>
+          <div className="game-card-sub">{t('games.fl.desc')}</div>
         </div>
         <span className="task-arrow">›</span>
       </button>
 
       <div className="games-soon">
         <div className="games-soon-label">{t('games.coming_soon')}</div>
-        <div className="games-soon-item">🕵️ Контрабанда — поймай слово-самозванца</div>
-        <div className="games-soon-item">🧩 Эмодзи-шифр — угадай идиому по ребусу</div>
-        <div className="games-soon-item">💬 Час пик — small talk на выживание</div>
+        <div className="games-soon-item">{t('games.soon.1')}</div>
+        <div className="games-soon-item">{t('games.soon.2')}</div>
+        <div className="games-soon-item">{t('games.soon.3')}</div>
       </div>
     </div>
   )
