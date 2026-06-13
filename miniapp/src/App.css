@@ -1054,6 +1054,73 @@
   color: var(--text);
 }
 
+/* ── Contraband game ── */
+.cb-game {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 16px 32px;
+  width: 100%;
+  min-height: 100%;
+}
+
+@keyframes cb-enter {
+  from { transform: translateX(40px); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+
+.cb-card {
+  width: 100%;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 20px;
+  cursor: pointer;
+  padding: 24px 20px;
+  font-family: inherit;
+  transition: border-color 0.15s, background 0.15s;
+  animation: cb-enter 0.25s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.cb-card:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.cb-card.caught  { background: rgba(34,197,94,.12); border-color: #22c55e; }
+.cb-card.passed  { background: rgba(34,197,94,.06); border-color: var(--border); }
+.cb-card.wrong   { background: rgba(239,68,68,.12); border-color: #ef4444; }
+
+.cb-word {
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: 0.3px;
+  text-align: center;
+}
+.cb-result-icon { font-size: 28px; }
+
+.cb-note {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+}
+.cb-note.ok   { background: rgba(34,197,94,.1); color: var(--text); }
+.cb-note.miss { background: rgba(239,68,68,.1); color: var(--text); }
+
+.cb-hint {
+  font-size: 13px;
+  color: var(--hint);
+  text-align: center;
+}
+
 /* ── Frankenstein game ── */
 .fk-game {
   display: flex;

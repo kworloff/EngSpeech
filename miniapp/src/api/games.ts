@@ -129,3 +129,27 @@ export async function finishFrankenstein(solved: number, longest: number): Promi
   const { data } = await client.post('/games/frankenstein/finish', { solved, longest })
   return data
 }
+
+// ── Contraband ────────────────────────────────────────────────────────────────
+
+export interface ContrabandWord {
+  word: string
+  valid: boolean   // true = real English word, false = fake
+  note: string     // explanation in native_lang
+}
+
+export interface ContrabandFinish {
+  xp: number
+  achievements: GameAchievement[]
+  best: number
+}
+
+export async function startContraband(): Promise<{ words: ContrabandWord[]; ai: boolean }> {
+  const { data } = await client.post('/games/contraband/start', {}, { timeout: 40_000 })
+  return data
+}
+
+export async function finishContraband(caught: number, missed: number, falseTaps: number): Promise<ContrabandFinish> {
+  const { data } = await client.post('/games/contraband/finish', { caught, missed, false_taps: falseTaps })
+  return data
+}

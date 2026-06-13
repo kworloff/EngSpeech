@@ -1177,6 +1177,106 @@ async def generate_frankenstein_words(
         return None
 
 
+CONTRABAND_GEN_PROMPT = """Generate {n} English words for a vocabulary authenticity game. The player sees words one by one and must tap the FAKE ones (plausible-sounding non-words) and let REAL ones pass.
+
+CEFR level of the player: {level}
+
+Difficulty calibration by level:
+- A1/A2: fakes use obviously wrong patterns ("speakering", "runsome", "helpingly")
+- B1/B2: fakes are plausible — right morphology but non-existent ("resentful" is REAL; "regretsome" is FAKE)
+- C1/C2: fakes are subtle — correct morpheme patterns but invalid combinations ("impersuadable", "despondify")
+
+Mix: {n_real} real English words and {n_fake} fake words, in random order.
+Real words: appropriate for level {level}, useful vocabulary (not "cat"/"run", not obscure).
+Fake words: convincing — follow English morphology patterns but do NOT exist in the dictionary.
+
+For each entry:
+- word: the English string (real or invented)
+- valid: true if real, false if fake
+- note: brief {lang_name} hint (for real: short meaning; for fake: what makes it wrong)
+
+Reply ONLY with valid JSON array, no markdown:
+[{{"word": "accomplish", "valid": true, "note": "достигать цели"}}, {{"word": "speakering", "valid": false, "note": "несуществующая форма от speak"}}]"""
+
+CONTRABAND_FALLBACK: list[dict] = [
+    {"word": "accomplish", "valid": True, "note": "достигать, выполнять"},
+    {"word": "beneficial", "valid": True, "note": "полезный, благотворный"},
+    {"word": "deliberate", "valid": True, "note": "намеренный, обдуманный"},
+    {"word": "efficient", "valid": True, "note": "эффективный, продуктивный"},
+    {"word": "flexible", "valid": True, "note": "гибкий, адаптируемый"},
+    {"word": "generous", "valid": True, "note": "щедрый"},
+    {"word": "hesitate", "valid": True, "note": "колебаться, медлить"},
+    {"word": "inevitable", "valid": True, "note": "неизбежный"},
+    {"word": "justify", "valid": True, "note": "оправдывать, обосновывать"},
+    {"word": "negotiate", "valid": True, "note": "вести переговоры"},
+    {"word": "optimistic", "valid": True, "note": "оптимистичный"},
+    {"word": "persistent", "valid": True, "note": "настойчивый, упорный"},
+    {"word": "remarkable", "valid": True, "note": "замечательный, выдающийся"},
+    {"word": "substantial", "valid": True, "note": "существенный, значительный"},
+    {"word": "transparent", "valid": True, "note": "прозрачный, честный"},
+    {"word": "fastly", "valid": False, "note": "несуществующее — fast уже наречие, используй quickly"},
+    {"word": "speakering", "valid": False, "note": "несуществующая форма от speak"},
+    {"word": "thinkment", "valid": False, "note": "суффикс -ment неприменим к think"},
+    {"word": "knowful", "valid": False, "note": "несуществующее прилагательное от know"},
+    {"word": "helpsome", "valid": False, "note": "суффикс -some не используется с help"},
+    {"word": "talkment", "valid": False, "note": "суффикс -ment неприменим к talk"},
+    {"word": "worktion", "valid": False, "note": "несуществующее — неверный суффикс"},
+    {"word": "sleepment", "valid": False, "note": "суффикс -ment неприменим к sleep"},
+    {"word": "drinksome", "valid": False, "note": "несуществующее слово"},
+    {"word": "readingly", "valid": False, "note": "несуществующее наречие от read"},
+]
+
+
+async def generate_contraband_words(
+    level: str,
+    n: int = 25,
+    native_lang: str = "ru",
+) -> list[dict] | None:
+    """Returns list of {word, valid, note} or None on failure."""
+    import json as _json
+    from bot.texts.strings import LANG_FULL
+    lang_name = LANG_FULL.get(native_lang, "Russian")
+    n_real = n // 2 + 1
+    n_fake = n - n_real
+    prompt = CONTRABAND_GEN_PROMPT.format(n=n, n_real=n_real, n_fake=n_fake, level=level, lang_name=lang_name)
+    try:
+        async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
+            response = await client.post(
+                "/chat/completions",
+                headers={"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"},
+                json={
+                    "model": settings.OPENROUTER_MODEL_PRO,
+                    "max_tokens": 2000,
+                    "messages": [{"role": "user", "content": prompt}],
+                },
+                timeout=30,
+            )
+            response.raise_for_status()
+            raw = response.json()["choices"][0]["message"]["content"].strip()
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
+                raw = raw[4:]
+            raw = raw.strip()
+        items = _json.loads(raw)
+        out = []
+        seen: set[str] = set()
+        for it in items:
+            word = str(it.get("word", "")).strip()
+            if not word or word.lower() in seen:
+                continue
+            seen.add(word.lower())
+            out.append({
+                "word": word,
+                "valid": bool(it.get("valid", True)),
+                "note": str(it.get("note", "")).strip(),
+            })
+        return out if len(out) >= 15 else None
+    except Exception:
+        return None
+
+
+
 async def generate_minefield_cells(
     level: str,
     weak_topics: list[str] | None = None,

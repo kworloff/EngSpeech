@@ -7,6 +7,7 @@ import Dots from '../components/Dots'
 import Patrol from '../games/Patrol'
 import Flipper from '../games/Flipper'
 import Frankenstein from '../games/Frankenstein'
+import Contraband from '../games/Contraband'
 
 // ── Minefield game ────────────────────────────────────────────────────────────
 
@@ -343,6 +344,14 @@ export default function GamesPage() {
     )
   }
 
+  if (active === 'contraband') {
+    return (
+      <div className="games-page">
+        <Contraband onExit={() => setActive(null)} />
+      </div>
+    )
+  }
+
   return (
     <div className="games-page">
       <div className="games-header">
@@ -386,9 +395,17 @@ export default function GamesPage() {
         <span className="task-arrow">›</span>
       </button>
 
+      <button className="game-card" onClick={() => setActive('contraband')}>
+        <span className="game-card-icon">🕵️</span>
+        <div className="game-card-body">
+          <div className="game-card-title">{t('games.cb.title')}</div>
+          <div className="game-card-sub">{t('games.cb.desc')}</div>
+        </div>
+        <span className="task-arrow">›</span>
+      </button>
+
       <div className="games-soon">
         <div className="games-soon-label">{t('games.coming_soon')}</div>
-        <div className="games-soon-item">{t('games.soon.1')}</div>
         <div className="games-soon-item">{t('games.soon.2')}</div>
         <div className="games-soon-item">{t('games.soon.3')}</div>
       </div>

@@ -8,8 +8,8 @@ from api.auth import get_tg_user
 from api.tracking import track
 from db.models import User
 from db.session import async_session_maker
-from services.ai_service import generate_flipper_phrases, generate_frankenstein_words, generate_minefield_cells, generate_patrol_messages
-from services.ai_service import FLIPPER_FALLBACK, FRANKENSTEIN_FALLBACK
+from services.ai_service import generate_contraband_words, generate_flipper_phrases, generate_frankenstein_words, generate_minefield_cells, generate_patrol_messages
+from services.ai_service import CONTRABAND_FALLBACK, FLIPPER_FALLBACK, FRANKENSTEIN_FALLBACK
 from services.xp_service import award_custom_xp
 
 router = APIRouter(prefix="/games", tags=["games"])
@@ -644,3 +644,80 @@ async def frankenstein_finish(
         await award_custom_xp(session, user, xp)
     await session.commit()
     return {"xp": xp, "achievements": achievements, "best": log.get("fk_best", best)}
+
+
+# ── Contraband ────────────────────────────────────────────────────────────────
+
+CONTRABAND_MILESTONES = [
+    (5,  "cb_5",      "🕵️ Первый улов — 5 слов",         10),
+    (15, "cb_15",     "🚔 Таможенный инспектор — 15",     25),
+    (30, "cb_30",     "🏆 Полковник таможни — 30 слов",   50),
+    (50, "cb_50",     "👑 Директор таможни — 50 слов",   100),
+]
+
+
+@router.post("/contraband/start")
+async def contraband_start(
+    tg: dict = Depends(get_tg_user),
+    session: AsyncSession = Depends(_get_session),
+):
+    user = await session.get(User, tg["id"])
+    if not user:
+        raise HTTPException(status_code=404)
+    await track(user.id, "miniapp_game_contraband")
+
+    words = await generate_contraband_words(
+        user.level or "B1",
+        native_lang=user.native_lang or "ru",
+    )
+    using_fallback = not words
+    if not words:
+        words = list(CONTRABAND_FALLBACK)
+
+    random.shuffle(words)
+    return {"words": words, "ai": not using_fallback}
+
+
+class ContrabandFinishIn(BaseModel):
+    caught: int      # fake words correctly tapped
+    missed: int      # fake words that passed uncaught
+    false_taps: int  # real words incorrectly tapped
+
+
+@router.post("/contraband/finish")
+async def contraband_finish(
+    body: ContrabandFinishIn,
+    tg: dict = Depends(get_tg_user),
+    session: AsyncSession = Depends(_get_session),
+):
+    user = await session.get(User, tg["id"])
+    if not user:
+        raise HTTPException(status_code=404)
+    await track(user.id, "miniapp_game_contraband_done")
+
+    caught = max(0, min(body.caught, 200))
+    log = dict(user.activity_log or {})
+    best = log.get("cb_best", 0)
+    claimed: list[str] = log.get("cb_ach", [])
+
+    xp = 0
+    achievements: list[dict] = []
+
+    for threshold, key, title, reward in CONTRABAND_MILESTONES:
+        if caught >= threshold and key not in claimed:
+            claimed.append(key)
+            xp += reward
+            achievements.append({"title": title, "xp": reward})
+
+    if caught > best:
+        xp += 10
+        achievements.append({"title": f"⚡ Рекорд: {caught} задержано", "xp": 10})
+        log["cb_best"] = caught
+
+    log["cb_ach"] = claimed
+    user.activity_log = log
+
+    if xp > 0:
+        await award_custom_xp(session, user, xp)
+    await session.commit()
+    return {"xp": xp, "achievements": achievements, "best": log.get("cb_best", best)}
