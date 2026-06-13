@@ -79,7 +79,7 @@ export default function Contraband({ onExit }: { onExit: () => void }) {
     setTimeout(() => advanceWord(s, type), type === 'passed' ? 350 : 800)
   }
 
-  function advanceWord(s: Session, type: ResultType) {
+  function advanceWord(_s: Session, _type: ResultType) {
     // re-read from ref to get latest lives after showResult
     const cur = sessRef.current
     if (!cur) return
