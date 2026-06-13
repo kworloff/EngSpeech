@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_tg_user
+from bot.texts.strings import LANG_FULL, ai_lang_instruction
 from core.config import settings
 from db.models import SubscriptionPlan, User
 from db.session import async_session_maker
@@ -153,6 +154,9 @@ def _build_system(user: User, scenario_id: str | None) -> str:
     weak = user.weak_topics or []
     mem = user.memory or {}
     weak_section = WEAK_SECTION.format(topics=", ".join(weak)) if weak else ""
+    lang = user.native_lang or "ru"
+    lang_name = LANG_FULL.get(lang, "Russian")
+    lang_instruction = ai_lang_instruction(lang)
 
     if scenario_id and scenario_id in SCENARIOS:
         sc = SCENARIOS[scenario_id]
@@ -162,9 +166,16 @@ def _build_system(user: User, scenario_id: str | None) -> str:
             weak_section=weak_section,
             role_description=sc["role_description"],
             context=sc["context"],
+            native_lang_name=lang_name,
+            native_lang_instruction=lang_instruction,
         ) + _memory_context(mem)
 
-    return SYSTEM_PROMPT.format(level=level, weak_section=weak_section) + _memory_context(mem)
+    return SYSTEM_PROMPT.format(
+        level=level,
+        weak_section=weak_section,
+        native_lang_name=lang_name,
+        native_lang_instruction=lang_instruction,
+    ) + _memory_context(mem)
 
 
 # ── OpenRouter SSE stream ──────────────────────────────────────────────────────
