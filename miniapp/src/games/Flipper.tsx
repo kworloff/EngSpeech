@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { startFlipper, finishFlipper } from '../api/games'
 import type { FlipperRound, GameAchievement } from '../api/games'
 import Dots from '../components/Dots'
+import { useLang } from '../i18n/LangContext'
 
 type Phase = 'memorize' | 'build' | 'correct' | 'wrong'
 
@@ -12,10 +13,10 @@ interface Session {
   selected: string[]
   available: boolean[]
   timeLeft: number
-  mistakes: number          // ошибочных тапов в текущей фразе
+  mistakes: number
   lives: number
   solved: number
-  perfect: number           // серия фраз без ошибок подряд
+  perfect: number
   wrongTile: number | null
   over: boolean
   failReason: 'timeout' | 'lives' | 'done' | null
@@ -25,6 +26,7 @@ interface Session {
 }
 
 export default function Flipper({ onExit }: { onExit: () => void }) {
+  const { t } = useLang()
   const [sess, setSess] = useState<Session | null>(null)
   const [loading, setLoading] = useState(false)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -128,7 +130,6 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
       setTimeout(() => {
         setSess((cur) => {
           if (!cur) return cur
-          // после flash анимации — снимаем жизнь
           const lives = cur.lives - 1
           if (lives <= 0) {
             endGame({ ...cur, lives: 0, wrongTile: null, failReason: 'lives' })
@@ -143,7 +144,6 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
     const nextSess = { ...s, selected, available, wrongTile: null }
 
     if (selected.length === r.words.length) {
-      // фраза собрана верно
       clearTimer()
       const perfect = nextSess.mistakes === 0 ? s.perfect + 1 : 0
       setSess({ ...nextSess, phase: 'correct', perfect })
@@ -159,7 +159,6 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
     const selected = s.selected.slice(0, -1)
     const lastWord = s.selected[s.selected.length - 1]
     const available = [...s.available]
-    // возвращаем последний тайл
     for (let i = r.tiles.length - 1; i >= 0; i--) {
       if (!available[i] && r.tiles[i] === lastWord) {
         available[i] = true
@@ -196,26 +195,20 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
     setSess((cur) => cur ? { ...cur, xp: res.xp, achievements: res.achievements, best: res.best } : cur)
   }
 
-
   // ── Intro ──
   if (!sess) {
     return (
       <div className="mf-intro">
         <div className="mf-intro-icon">🪞</div>
-        <div className="mf-intro-title">Перевёртыш</div>
-        <div className="mf-intro-text">
-          Фраза мелькает — запомни! Потом собери её из перемешанных слов.
-          <br /><br />
-          Чем дальше — тем длиннее фраза, короче время запоминания
-          и больше слов-ловушек которых не было в оригинале.
-          <br /><br />
-          XP за рекорды и серии без ошибок 🔥
+        <div className="mf-intro-title">{t('games.fl.title')}</div>
+        <div className="mf-intro-text" style={{ whiteSpace: 'pre-line' }}>
+          {t('games.fl.intro')}
         </div>
         <button className="tool-submit-btn" onClick={newGame} disabled={loading}>
-          {loading ? <Dots /> : 'Начать'}
+          {loading ? <Dots /> : t('games.fl.start')}
         </button>
-        {loading && <div className="gp-gen-hint">AI подбирает фразы под твой уровень…</div>}
-        <button className="mf-back" onClick={onExit}>← Игры</button>
+        {loading && <div className="gp-gen-hint">{t('games.fl.ai_gen')}</div>}
+        <button className="mf-back" onClick={onExit}>{t('games.back')}</button>
       </div>
     )
   }
@@ -225,16 +218,16 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
   // ── End screen ──
   if (sess.over) {
     const title =
-      sess.failReason === 'done' ? '🏁 Все фразы пройдены!' :
-      sess.failReason === 'lives' ? '💀 Жизни закончились' :
-      '⏱ Время вышло — игра окончена'
+      sess.failReason === 'done' ? t('games.fl.end.done') :
+      sess.failReason === 'lives' ? t('games.fl.end.lives') :
+      t('games.fl.end.time')
     return (
       <div className="gp-result-wrap">
         <div className="mf-result lose">
           <div className="mf-result-title">{title}</div>
           <div className="mf-result-stats">
-            Собрал: {sess.solved} / {sess.rounds.length} фраз
-            {sess.best > 0 && <> · Рекорд: {sess.best}</>}
+            {t('games.fl.stats').replace('{solved}', String(sess.solved)).replace('{total}', String(sess.rounds.length))}
+            {sess.best > 0 && <> · {t('games.fl.record').replace('{n}', String(sess.best))}</>}
           </div>
           {sess.achievements.length > 0 && (
             <div className="mf-achievements">
@@ -246,11 +239,11 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
               ))}
             </div>
           )}
-          {sess.xp === null && <div className="gp-gen-hint">Сохраняю результат…</div>}
+          {sess.xp === null && <div className="gp-gen-hint">{t('games.fl.saving')}</div>}
           <button className="tool-submit-btn" onClick={newGame} disabled={loading}>
-            {loading ? <Dots /> : 'Ещё раз'}
+            {loading ? <Dots /> : t('games.fl.again')}
           </button>
-          <button className="mf-back" onClick={onExit}>← Игры</button>
+          <button className="mf-back" onClick={onExit}>{t('games.back')}</button>
         </div>
       </div>
     )
@@ -263,15 +256,18 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
   if (sess.phase === 'correct' || sess.phase === 'wrong') {
     const won = sess.phase === 'correct'
     const newSolved = won ? sess.solved + 1 : sess.solved
+    const verdict = won
+      ? (sess.mistakes === 0 ? t('games.fl.verdict.perfect') : t('games.fl.verdict.ok'))
+      : (sess.failReason === 'timeout' ? t('games.fl.verdict.timeout') : t('games.fl.verdict.miss'))
     return (
       <div className="fl-result-card">
         <div className="mf-status" style={{ width: '100%' }}>
           <span>{'❤️'.repeat(sess.lives)}{'🖤'.repeat(Math.max(0, 3 - sess.lives))}</span>
-          <span className="fl-round-stats">Фраза {sess.idx + 1} / {sess.rounds.length}</span>
+          <span className="fl-round-stats">
+            {t('games.fl.phrase').replace('{n}', String(sess.idx + 1)).replace('{total}', String(sess.rounds.length))}
+          </span>
         </div>
-        <div className={`fl-verdict ${won ? 'ok' : 'miss'}`}>
-          {won ? (sess.mistakes === 0 ? '🔥 Без ошибок!' : '✅ Собрал!') : (sess.failReason === 'timeout' ? '⏱ Не успел −❤️' : '❌ Ошибка −❤️')}
-        </div>
+        <div className={`fl-verdict ${won ? 'ok' : 'miss'}`}>{verdict}</div>
         <div className="fl-phrase-reveal">
           {r.words.map((w, i) => (
             <span
@@ -282,21 +278,27 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
             </span>
           ))}
         </div>
-        <div className="fl-round-stats">Собрано: {newSolved}</div>
+        {r.translation && (
+          <div className="fl-translation">
+            <span className="fl-translation-label">{t('games.fl.translation')}</span>{' '}
+            {r.translation}
+          </div>
+        )}
+        <div className="fl-round-stats">{t('games.fl.solved').replace('{n}', String(newSolved))}</div>
         <div className="fl-btn-row">
           {sess.idx + 1 < sess.rounds.length ? (
             <button
               className="tool-submit-btn"
               onClick={() => nextRound({ ...sess, solved: newSolved })}
             >
-              Следующая →
+              {t('games.fl.next')}
             </button>
           ) : (
             <button
               className="tool-submit-btn"
               onClick={() => endGame({ ...sess, solved: newSolved, failReason: 'done' })}
             >
-              Завершить
+              {t('games.fl.finish')}
             </button>
           )}
         </div>
@@ -310,18 +312,23 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
       <div className="fl-game">
         <div className="fl-top-bar">
           <span>{'❤️'.repeat(sess.lives)}{'🖤'.repeat(Math.max(0, 3 - sess.lives))}</span>
-          <span className="mf-level-badge">Фраза {sess.idx + 1}/{sess.rounds.length}</span>
+          <span className="mf-level-badge">
+            {t('games.fl.phrase').replace('{n}', String(sess.idx + 1)).replace('{total}', String(sess.rounds.length))}
+          </span>
           <span className="fl-timer-label">⏱ {sess.timeLeft}с</span>
         </div>
         <div className="fl-timer">
           <div className="fl-timer-fill" style={{ width: `${timePct}%` }} />
         </div>
-        <div className="fl-memorize-hint">Запомни фразу</div>
+        <div className="fl-memorize-hint">{t('games.fl.memorize')}</div>
         <div className="fl-phrase-box">
           {r.words.map((w, i) => <span key={i} className="fl-phrase-word">{w}</span>)}
         </div>
-        <div className="fl-word-count">{r.words.length} слов{r.traps.length > 0 ? ` + ${r.traps.length} ловушк${r.traps.length === 1 ? 'а' : 'и'}` : ''}</div>
-        <button className="fl-ready-btn" onClick={beginBuild}>Готов →</button>
+        <div className="fl-word-count">
+          {t('games.fl.words').replace('{n}', String(r.words.length))}
+          {r.traps.length > 0 && ` + ${r.traps.length} ${t('games.fl.traps_count').replace('+ {n} ', '')}`}
+        </div>
+        <button className="fl-ready-btn" onClick={beginBuild}>{t('games.fl.ready')}</button>
       </div>
     )
   }
@@ -331,7 +338,9 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
     <div className="fl-game">
       <div className="fl-top-bar">
         <span>{'❤️'.repeat(sess.lives)}{'🖤'.repeat(Math.max(0, 3 - sess.lives))}</span>
-        <span className="mf-level-badge">Фраза {sess.idx + 1}/{sess.rounds.length}</span>
+        <span className="mf-level-badge">
+          {t('games.fl.phrase').replace('{n}', String(sess.idx + 1)).replace('{total}', String(sess.rounds.length))}
+        </span>
         <span className={`fl-timer-label ${sess.timeLeft <= 4 ? 'danger' : ''}`}>⏱ {sess.timeLeft}с</span>
       </div>
       <div className="fl-timer">
@@ -344,7 +353,7 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
       {/* Answer bar */}
       <div className="fl-answer-bar">
         {sess.selected.length === 0 ? (
-          <span className="fl-answer-hint">Тапай слова по порядку…</span>
+          <span className="fl-answer-hint">{t('games.fl.tap_hint')}</span>
         ) : (
           sess.selected.map((w, i) => (
             <span key={i} className="fl-answer-word">{w}</span>
@@ -374,7 +383,9 @@ export default function Flipper({ onExit }: { onExit: () => void }) {
       </div>
 
       {r.traps.length > 0 && (
-        <div className="fl-trap-hint">⚠️ Среди тайлов {r.traps.length} лишних слова</div>
+        <div className="fl-trap-hint">
+          {t('games.fl.traps').replace('{n}', String(r.traps.length))}
+        </div>
       )}
     </div>
   )

@@ -67,6 +67,7 @@ export async function startPatrol(): Promise<{ messages: PatrolMessage[] }> {
 
 export interface FlipperRound {
   phrase: string
+  translation: string
   words: string[]
   tiles: string[]
   traps: string[]

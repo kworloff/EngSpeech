@@ -440,7 +440,7 @@ FLIPPER_MILESTONES = [
 ]
 
 
-def _phrase_to_round(phrase: str, traps: list[str], round_idx: int) -> dict:
+def _phrase_to_round(phrase: str, traps: list[str], round_idx: int, translation: str = "") -> dict:
     words = phrase.split()
     trap_count = 0 if round_idx < 3 else (1 if round_idx < 6 else (2 if round_idx < 9 else 3))
     active_traps = traps[:trap_count]
@@ -450,6 +450,7 @@ def _phrase_to_round(phrase: str, traps: list[str], round_idx: int) -> dict:
     build_time = max(8, 20 - round_idx * 1)  # 20→8 сек
     return {
         "phrase": phrase,
+        "translation": translation,
         "words": words,
         "tiles": tiles,
         "traps": active_traps,
@@ -472,7 +473,7 @@ async def flipper_start(
     if not phrases:
         phrases = [{"phrase": p, "traps": t} for p, t in FLIPPER_FALLBACK]
 
-    rounds = [_phrase_to_round(p["phrase"], p["traps"], i) for i, p in enumerate(phrases)]
+    rounds = [_phrase_to_round(p["phrase"], p["traps"], i, p.get("translation", "")) for i, p in enumerate(phrases)]
     return {"rounds": rounds, "ai": phrases is not None}
 
 

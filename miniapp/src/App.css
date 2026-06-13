@@ -957,6 +957,21 @@
 .fl-round-stats { font-size: 13px; color: var(--hint); }
 .fl-btn-row { width: 100%; }
 
+.fl-translation {
+  font-size: 14px;
+  color: var(--hint);
+  text-align: center;
+  padding: 6px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  width: 100%;
+}
+.fl-translation-label {
+  font-weight: 600;
+  color: var(--text);
+}
+
 .task-card {
   width: 100%;
   display: flex;

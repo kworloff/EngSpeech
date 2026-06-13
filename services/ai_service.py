@@ -963,6 +963,7 @@ Replace the example content with real {lang_name} words. "shown" must be a WRONG
 FLIPPER_GEN_PROMPT = """Generate exactly {n} English phrases for a word-order memory game. The player sees the phrase, it disappears, then reassembles it from shuffled tiles.
 
 CEFR level: {level}{weak_hint}
+Native language of the player: {lang_name}
 
 Distribution (in this exact order):
 - First {n_easy}: 4-5 words each (simple tenses, basic vocabulary)
@@ -974,9 +975,10 @@ Rules:
 - Natural everyday English — things people actually say/text
 - No duplicates, varied grammar
 - For EACH phrase provide 2-3 TRAP words: real English words that do NOT belong in THIS phrase but are plausible (same topic or same grammatical category). Traps must not be from the phrase itself.
+- For EACH phrase provide a natural translation into {lang_name}.
 
 Reply ONLY with valid JSON array, no markdown:
-[{{"phrase": "She has been working here for five years", "traps": ["office", "since", "ago"]}}, ...]"""
+[{{"phrase": "She has been working here for five years", "translation": "{lang_name} translation here", "traps": ["office", "since", "ago"]}}, ...]"""
 
 FLIPPER_FALLBACK = [
     ("I love learning new languages", ["speak", "study", "know"]),
@@ -1008,8 +1010,10 @@ async def generate_flipper_phrases(
     n: int = 12,
     native_lang: str = "ru",
 ) -> list[dict] | None:
-    """Returns list of {phrase, traps} or None on failure."""
+    """Returns list of {phrase, translation, traps} or None on failure."""
     import json as _json
+    from bot.texts.strings import LANG_FULL
+    lang_name = LANG_FULL.get(native_lang, "Russian")
     n_easy = max(3, n // 3)
     n_hard = max(2, n // 4)
     n_med = n - n_easy - n_hard
@@ -1018,7 +1022,7 @@ async def generate_flipper_phrases(
         weak_hint = f"\n- Include phrases that naturally cover these grammar topics: {', '.join(weak_topics[:4])}"
     prompt = FLIPPER_GEN_PROMPT.format(
         n=n, n_easy=n_easy, n_med=n_med, n_hard=n_hard,
-        level=level, weak_hint=weak_hint,
+        level=level, weak_hint=weak_hint, lang_name=lang_name,
     )
     try:
         async with AsyncClient(base_url=settings.OPENROUTER_BASE_URL) as client:
@@ -1043,9 +1047,10 @@ async def generate_flipper_phrases(
         out = []
         for it in items:
             phrase = str(it.get("phrase", "")).strip()
+            translation = str(it.get("translation", "")).strip()
             traps = [str(t) for t in it.get("traps", []) if t][:3]
             if phrase and len(phrase.split()) >= 4:
-                out.append({"phrase": phrase, "traps": traps})
+                out.append({"phrase": phrase, "translation": translation, "traps": traps})
         return out if len(out) >= 8 else None
     except Exception:
         return None
