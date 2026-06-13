@@ -210,7 +210,7 @@ async def handle_custom_vocab_topic_input(
     exclude = [w.word for w in all_words]
 
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
-    generated = await generate_collection(topic, level=user.level, exclude_words=exclude, use_pro=use_pro)
+    generated = await generate_collection(topic, level=user.level, exclude_words=exclude, use_pro=use_pro, native_lang=user.native_lang or "ru")
 
     if not generated:
         await message.answer("Не удалось сгенерировать слова. Попробуй другую тему.")
@@ -242,7 +242,7 @@ async def cb_vocab_collection_generate(call: CallbackQuery, user: User, session:
 
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
     topic_name = coll["name"].split(" ", 1)[1] if " " in coll["name"] else coll["name"]
-    generated = await generate_collection(topic_name, level=user.level, exclude_words=exclude, use_pro=use_pro)
+    generated = await generate_collection(topic_name, level=user.level, exclude_words=exclude, use_pro=use_pro, native_lang=user.native_lang or "ru")
 
     if not generated:
         await call.message.answer("Не удалось сгенерировать слова. Попробуй ещё раз.")
@@ -528,7 +528,7 @@ async def handle_vocab_answer(
         return
 
     await message.bot.send_chat_action(message.chat.id, "typing")
-    correct, feedback = await check_translation(word.word, word.translation, message.text)
+    correct, feedback = await check_translation(word.word, word.translation, message.text, native_lang=user.native_lang or "ru")
     await _process_answer(message, session, state, user, correct, word, message.text, feedback, num, total)
 
 

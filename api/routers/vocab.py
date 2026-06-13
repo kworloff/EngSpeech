@@ -104,7 +104,7 @@ async def add_word(body: AddWordIn, user: User = Depends(_get_user), session: As
     if existing:
         raise HTTPException(status_code=409, detail="Это слово уже в словаре")
 
-    info = await lookup_word(word_clean, user.level or "B1")
+    info = await lookup_word(word_clean, user.level or "B1", native_lang=user.native_lang or "ru")
     if info.get("error") or not info.get("translation"):
         raise HTTPException(status_code=502, detail="Не удалось перевести слово, попробуй ещё раз")
 

@@ -151,7 +151,7 @@ async def handle_forward(message: Message, user: User, session: AsyncSession) ->
 
     wait = await message.answer("🔍 Разбираю текст...")
     try:
-        analysis = await analyze_forward(text, user.level or "B1")
+        analysis = await analyze_forward(text, user.level or "B1", native_lang=user.native_lang or "ru")
     except Exception as e:
         log.exception("analyze_forward failed: %s", e)
         await wait.delete()

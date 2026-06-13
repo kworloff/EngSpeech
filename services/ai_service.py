@@ -83,7 +83,7 @@ WEAK_SECTION = """
 Focus areas: the student struggles with {topics}. When natural, steer conversation toward practising these topics — don't force it, but take opportunities to use and highlight these structures."""
 
 ASSESS_PROMPT = """Analyze this English conversation and evaluate the STUDENT's language skills.
-Reply strictly in Russian using this format:
+Reply {lang_instruction} using this format:
 
 🎯 <b>Уровень по переписке: [A1/A2/B1/B2/C1/C2]</b>
 
@@ -137,12 +137,12 @@ TOPICS_JSON: ["topic1", "topic2", "topic3"]
 Use short English topic names like: "Present Perfect", "Passive Voice", "First Conditional", "make/do collocations", "Present Continuous", "Reported Speech", "Past Simple"."""
 
 
-CHECK_TRANSLATION_PROMPT = """You are a Russian translation checker for an English vocabulary app.
+CHECK_TRANSLATION_PROMPT = """You are a translation checker for an English vocabulary app.
 
-Decide if the student's Russian translation of an English word is acceptable.
+Decide if the student's {lang_name} translation of an English word is acceptable.
 
 Reply with valid JSON only, no other text:
-{"correct": true/false, "feedback": "short Russian explanation, max 1 sentence"}
+{{"correct": true/false, "feedback": "short {lang_name} explanation, max 1 sentence"}}
 
 Be LENIENT:
 - Accept synonyms and alternative valid translations
@@ -155,15 +155,15 @@ REJECT only:
 - Random text or unrelated words
 - Empty or near-empty answers
 
-For "correct: true", feedback should briefly confirm (e.g. "Точно", "Верно — это и есть перевод").
-For "correct: false", feedback should hint at the correct meaning."""
+For "correct: true", feedback should briefly confirm in {lang_name}.
+For "correct: false", feedback should hint at the correct meaning in {lang_name}."""
 
 
 GENERATE_COLLECTION_PROMPT = """Generate exactly 10 useful English vocabulary items for a language learner at level {level} on the topic: "{topic}".
 
 Return ONLY a valid JSON array, no markdown, no extra text:
 [
-  {{"word": "word or phrase", "translation": "перевод на русский", "transcription": "IPA", "example": "short natural example sentence"}},
+  {{"word": "word or phrase", "translation": "translation {lang_instruction}", "transcription": "IPA", "example": "short natural example sentence"}},
   ...
 ]
 
@@ -175,11 +175,12 @@ Rules:
 - Keep examples short and natural (max 10 words)"""
 
 
-async def generate_collection(topic: str, level: str, exclude_words: list[str], use_pro: bool = False) -> list[dict]:
+async def generate_collection(topic: str, level: str, exclude_words: list[str], use_pro: bool = False, native_lang: str = "ru") -> list[dict]:
     """Generate 10 fresh vocabulary items for a topic, excluding already-known words."""
+    from bot.texts.strings import ai_lang_instruction
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
     exclude_str = ", ".join(exclude_words[:60]) if exclude_words else "none"
-    system = GENERATE_COLLECTION_PROMPT.format(topic=topic, level=level, exclude=exclude_str)
+    system = GENERATE_COLLECTION_PROMPT.format(topic=topic, level=level, exclude=exclude_str, lang_instruction=ai_lang_instruction(native_lang))
     try:
         raw = (await _post_completion(
             messages=[{"role": "system", "content": system}, {"role": "user", "content": "Generate."}],
@@ -227,13 +228,15 @@ async def lookup_word(word: str, level: str, use_pro: bool = False, native_lang:
         return {"error": "lookup failed"}
 
 
-async def check_translation(word: str, expected: str, user_answer: str) -> tuple[bool, str]:
+async def check_translation(word: str, expected: str, user_answer: str, native_lang: str = "ru") -> tuple[bool, str]:
     """Возвращает (correct, feedback). Fallback в случае ошибки — exact match."""
-    # Быстрая проверка — точное совпадение без AI-запроса
+    from bot.texts.strings import LANG_FULL
     norm = lambda s: s.strip().lower().replace("ё", "е")
     if norm(user_answer) == norm(expected):
-        return True, "Точно"
+        return True, "✓"
 
+    lang_name = LANG_FULL.get(native_lang, "Russian")
+    prompt = CHECK_TRANSLATION_PROMPT.format(lang_name=lang_name)
     user_content = (
         f"English word: \"{word}\"\n"
         f"Expected translation: \"{expected}\"\n"
@@ -242,7 +245,7 @@ async def check_translation(word: str, expected: str, user_answer: str) -> tuple
     try:
         raw = (await _post_completion(
             messages=[
-                {"role": "system", "content": CHECK_TRANSLATION_PROMPT},
+                {"role": "system", "content": prompt},
                 {"role": "user", "content": user_content},
             ],
             model=settings.OPENROUTER_MODEL_FREE,
@@ -257,34 +260,35 @@ async def check_translation(word: str, expected: str, user_answer: str) -> tuple
     except Exception:
         # Fallback: substring check
         if norm(user_answer) in norm(expected) or norm(expected) in norm(user_answer):
-            return True, "Принято"
-        return False, f"Правильный перевод: <b>{expected}</b>"
+            return True, "✓"
+        return False, f"→ <b>{expected}</b>"
 
 
 TRANSLATE_PROMPT = """You are an English tutor. The student saw a word or phrase in your previous reply and wants to understand it.
 
-Reply in Russian using this exact format (Telegram HTML):
+Reply {lang_instruction} using this exact format (Telegram HTML):
 
 🔤 <b>{word}</b> [transcription]
-➜ перевод на русский
+➜ translation {lang_instruction}
 
-📖 <b>Часть речи:</b> существительное / глагол / etc.
+📖 <b>Part of speech:</b> noun / verb / etc.
 
-💬 <b>В контексте:</b>
-<i>Как это использовалось в твоём ответе — 1 предложение объяснения с учётом фразы вокруг.</i>
+💬 <b>In context:</b>
+<i>How it was used in your reply — 1 sentence explanation.</i>
 
-📝 <b>Примеры:</b>
-1. English example sentence — русский перевод
-2. Another example — перевод
+📝 <b>Examples:</b>
+1. English example sentence — translation {lang_instruction}
+2. Another example — translation
 
-🔗 <b>Похожие:</b> synonym1, synonym2 (если уместно)
+🔗 <b>Similar:</b> synonym1, synonym2 (if relevant)
 
 Be concise. If the word is misspelled, give translation for the most likely intended word and gently note the correction."""
 
 
-async def translate_word(word: str, context_text: str, level: str, use_pro: bool = False) -> str:
+async def translate_word(word: str, context_text: str, level: str, use_pro: bool = False, native_lang: str = "ru") -> str:
+    from bot.texts.strings import ai_lang_instruction
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
-    system = TRANSLATE_PROMPT.format(word=word)
+    system = TRANSLATE_PROMPT.format(word=word, lang_instruction=ai_lang_instruction(native_lang))
     user_content = (
         f"Word/phrase to translate: \"{word}\"\n"
         f"Student level: {level}\n"
@@ -299,19 +303,19 @@ async def translate_word(word: str, context_text: str, level: str, use_pro: bool
     )
 
 
-CLARIFY_PROMPT = """You are an English tutor. The student tried to say something in English but expressed it poorly or unclearly. They now explained in Russian what they actually meant.
+CLARIFY_PROMPT = """You are an English tutor. The student tried to say something in English but expressed it poorly or unclearly. They now explained in their native language what they actually meant.
 
-Your job (reply IN RUSSIAN):
+Your job (reply {lang_instruction}):
 1. Show how to say it correctly in English — give 1–2 natural phrasings at their level ({level})
 2. Briefly explain why this phrasing works (vocabulary, grammar, idioms used)
 3. If their original attempt had something right, point it out to encourage them
 
 Format:
-✅ <b>Как это сказать:</b>
-"<best English phrasing>" — краткое объяснение
-"<alternative phrasing>" (если уместно)
+✅ <b>How to say it:</b>
+"<best English phrasing>" — brief explanation
+"<alternative phrasing>" (if relevant)
 
-💡 <b>Почему так:</b>
+💡 <b>Why:</b>
 [1–3 sentences explaining the grammar/vocab choices]
 
 Keep it encouraging and concise."""
@@ -319,15 +323,17 @@ Keep it encouraging and concise."""
 
 async def clarify_meaning(
     original_attempt: str,
-    russian_meaning: str,
+    native_meaning: str,
     level: str,
     use_pro: bool = False,
+    native_lang: str = "ru",
 ) -> str:
+    from bot.texts.strings import ai_lang_instruction
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
-    system = CLARIFY_PROMPT.format(level=level)
+    system = CLARIFY_PROMPT.format(level=level, lang_instruction=ai_lang_instruction(native_lang))
     user_content = (
         f"Student's original English attempt: \"{original_attempt}\"\n"
-        f"What they actually meant (in Russian): \"{russian_meaning}\""
+        f"What they actually meant: \"{native_meaning}\""
     )
     return await _post_completion(
         messages=[
@@ -378,7 +384,7 @@ EXTRACT_WORDS_PROMPT = """Extract exactly 3 useful vocabulary items from the giv
 
 Return ONLY a valid JSON array, no other text, no markdown fences:
 [
-  {{"word": "word or phrase", "translation": "перевод на русский", "transcription": "IPA or simplified phonetics", "example": "short example sentence"}},
+  {{"word": "word or phrase", "translation": "translation {lang_instruction}", "transcription": "IPA or simplified phonetics", "example": "short example sentence"}},
   {{"word": "...", "translation": "...", "transcription": "...", "example": "..."}},
   {{"word": "...", "translation": "...", "transcription": "...", "example": "..."}}
 ]
@@ -386,12 +392,13 @@ Return ONLY a valid JSON array, no other text, no markdown fences:
 Pick items most useful for level {level}. Prefer vocabulary that appears in the text.{topics_hint}"""
 
 
-async def extract_words(text: str, level: str, weak_topics: list[str] | None = None) -> list[dict]:
+async def extract_words(text: str, level: str, weak_topics: list[str] | None = None, native_lang: str = "ru") -> list[dict]:
+    from bot.texts.strings import ai_lang_instruction
     topics_hint = (
         f" Prefer vocabulary related to: {', '.join(weak_topics)}."
         if weak_topics else ""
     )
-    system = EXTRACT_WORDS_PROMPT.format(level=level, topics_hint=topics_hint)
+    system = EXTRACT_WORDS_PROMPT.format(level=level, topics_hint=topics_hint, lang_instruction=ai_lang_instruction(native_lang))
     raw = (await _post_completion(
         messages=[
             {"role": "system", "content": system},
@@ -419,7 +426,7 @@ Rules:
 - Match the tone to the level: simple & clear for A1–B1, natural & expressive for B2–C2
 - Weave in 1–2 vocabulary items relevant to the topic (wrap in <b>bold</b>)
 - Do NOT mention that this is a lesson or that you are a tutor
-- At the very end add a Russian translation in a spoiler: 🇷🇺 <tg-spoiler>перевод</tg-spoiler>{weak_section}"""
+- At the very end add a translation {lang_instruction} in a spoiler: 🌐 <tg-spoiler>ACTUAL {lang_name} TRANSLATION OF YOUR FULL REPLY GOES HERE</tg-spoiler>{weak_section}"""
 
 START_TOPIC_WEAK_SECTION = """
 
@@ -447,12 +454,18 @@ async def start_topic(
     use_pro: bool = False,
     weak_topics: list[str] | None = None,
     memory: dict | None = None,
+    native_lang: str = "ru",
 ) -> str:
+    from bot.texts.strings import LANG_FULL, ai_lang_instruction
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
     weak_section = ""
     if weak_topics:
         weak_section = START_TOPIC_WEAK_SECTION.format(topics=", ".join(weak_topics))
-    system = START_TOPIC_PROMPT.format(level=level, weak_section=weak_section) + _memory_context(memory)
+    system = START_TOPIC_PROMPT.format(
+        level=level, weak_section=weak_section,
+        lang_instruction=ai_lang_instruction(native_lang),
+        lang_name=LANG_FULL.get(native_lang, "Russian"),
+    ) + _memory_context(memory)
 
     return await _post_completion(
         messages=[
@@ -463,15 +476,17 @@ async def start_topic(
     )
 
 
-async def assess(messages: list[dict], use_pro: bool = False) -> tuple[str, list[str]]:
+async def assess(messages: list[dict], use_pro: bool = False, native_lang: str = "ru") -> tuple[str, list[str]]:
+    from bot.texts.strings import ai_lang_instruction
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
     conversation = "\n".join(
         f"{'Student' if m['role'] == 'user' else 'Tutor'}: {m['content']}"
         for m in messages
     )
+    prompt = ASSESS_PROMPT.format(lang_instruction=ai_lang_instruction(native_lang))
     raw = await _post_completion(
         messages=[
-            {"role": "system", "content": ASSESS_PROMPT},
+            {"role": "system", "content": prompt},
             {"role": "user", "content": f"Conversation:\n{conversation}"},
         ],
         model=model,
@@ -761,7 +776,7 @@ Do NOT include these already-known words: {exclude}
 
 Return ONLY a valid JSON array of 5–8 items, no markdown:
 [
-  {{"word": "word or phrase", "translation": "перевод на русский", "transcription": "IPA", "example": "short sentence from or inspired by the text"}}
+  {{"word": "word or phrase", "translation": "translation {lang_instruction}", "transcription": "IPA", "example": "short sentence from or inspired by the text"}}
 ]
 
 If the text has fewer than 5 useful unknown words, return what you find (minimum 1)."""
@@ -770,21 +785,22 @@ If the text has fewer than 5 useful unknown words, return what you find (minimum
 CONTENT_QUIZ_PROMPT = """You are an English teacher creating a comprehension quiz based on the given text.
 
 Student level: {level}
+Student's native language: {lang_name}
 
 Create exactly 5 questions testing understanding of the text content and vocabulary.
 
 Mix types:
 - "choice": 4-option multiple choice about the content (2–3 questions)
 - "fill": fill-in-the-blank using a phrase from the text (1–2 questions)
-- "translate": key phrase from the text, student translates Ru→En (1 question)
+- "translate": key phrase from the text, student translates native→En (1 question)
 
 Return ONLY valid JSON, no markdown:
 {{
-  "title": "тема контента по-русски (3-5 слов)",
+  "title": "content topic in {lang_name} (3-5 words)",
   "exercises": [
-    {{"type": "choice", "prompt": "question about content", "options": ["A", "B", "C", "D"], "correct": 0, "hint": "краткая подсказка по-русски"}},
+    {{"type": "choice", "prompt": "question about content", "options": ["A", "B", "C", "D"], "correct": 0, "hint": "short hint {lang_instruction}"}},
     {{"type": "fill", "prompt": "sentence with ___ from the text", "answer": "word", "hint": ""}},
-    {{"type": "translate", "prompt": "Русская фраза для перевода", "answer": "English answer", "hint": "context hint"}}
+    {{"type": "translate", "prompt": "phrase in {lang_name} for translation", "answer": "English answer", "hint": "context hint"}}
   ]
 }}"""
 
@@ -794,11 +810,13 @@ async def extract_content_vocab(
     level: str,
     known_words: list[str],
     use_pro: bool = False,
+    native_lang: str = "ru",
 ) -> list[dict]:
     """Extract unknown vocabulary from content text."""
+    from bot.texts.strings import ai_lang_instruction
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
     exclude_str = ", ".join(known_words[:80]) if known_words else "none"
-    system = CONTENT_VOCAB_PROMPT.format(level=level, exclude=exclude_str)
+    system = CONTENT_VOCAB_PROMPT.format(level=level, exclude=exclude_str, lang_instruction=ai_lang_instruction(native_lang))
     try:
         raw = (await _post_completion(
             messages=[{"role": "system", "content": system}, {"role": "user", "content": text}],
@@ -814,10 +832,15 @@ async def extract_content_vocab(
         return []
 
 
-async def generate_content_quiz(text: str, level: str, use_pro: bool = False) -> dict | None:
+async def generate_content_quiz(text: str, level: str, use_pro: bool = False, native_lang: str = "ru") -> dict | None:
     """Generate comprehension quiz from content text."""
+    from bot.texts.strings import LANG_FULL, ai_lang_instruction
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
-    system = CONTENT_QUIZ_PROMPT.format(level=level)
+    system = CONTENT_QUIZ_PROMPT.format(
+        level=level,
+        lang_name=LANG_FULL.get(native_lang, "Russian"),
+        lang_instruction=ai_lang_instruction(native_lang),
+    )
     try:
         raw = (await _post_completion(
             messages=[{"role": "system", "content": system}, {"role": "user", "content": text[:3000]}],
@@ -1367,17 +1390,17 @@ Keep it honest, specific, and motivating. No generic filler."""
 
 # ── Duel ──────────────────────────────────────────────────────────────────────
 
-FORWARD_ANALYSIS_PROMPT = """You are an English tutor helping a Russian-speaking student at CEFR level {level} understand an English message they forwarded to you.
+FORWARD_ANALYSIS_PROMPT = """You are an English tutor helping a student at CEFR level {level} understand an English message they forwarded to you.
 
 Analyse the text below. Return ONLY valid JSON, exactly this shape:
 {{
-  "translation": "natural Russian translation of the whole text",
-  "context": "1 short Russian sentence — what kind of message this is (новость / пост / сообщение в чате / etc.)",
+  "translation": "natural {lang_name} translation of the whole text",
+  "context": "1 short {lang_name} sentence — what kind of message this is",
   "idioms": [
-    {{"phrase": "exact English phrase", "meaning": "Russian explanation", "literal": "literal word-by-word translation"}}
+    {{"phrase": "exact English phrase", "meaning": "{lang_name} explanation", "literal": "literal word-by-word translation"}}
   ],
   "key_words": [
-    {{"word": "english word (lowercase, base form)", "translation": "Russian", "transcription": "/IPA/", "example": "short English sentence using the word"}}
+    {{"word": "english word (lowercase, base form)", "translation": "{lang_name} translation", "transcription": "/IPA/", "example": "short English sentence using the word"}}
   ]
 }}
 
@@ -1461,10 +1484,12 @@ async def generate_duel_questions(level: str) -> list[dict]:
 
 # ── Forward analysis (Translate-Reply) ────────────────────────────────────────
 
-async def analyze_forward(text: str, level: str) -> dict:
+async def analyze_forward(text: str, level: str, native_lang: str = "ru") -> dict:
+    from bot.texts.strings import LANG_FULL
+    lang_name = LANG_FULL.get(native_lang, "Russian")
     raw = await _post_completion(
         messages=[
-            {"role": "system", "content": FORWARD_ANALYSIS_PROMPT.format(level=level)},
+            {"role": "system", "content": FORWARD_ANALYSIS_PROMPT.format(level=level, lang_name=lang_name)},
             {"role": "user", "content": text},
         ],
         model=settings.OPENROUTER_MODEL_PRO,

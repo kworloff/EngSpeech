@@ -1075,8 +1075,8 @@ async def _process_content_url(
     known_words = [row[0] for row in result.all()]
 
     vocab, quiz = await asyncio.gather(
-        extract_content_vocab(text, user.level, known_words, use_pro=use_pro),
-        generate_content_quiz(text, user.level, use_pro=use_pro),
+        extract_content_vocab(text, user.level, known_words, use_pro=use_pro, native_lang=user.native_lang or "ru"),
+        generate_content_quiz(text, user.level, use_pro=use_pro, native_lang=user.native_lang or "ru"),
     )
 
     await wait_msg.delete()

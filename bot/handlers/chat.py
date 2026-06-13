@@ -99,7 +99,7 @@ async def _send_assessment(message: Message, user: User, session: AsyncSession |
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
     await message.bot.send_chat_action(message.chat.id, "typing")
     try:
-        result, topics = await assess(context, use_pro=use_pro)
+        result, topics = await assess(context, use_pro=use_pro, native_lang=user.native_lang or "ru")
         await message.answer(f"📊 <b>Оценка сессии</b>\n\n{result}")
         if session is not None:
             if topics:
@@ -185,6 +185,7 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
             use_pro=use_pro,
             weak_topics=user.weak_topics or [],
             memory=user.memory or {},
+            native_lang=user.native_lang or "ru",
         )
         context = [{"role": "assistant", "content": reply}]
         await context_store.set_context(user_id, context)
@@ -374,7 +375,7 @@ async def cb_vocab(call: CallbackQuery, user: User, session: AsyncSession, state
     await _answer(call)
 
     await call.message.bot.send_chat_action(call.message.chat.id, "typing")
-    words = await extract_words(last_reply, level=user.level, weak_topics=user.weak_topics or [])
+    words = await extract_words(last_reply, level=user.level, weak_topics=user.weak_topics or [], native_lang=user.native_lang or "ru")
 
     try:
         await call.message.edit_reply_markup(reply_markup=None)
@@ -423,7 +424,7 @@ async def cb_assess(call: CallbackQuery, user: User, session: AsyncSession, stat
         pass
     await call.message.bot.send_chat_action(call.message.chat.id, "typing")
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
-    result, topics = await assess(context, use_pro=use_pro)
+    result, topics = await assess(context, use_pro=use_pro, native_lang=user.native_lang or "ru")
     await call.message.answer(f"📊 <b>Оценка сессии</b>\n\n{result}")
     if topics:
         merged = list(dict.fromkeys(topics + list(user.weak_topics or [])))[:8]
@@ -554,6 +555,7 @@ async def handle_translation(
             context_text=context_text,
             level=user.level,
             use_pro=use_pro,
+            native_lang=user.native_lang or "ru",
         )
     except Exception:
         await message.answer("Не получилось перевести. Попробуй ещё раз.")
@@ -577,9 +579,10 @@ async def handle_clarification(
     await message.bot.send_chat_action(message.chat.id, "typing")
     reply = await clarify_meaning(
         original_attempt=original,
-        russian_meaning=message.text,
+        native_meaning=message.text,
         level=user.level,
         use_pro=use_pro,
+        native_lang=user.native_lang or "ru",
     )
 
     level_up = await award_xp(session, user, "clarify")
