@@ -9,6 +9,7 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
+    WebAppInfo,
 )
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -61,6 +62,7 @@ def main_menu(review_notify_on: bool = True) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="🎁 Начислить токены / дни", callback_data="adm:gift_menu", style="success")],
         [InlineKeyboardButton(text="🎟 Промокоды", callback_data="adm:promo_menu")],
         [InlineKeyboardButton(text="📢 Рассылка", callback_data="adm:broadcast")],
+        [InlineKeyboardButton(text="📣 Анонс Mini App + языки", callback_data="adm:announce_miniapp", style="primary")],
         [InlineKeyboardButton(text="💰 Баланс OpenRouter", callback_data="adm:billing")],
         [InlineKeyboardButton(text="🤖 Баланс OpenAI", callback_data="adm:billing_openai")],
         [InlineKeyboardButton(text=notify_label, callback_data="adm:toggle_review_notify")],
@@ -323,6 +325,137 @@ async def broadcast_send(message: Message, state: FSMContext) -> None:
     await message.answer(
         f"📢 Рассылка завершена.\n✅ Доставлено: {sent}\n❌ Ошибок: {failed}",
         reply_markup=main_menu(),
+    )
+
+
+# ── Mini App announcement ──────────────────────────────────────────────────────
+
+MINIAPP_URL = "https://engspeech.fun"
+
+ANNOUNCE_TEXTS: dict[str, str] = {
+    "ru": (
+        "🎉 <b>Большое обновление EngSpeech!</b>\n\n"
+        "📱 <b>Мини-приложение</b>\n"
+        "Теперь у нас есть полноценное приложение прямо в Telegram. Словарь со свайпами, курсы, ежедневные задания, AI-чат, 5 мини-игр и инструменты — всё в одном месте.\n\n"
+        "🌍 <b>Твой родной язык</b>\n"
+        "Переводы, объяснения ошибок и подсказки теперь на твоём языке. Выбери его в настройках приложения.\n\n"
+        "🎮 <b>5 мини-игр для прокачки:</b>\n"
+        "💣 Минное поле · 👮 Граммар-патруль · 🪞 Перевёртыш · 🧟 Франкенштейн · 🕵️ Контрабанда\n\n"
+        "<i>Открой приложение и учи английский по-новому!</i>"
+    ),
+    "uk": (
+        "🎉 <b>Велике оновлення EngSpeech!</b>\n\n"
+        "📱 <b>Міні-застосунок</b>\n"
+        "Тепер є повноцінний застосунок прямо в Telegram. Словник зі свайпами, курси, завдання, AI-чат, 5 ігор та інструменти — все в одному місці.\n\n"
+        "🌍 <b>Твоя рідна мова</b>\n"
+        "Переклади, пояснення помилок і підказки тепер твоєю мовою. Вибери у налаштуваннях застосунку.\n\n"
+        "🎮 <b>5 міні-ігор для прокачки:</b>\n"
+        "💣 Мінне поле · 👮 Граммар-патруль · 🪞 Перевертень · 🧟 Франкенштейн · 🕵️ Контрабанда\n\n"
+        "<i>Відкрий застосунок і вчи англійську по-новому!</i>"
+    ),
+    "be": (
+        "🎉 <b>Вялікае абнаўленне EngSpeech!</b>\n\n"
+        "📱 <b>Міні-прыкладанне</b>\n"
+        "Цяпер ёсць паўнавартаснае прыкладанне прама ў Telegram. Слоўнік са свайпамі, курсы, заданні, AI-чат, 5 гульняў і інструменты — усё ў адным месцы.\n\n"
+        "🌍 <b>Твая родная мова</b>\n"
+        "Пераклады, тлумачэнні памылак і падказкі цяпер на тваёй мове. Выбяры ў наладах прыкладання.\n\n"
+        "🎮 <b>5 міні-гульняў для прапрацоўкі:</b>\n"
+        "💣 Мінавае поле · 👮 Граммар-патруль · 🪞 Перавертыш · 🧟 Франкенштэйн · 🕵️ Кантрабанда\n\n"
+        "<i>Адкрый прыкладанне і вучы ангельскую па-новаму!</i>"
+    ),
+    "kk": (
+        "🎉 <b>EngSpeech үлкен жаңартуы!</b>\n\n"
+        "📱 <b>Мини-қосымша</b>\n"
+        "Енді Telegram ішінде толыққанды қосымша бар. Свайпты сөздік, курстар, тапсырмалар, AI-чат, 5 ойын және құралдар — бір жерде.\n\n"
+        "🌍 <b>Туған тілің</b>\n"
+        "Аудармалар, қате түсіндірмелері және кеңестер енді туған тіліңде. Қосымша параметрлерінде таңда.\n\n"
+        "🎮 <b>Дағдыларды дамытуға 5 мини-ойын:</b>\n"
+        "💣 Миналы өріс · 👮 Грамматика патрулі · 🪞 Аудармашы · 🧟 Франкенштейн · 🕵️ Контрабанда\n\n"
+        "<i>Қосымшаны ашып, ағылшынды жаңаша үйрен!</i>"
+    ),
+    "ro": (
+        "🎉 <b>Actualizare mare EngSpeech!</b>\n\n"
+        "📱 <b>Mini-aplicație</b>\n"
+        "Acum avem o aplicație completă direct în Telegram. Vocabular cu swipe, cursuri, sarcini zilnice, chat AI, 5 jocuri și instrumente — totul într-un singur loc.\n\n"
+        "🌍 <b>Limba ta natală</b>\n"
+        "Traducerile, explicațiile erorilor și indiciile sunt acum în limba ta. Alege în setările aplicației.\n\n"
+        "🎮 <b>5 mini-jocuri pentru antrenament:</b>\n"
+        "💣 Câmpul minat · 👮 Patrula gramaticală · 🪞 Răsturnătorul · 🧟 Frankenstein · 🕵️ Contrabandă\n\n"
+        "<i>Deschide aplicația și învață engleza într-un mod nou!</i>"
+    ),
+    "uz": (
+        "🎉 <b>EngSpeech katta yangilanishi!</b>\n\n"
+        "📱 <b>Mini-ilova</b>\n"
+        "Endi Telegram ichida to'liq ilova mavjud. Swipe lug'at, kurslar, kunlik vazifalar, AI-chat, 5 o'yin va vositalar — hammasi bir joyda.\n\n"
+        "🌍 <b>Ona tiling</b>\n"
+        "Tarjimalar, xato tushuntirishlari va maslahatlar endi ona tilingda. Ilova sozlamalarida tanlang.\n\n"
+        "🎮 <b>Ko'nikmalarni rivojlantirish uchun 5 mini-o'yin:</b>\n"
+        "💣 Minali dala · 👮 Grammatika patrul · 🪞 Ag'dargich · 🧟 Frankenshteyn · 🕵️ Kontrabanda\n\n"
+        "<i>Ilovani oching va ingliz tilini yangicha o'rganing!</i>"
+    ),
+}
+
+ANNOUNCE_BTN_LABELS: dict[str, str] = {
+    "ru": "📱 Открыть EngSpeech",
+    "uk": "📱 Відкрити EngSpeech",
+    "be": "📱 Адкрыць EngSpeech",
+    "kk": "📱 EngSpeech ашу",
+    "ro": "📱 Deschide EngSpeech",
+    "uz": "📱 EngSpeech ochish",
+}
+
+
+def _announce_kb(lang: str = "ru") -> InlineKeyboardMarkup:
+    label = ANNOUNCE_BTN_LABELS.get(lang, ANNOUNCE_BTN_LABELS["ru"])
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=label, web_app=WebAppInfo(url=MINIAPP_URL))]
+    ])
+
+
+@router.callback_query(F.data == "adm:announce_miniapp")
+async def announce_miniapp_preview(call: CallbackQuery) -> None:
+    await call.answer()
+    preview = ANNOUNCE_TEXTS["ru"]
+    await call.message.answer(
+        f"👁 <b>Превью оповещения (RU):</b>\n\n{preview}",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="📱 Открыть EngSpeech", web_app=WebAppInfo(url=MINIAPP_URL))],
+        ]),
+    )
+    await call.message.answer(
+        "☝️ Так будет выглядеть у пользователей (на языке каждого).\n\n"
+        "Готово к отправке?",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="✅ Отправить всем", callback_data="adm:announce_miniapp:send", style="success")],
+            [InlineKeyboardButton(text="← Отмена", callback_data="adm:menu")],
+        ]),
+    )
+
+
+@router.callback_query(F.data == "adm:announce_miniapp:send")
+async def announce_miniapp_send(call: CallbackQuery) -> None:
+    await call.answer("Отправляю…")
+    await call.message.edit_text("⏳ Рассылка запущена, подожди…")
+
+    async with async_session_maker() as session:
+        result = await session.execute(select(User.id, User.native_lang))
+        users = result.fetchall()
+
+    sent = failed = 0
+    for uid, native_lang in users:
+        lang = native_lang or "ru"
+        text = ANNOUNCE_TEXTS.get(lang, ANNOUNCE_TEXTS["ru"])
+        kb = _announce_kb(lang)
+        try:
+            await call.bot.send_message(uid, text, reply_markup=kb)
+            sent += 1
+        except Exception:
+            failed += 1
+
+    await call.message.edit_text(
+        f"📣 <b>Анонс отправлен!</b>\n\n"
+        f"✅ Доставлено: {sent}\n❌ Ошибок: {failed}",
+        reply_markup=back_btn(),
     )
 
 
