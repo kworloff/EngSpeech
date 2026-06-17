@@ -125,3 +125,54 @@ async def translate_image(
         await award_xp(session, user, "tool_image")
         await session.commit()
     return result
+
+
+# ── Content learning (YouTube / article) ──────────────────────────────────────
+
+class ContentRequest(BaseModel):
+    url: str
+
+
+@router.post("/content")
+async def analyze_content(
+    body: ContentRequest,
+    user: User = Depends(_get_user),
+    session: AsyncSession = Depends(_get_session),
+):
+    from services.content_service import fetch_content
+    from services.ai_service import extract_content_vocab, generate_content_quiz
+    from db.models import Word
+    from sqlalchemy import select as sa_select
+
+    url = body.url.strip()
+    if not url:
+        raise HTTPException(status_code=422, detail="URL is required")
+
+    text, source_type = await fetch_content(url)
+    if not text:
+        raise HTTPException(
+            status_code=422,
+            detail="Не удалось получить текст. Убедись что у видео есть английские субтитры или статья на английском.",
+        )
+
+    known_words = list((await session.execute(
+        sa_select(Word.word).where(Word.user_id == user.id)
+    )).scalars().all())
+
+    use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
+    import asyncio as _asyncio
+    vocab, quiz = await _asyncio.gather(
+        extract_content_vocab(text, user.level or "B1", known_words, use_pro=use_pro, native_lang=user.native_lang or "ru"),
+        generate_content_quiz(text, user.level or "B1", use_pro=use_pro, native_lang=user.native_lang or "ru"),
+    )
+
+    await track(user.id, "miniapp_content")
+    await award_xp(session, user, "tool_content")
+    await session.commit()
+
+    return {
+        "source_type": source_type,
+        "excerpt": text[:300],
+        "vocab": vocab or [],
+        "quiz": quiz,
+    }

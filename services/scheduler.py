@@ -441,3 +441,50 @@ async def hot_lead_loop(bot: Bot) -> None:
             logger.warning(f"hot_lead_loop error: {e}")
 
         await asyncio.sleep(7200)  # every 2 hours
+
+
+# ── Weekly personal plan — Monday 9:00 MSK ────────────────────────────────────
+
+def notify_enabled(memory: dict | None) -> bool:
+    return (memory or {}).get("notify", True)
+
+
+async def weekly_plan_loop(bot: Bot) -> None:
+    while True:
+        await _sleep_until(hour=9, weekday=0)  # Monday
+        try:
+            from services.ai_service import generate_weekly_plan
+            from db.models import Word
+
+            async with async_session_maker() as session:
+                users = (await session.execute(
+                    select(User.id, User.level, User.streak, User.weak_topics,
+                           User.memory, User.native_lang)
+                    .where(User.last_active.isnot(None))
+                )).all()
+
+            for user_id, level, streak, weak_topics, memory, native_lang in users:
+                if not notify_enabled(memory):
+                    continue
+                try:
+                    async with async_session_maker() as session:
+                        due_count = (await session.execute(
+                            select(func.count()).select_from(Word)
+                            .where(Word.user_id == user_id,
+                                   Word.next_review <= date.today())
+                        )).scalar() or 0
+
+                    lang = native_lang or "ru"
+                    plan = await generate_weekly_plan(
+                        level=level or "B1",
+                        weak_topics=list(weak_topics or []),
+                        due_count=due_count,
+                        streak=streak or 0,
+                        native_lang=lang,
+                    )
+                    await _send_safe(bot, user_id, plan)
+                    await asyncio.sleep(0.1)
+                except Exception as e:
+                    logger.warning(f"weekly_plan_loop user {user_id}: {e}")
+        except Exception as e:
+            logger.warning(f"weekly_plan_loop error: {e}")

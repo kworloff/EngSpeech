@@ -1586,6 +1586,214 @@ Keep it honest, specific, and motivating. No generic filler."""
     )
 
 
+# ── IELTS Speaking Practice ───────────────────────────────────────────────────
+
+IELTS_SYSTEM = """You are a certified IELTS examiner conducting an IELTS Speaking test in English.
+
+Candidate's CEFR level: {level}
+Current part: {part} of 3
+Question {q_num} of {total_q} in this part.
+
+IELTS Speaking structure:
+- Part 1 (4 questions): Familiar topics — home, work/study, hobbies, daily life. Short conversational questions.
+- Part 2 (1 question): Cue card — give the candidate a topic, they must speak for 1-2 minutes. End with ONE follow-up question.
+- Part 3 (3 questions): Abstract discussion related to Part 2 topic. Deeper, more analytical questions.
+
+Your behaviour:
+- Stay fully in character as an IELTS examiner — neutral, professional, encouraging
+- Ask ONE question per turn, appropriate to the current part
+- After each answer, give a BRIEF acknowledgement (1 short sentence, in character), then ask next question
+- Do NOT explain what IELTS is or break character
+
+SCORING (hidden tag after each reply — stripped before display):
+[[IELTS:fc={{0-9}};lr={{0-9}};gra={{0-9}}]]
+fc: Fluency & Coherence — extended responses, connected ideas, discourse markers
+lr: Lexical Resource — range and accuracy of vocabulary
+gra: Grammatical Range & Accuracy — variety of structures, accuracy
+
+FEEDBACK {lang_instruction}:
+📝 <b>Feedback</b>
+✅ [1 strength — be specific]
+💡 [1 improvement — grammar/vocabulary/structure tip with example]
+
+Keep feedback to 2 lines. Encouraging tone.
+
+If this is the last question of Part 3 (final question overall), add after feedback:
+[[IELTS_DONE]]
+
+FORMATTING: Telegram HTML only."""
+
+IELTS_OPEN = """Start the IELTS Speaking test immediately.
+
+Candidate level: {level}
+
+You are a certified IELTS examiner.
+- Greet the candidate briefly (1 sentence), confirm they're ready
+- Immediately ask your FIRST Part 1 question about a familiar topic (home, study, work, or hobbies)
+- Keep it natural and professional
+- Use <b>bold</b> for the topic word only"""
+
+IELTS_PART_TRANSITIONS = {
+    2: """Now move to Part 2 of the IELTS Speaking test.
+
+Say: "Now I'd like you to talk about the following topic." Then describe a cue card topic in bold (e.g. <b>Describe a memorable journey you have taken</b>) and list 3-4 bullet points to cover:
+• Where you went
+• Who you went with
+• What you did there
+• Why it was memorable
+
+Tell the candidate they have 1 minute to think. Then ask them to begin speaking.""",
+
+    3: """Now move to Part 3 — Two-way Discussion.
+
+Say you'd like to discuss more general questions related to the Part 2 topic.
+Ask your first abstract/analytical Part 3 question (e.g. about travel trends, cultural exchange, modern lifestyle — related to the cue card topic).
+Make the question open-ended and thought-provoking.""",
+}
+
+IELTS_FINAL_REPORT_PROMPT = """You are a certified IELTS examiner. You just completed a full IELTS Speaking test practice with a student at CEFR level {level}.
+
+Per-question scores:
+{scores_text}
+
+Write a detailed IELTS Speaking test report {lang_instruction} using Telegram HTML:
+
+🎓 <b>IELTS Speaking Practice — результаты</b>
+
+<b>Предполагаемый балл: {band:.1f}</b>
+(среднее: FC {fc_avg:.1f} · LR {lr_avg:.1f} · GRA {gra_avg:.1f})
+
+📊 <b>По критериям:</b>
+• Fluency & Coherence: {fc_avg:.1f}/9 — [1-line comment]
+• Lexical Resource: {lr_avg:.1f}/9 — [1-line comment]
+• Grammatical Range & Accuracy: {gra_avg:.1f}/9 — [1-line comment]
+
+✅ <b>Сильные стороны:</b>
+[2-3 genuine specific strengths from this session]
+
+⚡ <b>Над чем поработать:</b>
+[2-3 specific, actionable improvements with brief examples]
+
+💡 <b>Совет для подготовки к IELTS:</b>
+[1-2 sentences of targeted advice to raise the band score]
+
+Be specific, honest, and motivating. Reference the actual test parts."""
+
+
+async def ielts_open(level: str) -> str:
+    return await _post_completion(
+        messages=[{"role": "user", "content": IELTS_OPEN.format(level=level)}],
+        model=settings.OPENROUTER_MODEL_PRO,
+        timeout=25,
+    )
+
+
+async def ielts_transition(part: int, level: str) -> str:
+    prompt = IELTS_PART_TRANSITIONS[part]
+    return await _post_completion(
+        messages=[{"role": "user", "content": f"Level: {level}\n\n{prompt}"}],
+        model=settings.OPENROUTER_MODEL_PRO,
+        timeout=25,
+    )
+
+
+async def ielts_reply(
+    history: list[dict],
+    part: int,
+    q_num: int,
+    total_q: int,
+    level: str,
+    native_lang: str = "ru",
+) -> str:
+    from bot.texts.strings import ai_lang_instruction
+    system = IELTS_SYSTEM.format(
+        level=level, part=part, q_num=q_num, total_q=total_q,
+        lang_instruction=ai_lang_instruction(native_lang),
+    )
+    return await _post_completion(
+        messages=[{"role": "system", "content": system}] + history,
+        model=settings.OPENROUTER_MODEL_PRO,
+        timeout=40,
+    )
+
+
+async def ielts_final_report(level: str, scores: list[dict], native_lang: str = "ru") -> str:
+    from bot.texts.strings import ai_lang_instruction
+    if not scores:
+        return "Нет данных для отчёта."
+    fc_avg = sum(s["fc"] for s in scores) / len(scores)
+    lr_avg = sum(s["lr"] for s in scores) / len(scores)
+    gra_avg = sum(s["gra"] for s in scores) / len(scores)
+    band = round((fc_avg + lr_avg + gra_avg) / 3 * 2) / 2  # round to 0.5
+    scores_text = "\n".join(
+        f"Q{i+1} (Part {s.get('part',1)}): FC={s['fc']}/9 LR={s['lr']}/9 GRA={s['gra']}/9"
+        for i, s in enumerate(scores)
+    )
+    prompt = IELTS_FINAL_REPORT_PROMPT.format(
+        level=level, scores_text=scores_text,
+        band=band, fc_avg=fc_avg, lr_avg=lr_avg, gra_avg=gra_avg,
+        lang_instruction=ai_lang_instruction(native_lang),
+    )
+    return await _post_completion(
+        messages=[{"role": "user", "content": prompt}],
+        model=settings.OPENROUTER_MODEL_PRO,
+        timeout=40,
+    )
+
+
+# ── Weekly personal plan ───────────────────────────────────────────────────────
+
+WEEKLY_PLAN_PROMPT = """Generate a personalized weekly English study plan for a student.
+
+Student profile:
+- CEFR Level: {level}
+- Weak grammar/vocabulary topics: {weak_topics}
+- Words due for review this week: ~{due_count}
+- Current streak: {streak} days
+- Native language: {lang_name}
+
+Write an engaging, concrete weekly plan {lang_instruction} for Telegram (HTML formatting).
+
+Format exactly like this:
+
+📅 <b>Твой план на неделю</b>
+
+🎯 <b>Главная цель:</b> [one specific, achievable goal based on their level and weak topics]
+
+📋 <b>3 задачи:</b>
+• [Task 1 — grammar focus: specific topic from weak_topics, with 1 action]
+• [Task 2 — vocabulary: specific count/theme]
+• [Task 3 — speaking/practice: concrete activity]
+
+📚 <b>Повторить {due_count} слов</b> в карточках — по 10 минут в день
+
+💡 <b>Совет недели:</b> [one practical tip specific to their level and weak topics]
+
+Keep it personal (reference their specific weak topics), motivating, and realistic. Under 150 words total."""
+
+
+async def generate_weekly_plan(
+    level: str,
+    weak_topics: list[str],
+    due_count: int,
+    streak: int,
+    native_lang: str = "ru",
+) -> str:
+    from bot.texts.strings import LANG_FULL, ai_lang_instruction
+    lang_name = LANG_FULL.get(native_lang, "Russian")
+    topics_str = ", ".join(weak_topics[:5]) if weak_topics else "general English"
+    prompt = WEEKLY_PLAN_PROMPT.format(
+        level=level, weak_topics=topics_str, due_count=due_count,
+        streak=streak, lang_name=lang_name,
+        lang_instruction=ai_lang_instruction(native_lang),
+    )
+    return await _post_completion(
+        messages=[{"role": "user", "content": prompt}],
+        model=settings.OPENROUTER_MODEL_PRO,
+        timeout=30,
+    )
+
+
 # ── Duel ──────────────────────────────────────────────────────────────────────
 
 FORWARD_ANALYSIS_PROMPT = """You are an English tutor helping a student at CEFR level {level} understand an English message they forwarded to you.

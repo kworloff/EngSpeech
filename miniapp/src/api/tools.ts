@@ -50,6 +50,34 @@ export async function improveText(text: string, style: string): Promise<ImproveR
   return data
 }
 
+export interface ContentVocabItem {
+  word: string
+  translation: string
+  transcription: string
+  example: string
+}
+
+export interface ContentQuizExercise {
+  type: 'choice' | 'fill' | 'translate'
+  prompt: string
+  options?: string[]
+  correct?: number
+  answer?: string
+  hint: string
+}
+
+export interface ContentResult {
+  source_type: 'youtube' | 'article'
+  excerpt: string
+  vocab: ContentVocabItem[]
+  quiz: { title: string; exercises: ContentQuizExercise[] } | null
+}
+
+export async function analyzeContent(url: string): Promise<ContentResult> {
+  const { data } = await client.post('/tools/content', { url }, { timeout: 60_000 })
+  return data
+}
+
 export async function translateImage(file: File): Promise<ImageTranslateResult> {
   const form = new FormData()
   form.append('file', file)

@@ -53,6 +53,7 @@ FEATURE_LABELS = {
     "miniapp_game_frankenstein_done": "🧟 Франкенштейн: сессии",
     "miniapp_game_contraband": "🕵️ Игра: Контрабанда",
     "miniapp_game_contraband_done": "🕵️ Контрабанда: смены",
+    "miniapp_content": "🎬 Контент: разбор видео/статьи",
 }
 
 LANG_TO_COUNTRY = {

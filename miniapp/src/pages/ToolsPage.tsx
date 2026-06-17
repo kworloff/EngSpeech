@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
 import { useLang } from '../i18n/LangContext'
-import { checkGrammar, improveText, translateImage } from '../api/tools'
-import type { GrammarResult, ImageTranslateResult, ImproveResult, ImageWord } from '../api/tools'
+import { checkGrammar, improveText, translateImage, analyzeContent } from '../api/tools'
+import type { GrammarResult, ImageTranslateResult, ImproveResult, ImageWord, ContentResult, ContentVocabItem } from '../api/tools'
 import { addWord } from '../api/vocab'
+import Dots from '../components/Dots'
 
-type Tab = 'grammar' | 'improve' | 'picture'
+type Tab = 'grammar' | 'improve' | 'picture' | 'content'
 
 const STYLES = [
   { id: 'native',        label: 'Как носитель' },
@@ -399,6 +400,184 @@ function PhotoTab() {
   )
 }
 
+// ── Content tab ───────────────────────────────────────────────────────────────
+
+function ContentTab() {
+  const [url, setUrl] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [result, setResult] = useState<ContentResult | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [savedWords, setSavedWords] = useState<Set<string>>(new Set())
+  const [quizIdx, setQuizIdx] = useState(0)
+  const [quizAnswer, setQuizAnswer] = useState<string | null>(null)
+  const [quizInput, setQuizInput] = useState('')
+  const [quizDone, setQuizDone] = useState(false)
+  const { t } = useLang()
+
+  async function handleAnalyze() {
+    if (!url.trim() || loading) return
+    setLoading(true)
+    setResult(null)
+    setError(null)
+    setQuizIdx(0)
+    setQuizAnswer(null)
+    setQuizInput('')
+    setQuizDone(false)
+    setSavedWords(new Set())
+    try {
+      const r = await analyzeContent(url.trim())
+      setResult(r)
+    } catch (e: any) {
+      setError(e?.response?.data?.detail || t('tools.content.error'))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function saveWord(w: ContentVocabItem) {
+    try {
+      await addWord(w.word)
+      setSavedWords((prev) => new Set([...prev, w.word]))
+    } catch {}
+  }
+
+  const exercises = result?.quiz?.exercises ?? []
+  const ex = exercises[quizIdx]
+
+  function checkAnswer(ans: string) {
+    setQuizAnswer(ans)
+  }
+
+  function nextQ() {
+    if (quizIdx + 1 >= exercises.length) {
+      setQuizDone(true)
+    } else {
+      setQuizIdx(quizIdx + 1)
+      setQuizAnswer(null)
+      setQuizInput('')
+    }
+  }
+
+  const isCorrect = (ans: string) => {
+    if (!ex) return false
+    if (ex.type === 'choice') return String(ex.correct) === ans
+    return ans.trim().toLowerCase() === (ex.answer || '').trim().toLowerCase()
+  }
+
+  return (
+    <div className="tool-tab">
+      <div className="tool-hint">{t('tools.content.hint')}</div>
+      <input
+        className="tool-textarea"
+        style={{ padding: '12px', fontSize: '14px' }}
+        placeholder="https://youtube.com/watch?v=... или ссылка на статью"
+        value={url}
+        onChange={(e) => { setUrl(e.target.value); setResult(null); setError(null) }}
+      />
+      <button className="tool-submit-btn" onClick={handleAnalyze} disabled={loading || !url.trim()}>
+        {loading ? <Dots /> : t('tools.content.analyze')}
+      </button>
+      {loading && <div className="tool-hint" style={{ textAlign: 'center' }}>{t('tools.content.loading')}</div>}
+      {error && <div className="tool-summary" style={{ color: '#ef4444', border: '1px solid #ef4444', borderRadius: 10, padding: '10px 14px' }}>{error}</div>}
+
+      {result && (
+        <div className="tool-result">
+          <div className="tool-summary" style={{ marginBottom: 0 }}>
+            {result.source_type === 'youtube' ? '🎬 YouTube' : '📄 Статья'} · {result.vocab.length} {t('tools.content.vocab').replace('📚 ', '')}
+          </div>
+
+          {result.vocab.length > 0 && (
+            <>
+              <div className="tool-corrected-label" style={{ marginTop: 14 }}>{t('tools.content.vocab')}</div>
+              {result.vocab.map((w, i) => (
+                <div key={i} className="tool-error-card" style={{ flexDirection: 'column', gap: 4, alignItems: 'stretch' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <span style={{ fontWeight: 700, fontSize: 15 }}>{w.word}</span>
+                      {w.transcription && <span style={{ color: 'var(--hint)', fontSize: 12, marginLeft: 6 }}>[{w.transcription}]</span>}
+                      <span style={{ color: 'var(--hint)', fontSize: 13, marginLeft: 6 }}>— {w.translation}</span>
+                    </div>
+                    {!savedWords.has(w.word) ? (
+                      <button className="fl-ready-btn" onClick={() => saveWord(w)} style={{ fontSize: 11, padding: '3px 10px', margin: 0 }}>+ Словарь</button>
+                    ) : (
+                      <span style={{ fontSize: 13, color: '#22c55e' }}>✓</span>
+                    )}
+                  </div>
+                  {w.example && <div className="tool-error-exp">{w.example}</div>}
+                </div>
+              ))}
+            </>
+          )}
+
+          {result.quiz && exercises.length > 0 && !quizDone && (
+            <>
+              <div className="tool-corrected-label" style={{ marginTop: 14 }}>{t('tools.content.quiz')} — {result.quiz.title}</div>
+              <div className="tool-corrected-card">
+                <div style={{ fontSize: 12, color: 'var(--hint)', marginBottom: 6 }}>{quizIdx + 1} / {exercises.length}</div>
+                <div style={{ fontWeight: 600, marginBottom: 10 }}>{ex.prompt}</div>
+                {ex.type === 'choice' && ex.options && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {ex.options.map((opt, i) => {
+                      const answered = quizAnswer !== null
+                      const correct = String(i) === String(ex.correct)
+                      const chosen = quizAnswer === String(i)
+                      return (
+                        <button
+                          key={i}
+                          onClick={() => !answered && checkAnswer(String(i))}
+                          style={{
+                            padding: '8px 12px', borderRadius: 10, border: '1.5px solid',
+                            borderColor: answered ? (correct ? '#22c55e' : chosen ? '#ef4444' : 'var(--border)') : 'var(--border)',
+                            background: answered ? (correct ? 'rgba(34,197,94,.1)' : chosen ? 'rgba(239,68,68,.1)' : 'var(--surface)') : 'var(--surface)',
+                            textAlign: 'left', cursor: answered ? 'default' : 'pointer',
+                            fontFamily: 'inherit', fontSize: 14, color: 'var(--text)',
+                          }}
+                        >{opt}</button>
+                      )
+                    })}
+                  </div>
+                )}
+                {(ex.type === 'fill' || ex.type === 'translate') && (
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      className="tool-textarea"
+                      style={{ padding: '8px 12px', fontSize: 14, flex: 1 }}
+                      placeholder="Твой ответ…"
+                      value={quizInput}
+                      onChange={(e) => setQuizInput(e.target.value)}
+                      disabled={quizAnswer !== null}
+                    />
+                    {quizAnswer === null && (
+                      <button className="tool-submit-btn" style={{ flex: '0 0 auto', padding: '8px 14px' }}
+                        onClick={() => checkAnswer(quizInput)}>✓</button>
+                    )}
+                  </div>
+                )}
+                {quizAnswer !== null && (
+                  <div style={{ marginTop: 8, fontSize: 13 }}>
+                    {isCorrect(quizAnswer)
+                      ? <span style={{ color: '#22c55e' }}>✅ Верно!</span>
+                      : <span style={{ color: '#ef4444' }}>❌ Ответ: <b>{ex.answer ?? ex.options?.[ex.correct ?? 0]}</b></span>}
+                    {ex.hint && <span style={{ color: 'var(--hint)', marginLeft: 8 }}>{ex.hint}</span>}
+                  </div>
+                )}
+                {quizAnswer !== null && (
+                  <button className="tool-submit-btn" style={{ marginTop: 8 }} onClick={nextQ}>
+                    {quizIdx + 1 < exercises.length ? 'Следующий →' : 'Завершить'}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+          {quizDone && (
+            <div className="tool-no-errors">🎉 {t('tools.content.quiz_done')}</div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function ToolsPage() {
@@ -417,11 +596,15 @@ export default function ToolsPage() {
         <button className={`tool-tab-btn ${tab === 'picture' ? 'active' : ''}`} onClick={() => setTab('picture')}>
           {t('tools.photo')}
         </button>
+        <button className={`tool-tab-btn ${tab === 'content' ? 'active' : ''}`} onClick={() => setTab('content')}>
+          {t('tools.content.tab')}
+        </button>
       </div>
 
       {tab === 'grammar' && <GrammarTab />}
       {tab === 'improve' && <ImproveTab />}
       {tab === 'picture' && <PhotoTab />}
+      {tab === 'content' && <ContentTab />}
     </div>
   )
 }

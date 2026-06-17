@@ -34,6 +34,7 @@ def learn_menu_kb() -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="📖 Курсы и уроки", callback_data="lesson:sections", style="primary")],
         [InlineKeyboardButton(text="📅 Задания + Чек-ин", callback_data="daily:menu")],
         [InlineKeyboardButton(text="💼 Mock Interview", callback_data="interview:open")],
+        [InlineKeyboardButton(text="🎓 IELTS Speaking Practice", callback_data="ielts:open")],
         [InlineKeyboardButton(text="🔗 Урок из своего контента", callback_data="lesson:content")],
     ])
 
