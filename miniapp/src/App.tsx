@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Routes, Route, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useLang } from './i18n/LangContext'
 import { getSettings } from './api/progress'
+import { startIelts } from './api/chat'
 import VocabPage from './pages/VocabPage'
 import ProgressPage from './pages/ProgressPage'
 import DailyPage from './pages/DailyPage'
@@ -77,6 +78,14 @@ const GamesGridIcon = (
   </svg>
 )
 
+const IeltsGridIcon = (
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="8" r="4" />
+    <path d="M6 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2" />
+    <path d="M9 13l1.5 4L12 15l1.5 2L15 13" />
+  </svg>
+)
+
 const SettingsGridIcon = (
   <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     <circle cx="12" cy="12" r="3" />
@@ -88,9 +97,10 @@ interface MoreSheetProps {
   open: boolean
   onClose: () => void
   onSettings: () => void
+  onIelts: () => void
 }
 
-function MoreSheet({ open, onClose, onSettings }: MoreSheetProps) {
+function MoreSheet({ open, onClose, onSettings, onIelts }: MoreSheetProps) {
   const { t } = useLang()
   const navigate = useNavigate()
   const location = useLocation()
@@ -130,6 +140,15 @@ function MoreSheet({ open, onClose, onSettings }: MoreSheetProps) {
           })}
           <button
             className="more-grid-item"
+            onClick={() => { onClose(); onIelts() }}
+          >
+            <div className="more-grid-icon" style={{ background: '#8b5cf6' }}>
+              {IeltsGridIcon}
+            </div>
+            <span className="more-grid-label">IELTS</span>
+          </button>
+          <button
+            className="more-grid-item"
             onClick={() => { onClose(); onSettings() }}
           >
             <div className="more-grid-icon" style={{ background: '#6b7280' }}>
@@ -145,10 +164,19 @@ function MoreSheet({ open, onClose, onSettings }: MoreSheetProps) {
 
 function AppInner() {
   const location = useLocation()
+  const navigate = useNavigate()
   const isChat = location.pathname === '/chat'
   const { t, setLang } = useLang()
   const [moreOpen, setMoreOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+
+  async function handleIelts() {
+    setMoreOpen(false)
+    try {
+      await startIelts()
+    } catch {}
+    navigate('/chat')
+  }
 
   useEffect(() => {
     getSettings().then((s) => { if (s.native_lang) setLang(s.native_lang) }).catch(() => {})
@@ -175,7 +203,7 @@ function AppInner() {
         <Route path="/progress" element={<ProgressPage />} />
       </Routes>
 
-      <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} onSettings={() => setSettingsOpen(true)} />
+      <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} onSettings={() => setSettingsOpen(true)} onIelts={handleIelts} />
       <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       <nav className="bottom-nav">
