@@ -26,6 +26,7 @@ from services.ai_service import (
     translate_word,
 )
 from services.funnel_service import log_event
+from services.message_store import save_message
 from services.vocab_service import save_words
 from services.xp_service import (
     award_chat_xp_scored,
@@ -207,6 +208,7 @@ async def handle_message(message: Message, user: User, session: AsyncSession) ->
         await _notify_level_up(message, level_up)
         return
 
+    asyncio.create_task(save_message(user_id, "user", message.text))
     await context_store.set_last_user_msg(user_id, message.text)
 
     context = await context_store.get_context(user_id)

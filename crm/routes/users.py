@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crm.templating import templates
 from crm.deps import get_db, require_admin
-from db.models import SubscriptionPlan, TokenTransaction, User
+from db.models import ChatMessage, SubscriptionPlan, TokenTransaction, User
 from crm.routes.dashboard import LANG_TO_COUNTRY
 
 router = APIRouter()
@@ -104,6 +104,15 @@ async def user_detail(
         )
     ).scalars().all()
 
+    messages = (
+        await session.execute(
+            select(ChatMessage)
+            .where(ChatMessage.user_id == user_id)
+            .order_by(desc(ChatMessage.created_at))
+            .limit(100)
+        )
+    ).scalars().all()
+
     lang = user.language_code
     country_flag, country_name = LANG_TO_COUNTRY.get(lang, ("🌐", lang or "—")) if lang else ("🌐", "—")
 
@@ -114,6 +123,7 @@ async def user_detail(
             "admin": admin,
             "user": user,
             "transactions": transactions,
+            "messages": messages,
             "plans": [p.value for p in SubscriptionPlan],
             "country_flag": country_flag,
             "country_name": country_name,
