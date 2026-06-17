@@ -232,11 +232,11 @@ export default function ChatPage() {
 
   async function startIeltsSession() {
     setShowScenarios(false)
-    setMessages([{ role: 'assistant', content: t('chat.ielts_starting') }])
+    setMessages([{ role: 'assistant', text: t('chat.ielts_starting') }])
     setScenarioId('ielts')
     try {
       const { text } = await startIelts()
-      setMessages([{ role: 'assistant', content: text }])
+      setMessages([{ role: 'assistant', text }])
     } catch {
       showToast(t('chat.ielts_err'))
       setScenarioId(null)
