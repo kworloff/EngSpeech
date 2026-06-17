@@ -148,3 +148,40 @@ async def patch_settings(
         user.native_lang = body.native_lang
     await session.commit()
     return {"ok": True}
+
+
+@router.get("/weekly-plan")
+async def get_weekly_plan(
+    user: User = Depends(_get_user),
+    session: AsyncSession = Depends(_get_session),
+):
+    from datetime import date
+    from services.ai_service import generate_weekly_plan
+    from db.models import Word
+    from sqlalchemy import select as sa_select, func as sa_func
+
+    log = dict(user.activity_log or {})
+    iso_week = date.today().isocalendar()[:2]  # (year, week)
+    cached = log.get("weekly_plan", {})
+
+    if cached.get("week") == list(iso_week) and cached.get("text"):
+        return {"text": cached["text"], "fresh": False}
+
+    # Generate new plan
+    due_count = (await session.execute(
+        sa_select(sa_func.count()).select_from(Word)
+        .where(Word.user_id == user.id, Word.next_review <= date.today())
+    )).scalar() or 0
+
+    text = await generate_weekly_plan(
+        level=user.level or "B1",
+        weak_topics=list(user.weak_topics or []),
+        due_count=due_count,
+        streak=user.streak or 0,
+        native_lang=user.native_lang or "ru",
+    )
+
+    log["weekly_plan"] = {"week": list(iso_week), "text": text}
+    user.activity_log = log
+    await session.commit()
+    return {"text": text, "fresh": True}

@@ -11,6 +11,7 @@ import {
   scoreShadow,
   setScenario,
   startInterview,
+  startIelts,
   streamInterviewAnswer,
   streamMessage,
   transcribeAudio,
@@ -108,6 +109,7 @@ function ScenarioSheet({
   current,
   onSelect,
   onInterview,
+  onIelts,
   onShadowing,
   onClose,
 }: {
@@ -115,6 +117,7 @@ function ScenarioSheet({
   current: string | null
   onSelect: (id: string | null) => void
   onInterview: () => void
+  onIelts: () => void
   onShadowing: () => void
   onClose: () => void
 }) {
@@ -151,6 +154,14 @@ function ScenarioSheet({
             <div className="scenario-name">Mock Interview</div>
             <div className="scenario-desc">{t('chat.mock_desc')}</div>
           </div>
+        </button>
+        <button className="scenario-row" onClick={onIelts}>
+          <span className="scenario-emoji">🎓</span>
+          <div className="scenario-info">
+            <div className="scenario-name">{t('chat.ielts')}</div>
+            <div className="scenario-desc">{t('chat.ielts_desc')}</div>
+          </div>
+          {current === 'ielts' && <span className="scenario-check">✓</span>}
         </button>
         <button className="scenario-row" onClick={onShadowing}>
           <span className="scenario-emoji">🎙</span>
@@ -218,6 +229,20 @@ export default function ChatPage() {
   }
 
   // ── Shadowing ─────────────────────────────────────────────────────────────────
+
+  async function startIeltsSession() {
+    setShowScenarios(false)
+    setMessages([{ role: 'assistant', content: t('chat.ielts_starting') }])
+    setScenarioId('ielts')
+    try {
+      const { text } = await startIelts()
+      setMessages([{ role: 'assistant', content: text }])
+    } catch {
+      showToast(t('chat.ielts_err'))
+      setScenarioId(null)
+      setMessages([])
+    }
+  }
 
   async function startShadowing() {
     setShowScenarios(false)
@@ -589,6 +614,7 @@ export default function ChatPage() {
           current={scenarioId}
           onSelect={handleSelectScenario}
           onInterview={() => { setShowScenarios(false); setShowTracks(true) }}
+          onIelts={startIeltsSession}
           onShadowing={startShadowing}
           onClose={() => setShowScenarios(false)}
         />

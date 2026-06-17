@@ -159,6 +159,13 @@ def _build_system(user: User, scenario_id: str | None) -> str:
     lang_name = LANG_FULL.get(lang, "Russian")
     lang_instruction = ai_lang_instruction(lang)
 
+    if scenario_id == "ielts":
+        from services.ai_service import IELTS_MINIAPP_SYSTEM
+        return IELTS_MINIAPP_SYSTEM.format(
+            level=level,
+            lang_instruction=lang_instruction,
+        )
+
     if scenario_id and scenario_id in SCENARIOS:
         sc = SCENARIOS[scenario_id]
         return SCENARIO_SYSTEM_PROMPT.format(
@@ -379,6 +386,24 @@ async def list_interview_tracks():
         {"id": k, "emoji": v["emoji"], "name": v["name"], "desc": v["desc"]}
         for k, v in INTERVIEW_TRACKS.items()
     ]
+
+
+@router.post("/ielts/start")
+async def ielts_start_miniapp(
+    tg: dict = Depends(get_tg_user),
+    session: AsyncSession = Depends(_get_session),
+):
+    from services.ai_service import ielts_open
+    user = await session.get(User, tg["id"])
+    if not user:
+        raise HTTPException(status_code=404)
+
+    opening = await ielts_open(user.level or "B1")
+    ctx = [{"role": "assistant", "content": opening}]
+    await _set_context(user.id, ctx)
+    await _set_scenario(user.id, "ielts")
+    await track(user.id, "miniapp_ielts")
+    return {"text": opening}
 
 
 class MessageRequest(BaseModel):

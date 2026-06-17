@@ -33,6 +33,9 @@ const strings = {
   'daily.next':          { ru: 'Далее', uk: 'Далі', be: 'Далей', kk: 'Келесі', ro: 'Următor', uz: 'Keyingisi' },
   'daily.finish':        { ru: 'Завершить', uk: 'Завершити', be: 'Завяршыць', kk: 'Аяқтау', ro: 'Finalizare', uz: 'Tugatish' },
   'daily.submit':        { ru: 'Отправить', uk: 'Надіслати', be: 'Адправіць', kk: 'Жіберу', ro: 'Trimite', uz: 'Yuborish' },
+  'daily.weekly_plan':   { ru: '📅 План на неделю', uk: '📅 План на тиждень', be: '📅 План на тыдзень', kk: '📅 Апталық жоспар', ro: '📅 Plan săptămânal', uz: '📅 Haftalik reja' },
+  'daily.plan_generate': { ru: 'Составить план', uk: 'Скласти план', be: 'Скласці план', kk: 'Жоспар жасау', ro: 'Generează planul', uz: 'Reja tuzish' },
+  'daily.plan_loading':  { ru: 'AI составляет твой план…', uk: 'AI складає твій план…', be: 'AI складае твой план…', kk: 'AI жоспарыңды жасауда…', ro: 'AI îți generează planul…', uz: 'AI rejangizni tuzmoqda…' },
 
   // Progress / settings
   'settings.title':      { ru: 'Настройки', uk: 'Налаштування', be: 'Налады', kk: 'Баптаулар', ro: 'Setări', uz: 'Sozlamalar' },
@@ -267,7 +270,11 @@ const strings = {
   'chat.no_speech':      { ru: 'Не удалось распознать речь', uk: 'Не вдалося розпізнати мовлення', be: 'Не атрымалася распазнаць маўленне', kk: 'Сөйлеуді тану мүмкін болмады', ro: 'Vorbirea nu a putut fi recunoscută', uz: 'Nutqni aniqlab bo\'lmadi' },
   'chat.recording':      { ru: 'Запись…', uk: 'Запис…', be: 'Запіс…', kk: 'Жазылуда…', ro: 'Înregistrare…', uz: 'Yozilmoqda…' },
   'chat.new':            { ru: 'Новый чат', uk: 'Новий чат', be: 'Новы чат', kk: 'Жаңа чат', ro: 'Chat nou', uz: 'Yangi chat' },
-  'chat.mock_desc':      { ru: '5 вопросов, разбор каждого ответа, итоговый скор', uk: '5 питань, розбір кожної відповіді, підсумковий скор', be: '5 пытанняў, разбор кожнага адказу, выніковы скор', kk: '5 сұрақ, әр жауапты талдау, қорытынды балл', ro: '5 întrebări, analiza fiecărui răspuns, scor final', uz: '5 savol, har bir javob tahlili, yakuniy ball' },
+  'chat.ielts':          { ru: 'IELTS Speaking', uk: 'IELTS Speaking', be: 'IELTS Speaking', kk: 'IELTS Speaking', ro: 'IELTS Speaking', uz: 'IELTS Speaking' },
+  'chat.ielts_desc':     { ru: 'Полный тест с экзаменатором — Part 1/2/3 и балл', uk: 'Повний тест з екзаменатором — Part 1/2/3 та бал', be: 'Поўны тэст з экзаменатарам — Part 1/2/3 і бал', kk: 'Экзаменатормен толық тест — Part 1/2/3 және балл', ro: 'Test complet cu examinator — Part 1/2/3 și scor', uz: 'Imtihonchi bilan to\'liq test — Part 1/2/3 va ball' },
+  'chat.ielts_starting': { ru: 'Запускаю тест…', uk: 'Запускаю тест…', be: 'Запускаю тэст…', kk: 'Тест іске қосылуда…', ro: 'Se lansează testul…', uz: 'Test ishga tushirilmoqda…' },
+  'chat.ielts_err':      { ru: 'Не удалось начать IELTS Practice', uk: 'Не вдалося почати IELTS Practice', be: 'Не атрымалася пачаць IELTS Practice', kk: 'IELTS Practice бастау мүмкін болмады', ro: 'IELTS Practice nu a putut începe', uz: 'IELTS Practice boshlab bo\'lmadi' },
+  'chat.mock_desc':{ ru: '5 вопросов, разбор каждого ответа, итоговый скор', uk: '5 питань, розбір кожної відповіді, підсумковий скор', be: '5 пытанняў, разбор кожнага адказу, выніковы скор', kk: '5 сұрақ, әр жауапты талдау, қорытынды балл', ro: '5 întrebări, analiza fiecărui răspuns, scor final', uz: '5 savol, har bir javob tahlili, yakuniy ball' },
   'chat.shadow_desc':    { ru: 'Слушай фразу — повторяй голосом — получай оценку', uk: 'Слухай фразу — повторюй голосом — отримуй оцінку', be: 'Слухай фразу — паўтарай голасам — атрымлівай адзнаку', kk: 'Фразаны тыңдаңыз — дауыспен қайталаңыз — баға алыңыз', ro: 'Ascultă fraza — repetă cu vocea — primește notă', uz: 'Iborani tinglang — ovoz bilan takrorlang — baho oling' },
 
   // Settings extra

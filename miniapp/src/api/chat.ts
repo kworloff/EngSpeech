@@ -57,6 +57,11 @@ export async function startInterview(track_id: string): Promise<{ question: stri
   return data
 }
 
+export async function startIelts(): Promise<{ text: string }> {
+  const { data } = await client.post('/chat/ielts/start', {}, { timeout: 30_000 })
+  return data
+}
+
 export async function transcribeAudio(blob: Blob): Promise<{ text: string }> {
   const ext = blob.type.includes('mp4') ? 'mp4'
     : blob.type.includes('ogg') ? 'ogg'

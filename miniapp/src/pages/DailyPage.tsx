@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import Logo from '../components/Logo'
 import Dots from '../components/Dots'
 import { useLang } from '../i18n/LangContext'
+import { getWeeklyPlan } from '../api/progress'
 import {
   getDailyStatus,
   getWordOfDay, getPhraseOfDay,
@@ -51,12 +52,29 @@ export default function DailyPage() {
   const [status, setStatus] = useState<DailyStatus | null>(null)
   const [screen, setScreen] = useState<Screen>({ type: 'home' })
   const [busy, setBusy] = useState<string | null>(null)
+  const [weeklyPlan, setWeeklyPlan] = useState<string | null>(null)
+  const [planLoading, setPlanLoading] = useState(false)
+  const [planOpen, setPlanOpen] = useState(false)
   const navigate = useNavigate()
   const { t } = useLang()
 
   async function reload() {
     const s = await getDailyStatus()
     setStatus(s)
+  }
+
+  async function loadPlan() {
+    if (planLoading || weeklyPlan) { setPlanOpen(true); return }
+    setPlanLoading(true)
+    setPlanOpen(true)
+    try {
+      const { text } = await getWeeklyPlan()
+      setWeeklyPlan(text)
+    } catch {
+      setWeeklyPlan('Не удалось загрузить план.')
+    } finally {
+      setPlanLoading(false)
+    }
   }
 
   useEffect(() => { reload() }, [])
@@ -145,6 +163,32 @@ export default function DailyPage() {
             icon="🎯" title={t('daily.task.checkin')} subtitle={`${t('daily.checkin.xp')} · ${status.checkin_topic ?? 'General English'}`}
             done={status.checkin_done} loading={busy === 'checkin'} onClick={openCheckin}
           />
+        </div>
+
+        {/* Weekly plan */}
+        <div className="weekly-plan-card" onClick={loadPlan}>
+          <div className="weekly-plan-header">
+            <span>{t('daily.weekly_plan')}</span>
+            <span style={{ fontSize: 12, color: 'var(--hint)' }}>{planOpen ? '▲' : '▼'}</span>
+          </div>
+          {planOpen && (
+            <div className="weekly-plan-body">
+              {planLoading
+                ? <div style={{ color: 'var(--hint)', fontSize: 13 }}>{t('daily.plan_loading')}</div>
+                : <div
+                    className="weekly-plan-text"
+                    dangerouslySetInnerHTML={{ __html: (weeklyPlan || '')
+                      .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')
+                      .replace(/\n/g, '<br/>') }}
+                  />
+              }
+            </div>
+          )}
+          {!planOpen && !weeklyPlan && (
+            <div style={{ fontSize: 12, color: 'var(--hint)', marginTop: 4 }}>
+              {t('daily.plan_generate')} →
+            </div>
+          )}
         </div>
 
         <div className="shortcut-row">

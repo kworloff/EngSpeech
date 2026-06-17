@@ -500,6 +500,33 @@
 
 .task-list { display: flex; flex-direction: column; gap: 8px; }
 
+.weekly-plan-card {
+  width: 100%;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  padding: 14px 16px;
+  cursor: pointer;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.15s;
+}
+.weekly-plan-card:active { opacity: 0.85; }
+.weekly-plan-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.weekly-plan-body { margin-top: 10px; }
+.weekly-plan-text {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+}
+
 .shortcut-row { display: flex; gap: 8px; }
 .vocab-shortcut {
   display: flex;

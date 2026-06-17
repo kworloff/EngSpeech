@@ -36,6 +36,11 @@ export async function getSettings(): Promise<Settings> {
   return data
 }
 
+export async function getWeeklyPlan(): Promise<{ text: string; fresh: boolean }> {
+  const { data } = await client.get('/progress/weekly-plan', { timeout: 30_000 })
+  return data
+}
+
 export async function patchSettings(body: {
   checkin_topic?: string | null
   notifications_enabled?: boolean
