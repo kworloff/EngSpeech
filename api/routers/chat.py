@@ -28,6 +28,7 @@ from services.ai_service import (
     interview_final_report,
     interview_open,
 )
+from services.message_store import save_message
 from services.xp_service import award_xp
 from api.tracking import track
 
@@ -208,6 +209,9 @@ async def _stream_openrouter(messages: list[dict], model: str) -> AsyncGenerator
 async def _sse_chat(user: User, text: str, scenario_id: str | None) -> AsyncGenerator[bytes, None]:
     use_pro = user.subscription in (SubscriptionPlan.PRO, SubscriptionPlan.PREMIUM)
     model = settings.OPENROUTER_MODEL_PRO if use_pro else settings.OPENROUTER_MODEL_FREE
+
+    import asyncio
+    asyncio.create_task(save_message(user.id, "user", text))
 
     ctx = await _get_context(user.id)
     ctx.append({"role": "user", "content": text})
