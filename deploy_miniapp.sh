@@ -38,8 +38,8 @@ echo "→ Uploading dist to server..."
 _scp ${DIST_DIR}/* ${SERVER}:${SERVER_DIR}/${DIST_DIR}/
 
 if $RESTART_API; then
-  echo "→ Restarting API service..."
-  _ssh "systemctl restart engspeech-api"
+  echo "→ Restarting API + CRM services..."
+  _ssh "systemctl restart engspeech-api engspeech-crm"
 fi
 
 if $RESTART_BOT; then
