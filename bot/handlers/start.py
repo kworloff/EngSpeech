@@ -90,6 +90,11 @@ async def cmd_start(
         except (ValueError, TypeError):
             pass
 
+    # Метка источника трафика: сохраняем один раз, при первом визите
+    if command.args and user.acquisition_source is None and not command.args.startswith(("duel_", "ref_")):
+        user.acquisition_source = command.args[:64]
+        await session.commit()
+
     await log_event(session, user.id, "start")
     await session.commit()
 
@@ -266,17 +271,16 @@ async def menu_info(message: Message) -> None:
 
 _PAYWALL_TEXT = (
     "💎 <b>Тарифы EngSpeech</b>\n\n"
-    "⭐ <b>Basic · 99 ₽ / мес</b>\n"
-    "160 сообщений + 40 голосовых в день\n\n"
-    "🚀 <b>Pro · 250 ₽ / мес</b>  или  <b>1990 ₽ / год</b> (–33%)\n"
-    "Безлимит · GPT-5.4-nano · Голос без лимитов · Память\n\n"
-    "💎 <b>Premium · 499 ₽ / мес</b>\n"
-    "Всё из Pro + Аналитика + Экзамены + Личный план\n\n"
+    "🚀 <b>Рекомендуем — Pro · 250 ₽ / мес</b>\n"
+    "Безлимит диалогов и голоса · GPT-5.4-nano · Личная память о твоём прогрессе\n"
+    "или <b>1990 ₽ / год</b> — на 33% дешевле помесячной оплаты\n\n"
     "<b>EngSpeech Pro vs Duolingo Super</b>\n"
     "✅ Живой AI-диалог — у Duolingo нет\n"
     "✅ Голосовая практика — у Duolingo нет\n"
     "✅ Разбор ошибок — у Duolingo нет\n"
     "✅ 250 ₽/мес — Duolingo берёт 750 ₽\n\n"
+    "<i>Другие варианты: ⭐ Basic — 99 ₽/мес (160 текст. + 40 голос. в день) · 💎 Premium — 499 ₽/мес (Pro + аналитика, экзамены, личный план)</i>\n\n"
+    "🔒 Без автосписаний — платишь один раз за выбранный период, ничего не продлевается само.\n"
     "<i>СБП · Telegram Stars · Криптовалюта</i>"
 )
 

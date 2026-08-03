@@ -70,6 +70,8 @@ class User(Base):
     trial_used: Mapped[bool] = mapped_column(Boolean, default=False)
     native_lang: Mapped[str] = mapped_column(String(8), default="ru")  # ru/uk/be/kk/ro/uz
 
+    acquisition_source: Mapped[str | None] = mapped_column(String(64), nullable=True)  # start-параметр рекламной ссылки (UTM-подобная метка)
+
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     words: Mapped[list["Word"]] = relationship(back_populates="user", lazy="noload")
