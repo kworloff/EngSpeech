@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from aiogram import F, Router
 from aiogram.filters import CommandObject, CommandStart
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton, Message
@@ -280,15 +282,12 @@ _PAYWALL_TEXT = (
     "✅ Разбор ошибок — у Duolingo нет\n"
     "✅ 250 ₽/мес — Duolingo берёт 750 ₽\n\n"
     "<i>Другие варианты: ⭐ Basic — 99 ₽/мес (160 текст. + 40 голос. в день) · 💎 Premium — 499 ₽/мес (Pro + аналитика, экзамены, личный план)</i>\n\n"
-    "🔒 Без автосписаний — платишь один раз за выбранный период, ничего не продлевается само.\n"
+    "🔒 Без автосписаний — платишь один раз за выбранный период. Мы напомним за 3 дня до конца, а по истечении лимиты просто вернутся к бесплатным — без сюрпризов на карте.\n"
     "<i>СБП · Telegram Stars · Криптовалюта</i>"
 )
 
 
-@router.message(F.text.in_(all_variants("menu_plans")))
-async def menu_premium(message: Message, user: User, session: AsyncSession) -> None:
-    await log_event(session, user.id, "paywall_seen")
-    await session.commit()
+def _plan_status_line(user: User) -> str:
     plan_labels = {
         "free": "🆓 Бесплатный",
         "basic": "⭐ Basic",
@@ -296,8 +295,32 @@ async def menu_premium(message: Message, user: User, session: AsyncSession) -> N
         "premium": "💎 Premium",
     }
     current_label = plan_labels.get(user.subscription, user.subscription)
+    if user.subscription == "free" or not user.subscription_until:
+        return f"Твой план: <b>{current_label}</b>\n\n"
+
+    now = datetime.now(timezone.utc)
+    until = user.subscription_until
+    if until.tzinfo is None:
+        until = until.replace(tzinfo=timezone.utc)
+    days_left = (until - now).days
+
+    if days_left <= 3:
+        # Совпадает с окном subscription_expiry_loop — не даём противоречивых сроков
+        n = max(days_left, 0)
+        return (
+            f"Твой план: <b>{current_label}</b>\n"
+            f"⏳ Осталось <b>{n} {'день' if n == 1 else 'дня' if 1 < n < 5 else 'дней'}</b> — "
+            f"продли сейчас, чтобы не потерять безлимит и не начинать заново.\n\n"
+        )
+    return f"Твой план: <b>{current_label}</b> · действует до {until.strftime('%d.%m.%Y')}\n\n"
+
+
+@router.message(F.text.in_(all_variants("menu_plans")))
+async def menu_premium(message: Message, user: User, session: AsyncSession) -> None:
+    await log_event(session, user.id, "paywall_seen")
+    await session.commit()
     await message.answer(
-        f"Твой план: <b>{current_label}</b>\n\n" + _PAYWALL_TEXT,
+        _plan_status_line(user) + _PAYWALL_TEXT,
         reply_markup=upgrade_inline(),
     )
 
@@ -311,7 +334,7 @@ async def cb_upsell_plans(call: CallbackQuery, user: User, session: AsyncSession
         pass
     await log_event(session, user.id, "paywall_seen")
     await session.commit()
-    await call.message.answer(_PAYWALL_TEXT, reply_markup=upgrade_inline())
+    await call.message.answer(_plan_status_line(user) + _PAYWALL_TEXT, reply_markup=upgrade_inline())
 
 
 @router.callback_query(F.data == "upsell:dismiss")

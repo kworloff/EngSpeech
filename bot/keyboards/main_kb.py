@@ -49,6 +49,7 @@ def practice_menu_kb() -> InlineKeyboardMarkup:
 def info_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📖 О боте — что я умею", callback_data="about:main")],
+        [InlineKeyboardButton(text="❓ Частые вопросы", callback_data="about:faq")],
         [InlineKeyboardButton(text="📢 Наш канал", url="https://t.me/engspeechtg")],
         [InlineKeyboardButton(text="🆘 Написать в поддержку", url="https://t.me/EngSpeech_support_bot")],
         [InlineKeyboardButton(text="📄 Политика конфиденциальности", url="https://telegra.ph/Politika-konfidencialnosti-04-01-26")],
@@ -66,6 +67,7 @@ def about_kb() -> InlineKeyboardMarkup:
             InlineKeyboardButton(text="🛠 Инструменты", callback_data="about:tools"),
             InlineKeyboardButton(text="💡 Лайфхаки", callback_data="about:tips"),
         ],
+        [InlineKeyboardButton(text="❓ Частые вопросы", callback_data="about:faq")],
         [InlineKeyboardButton(text="◀️ Назад", callback_data="about:back")],
     ])
 

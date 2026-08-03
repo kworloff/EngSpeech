@@ -8,7 +8,7 @@ from sqlalchemy import func, select, and_, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crm.deps import get_db, require_admin
-from db.models import Payment, SubscriptionPlan, TokenTransaction, User
+from db.models import FunnelEvent, Payment, SubscriptionPlan, TokenTransaction, User
 
 router = APIRouter()
 
@@ -172,6 +172,55 @@ async def report_cohorts(
         headers=["cohort_week", "registered", "retained_d7", "d7_pct",
                  "retained_d30", "d30_pct", "engaged_10msg", "engagement_pct"],
         filename=f"cohorts_{now_str}.csv",
+    )
+
+
+# ── 5. Конверсия по каналам (acquisition_source) ───────────────────────────────
+
+@router.get("/reports/channels.csv")
+async def report_channels(
+    admin: dict = Depends(require_admin),
+    session: AsyncSession = Depends(get_db),
+):
+    from collections import defaultdict
+
+    users = (await session.execute(
+        select(User.id, User.acquisition_source)
+    )).all()
+
+    source_of: dict[int, str] = {
+        uid: (src or "(без метки)") for uid, src in users
+    }
+
+    registered: dict[str, int] = defaultdict(int)
+    for src in source_of.values():
+        registered[src] += 1
+
+    tracked_events = {"paywall_seen", "subscription_bought", "tokens_bought"}
+    events = (await session.execute(
+        select(FunnelEvent.user_id, FunnelEvent.event)
+        .where(FunnelEvent.event.in_(tracked_events))
+    )).all()
+
+    counts: dict[str, dict[str, int]] = defaultdict(lambda: {"paywall_seen": 0, "subscription_bought": 0, "tokens_bought": 0})
+    for user_id, event in events:
+        src = source_of.get(user_id, "(без метки)")
+        counts[src][event] += 1
+
+    rows = []
+    for src in sorted(registered.keys(), key=lambda s: -registered[s]):
+        reg = registered[src]
+        seen = counts[src]["paywall_seen"]
+        subs = counts[src]["subscription_bought"]
+        toks = counts[src]["tokens_bought"]
+        conv_pct = f"{round(subs / reg * 100, 1)}%" if reg else "0%"
+        rows.append([src, reg, seen, subs, toks, conv_pct])
+
+    now_str = datetime.now(timezone.utc).strftime("%Y%m%d")
+    return _csv_response(
+        rows,
+        headers=["source", "registered", "paywall_seen", "subscription_bought", "tokens_bought", "conversion_to_sub"],
+        filename=f"channels_{now_str}.csv",
     )
 
 
